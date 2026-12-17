@@ -1,0 +1,399 @@
+family,name,age,uncertain,wheelchair
+शर्मा परिवार,रमेश शर्मा,80,no,no
+शर्मा परिवार,सुनीता शर्मा,44,no,no
+शर्मा परिवार,अमित शर्मा,19,no,no
+वर्मा परिवार,दीपक वर्मा,87,no,no
+वर्मा परिवार,कविता वर्मा,50,no,no
+वर्मा परिवार,रोहन वर्मा,26,no,no
+मेहता परिवार,राजेश मेहता,84,no,no
+मेहता परिवार,मीरा मेहता,47,no,no
+मेहता परिवार,विवेक मेहता,26,no,no
+गुप्ता परिवार,सुरेश गुप्ता,67,no,no
+गुप्ता परिवार,आशा गुप्ता,56,no,no
+गुप्ता परिवार,राहुल गुप्ता,21,no,no
+पटेल परिवार,महेश पटेल,65,no,no
+पटेल परिवार,गीता पटेल,55,no,no
+पटेल परिवार,करण पटेल,20,no,no
+जोशी परिवार,हरीश जोशी,62,no,no
+जोशी परिवार,लक्ष्मी जोशी,57,no,no
+जोशी परिवार,निखिल जोशी,28,no,no
+जोशी परिवार,स्नेहा जोशी,10,no,no
+कपूर परिवार,संजय कपूर,75,no,no
+कपूर परिवार,रीतु कपूर,54,no,no
+कपूर परिवार,अर्जुन कपूर,33,no,no
+नायर परिवार,मनोज नायर,78,no,no
+नायर परिवार,सीमा नायर,43,no,no
+नायर परिवार,गौरव नायर,29,no,no
+नायर परिवार,श्रेया नायर,12,yes,no
+Agarwal,Pooja Agarwal,70,no,no
+Agarwal,Ananya Agarwal,38,no,no
+Agarwal,Vivek Agarwal,32,no,no
+Agarwal,Sanjay Agarwal,4,yes,no
+Bansal,Chetan Bansal,62,no,no
+Bansal,Ritu Bansal,54,no,no
+Bansal,Mohan Bansal,30,no,no
+Bansal,Mohan Bansal,6,no,no
+Bhatia,Chetan Bhatia,80,no,no
+Bhatia,Anjali Bhatia,50,no,no
+Bhatia,Mohan Bhatia,27,no,no
+Bhatia,Isha Bhatia,14,no,no
+Chopra,Chetan Chopra,76,no,no
+Chopra,Rohan Chopra,37,no,no
+Chopra,Chetan Chopra,21,no,no
+Chopra,Ananya Chopra,15,no,no
+Desai,Anil Desai,75,no,no
+Desai,Shalini Desai,37,no,no
+Desai,Geeta Desai,29,no,no
+Desai,Vivek Desai,13,no,no
+Dhawan,Kavita Dhawan,74,no,no
+Dhawan,Nikhil Dhawan,39,no,no
+Dhawan,Sneha Dhawan,30,no,no
+Dhawan,Kavita Dhawan,6,no,no
+Gandhi,Akash Gandhi,78,no,no
+Gandhi,Gaurav Gandhi,35,no,no
+Gandhi,Anjali Gandhi,34,no,no
+Gandhi,Devika Gandhi,15,no,no
+Goyal,Divya Goyal,68,yes,no
+Goyal,Prakash Goyal,53,no,no
+Goyal,Rahul Goyal,21,yes,no
+Goyal,Anjali Goyal,17,no,no
+Gupta,Manish Gupta,79,no,no
+Gupta,Karan Gupta,45,no,no
+Gupta,Neha Gupta,23,no,no
+Gupta,Prakash Gupta,8,no,no
+Iyer,Aarav Iyer,77,no,no
+Iyer,Geeta Iyer,40,no,no
+Iyer,Sneha Iyer,27,no,no
+Iyer,Alok Iyer,16,no,no
+Jain,Manish Jain,72,no,no
+Jain,Siddharth Jain,38,no,no
+Jain,Rohan Jain,24,no,no
+Jain,Priya Jain,12,no,no
+Joshi,Akash Joshi,86,no,no
+Joshi,Karan Joshi,54,no,no
+Joshi,Vivek Joshi,30,no,no
+Joshi,Isha Joshi,7,no,no
+Kapoor,Shreya Kapoor,79,no,no
+Kapoor,Divya Kapoor,43,no,no
+Kapoor,Aditi Kapoor,25,yes,no
+Kapoor,Shreya Kapoor,7,no,no
+Khanna,Seema Khanna,79,no,no
+Khanna,Sanjay Khanna,35,no,no
+Khanna,Siddharth Khanna,25,no,no
+Khanna,Gaurav Khanna,12,no,no
+Kulkarni,Sanjay Kulkarni,75,no,no
+Kulkarni,Divya Kulkarni,51,no,no
+Kulkarni,Rahul Kulkarni,30,no,no
+Kulkarni,Bhavna Kulkarni,9,no,no
+Malhotra,Ramesh Malhotra,78,no,no
+Malhotra,Anita Malhotra,45,no,no
+Malhotra,Vikram Malhotra,22,no,no
+Malhotra,Siddharth Malhotra,4,no,no
+Mehta,Seema Mehta,76,no,yes
+Mehta,Sanjay Mehta,40,no,no
+Mehta,Devika Mehta,21,no,no
+Mehta,Rajesh Mehta,4,no,no
+Menon,Sanjay Menon,80,no,no
+Menon,Manish Menon,53,no,no
+Menon,Harish Menon,30,yes,no
+Menon,Neha Menon,14,yes,no
+Mishra,Neha Mishra,84,no,no
+Mishra,Sneha Mishra,37,no,no
+Mishra,Akash Mishra,18,no,no
+Mishra,Aditi Mishra,4,no,no
+Nair,Anil Nair,67,no,no
+Nair,Shalini Nair,49,no,no
+Nair,Karan Nair,26,no,no
+Nair,Prakash Nair,11,no,no
+Oberoi,Isha Oberoi,65,no,no
+Oberoi,Seema Oberoi,51,yes,no
+Oberoi,Chetan Oberoi,28,no,no
+Oberoi,Shreya Oberoi,7,no,no
+Pandey,Manish Pandey,77,no,no
+Pandey,Rohan Pandey,43,no,no
+Pandey,Anjali Pandey,32,no,no
+Pandey,Prakash Pandey,10,no,no
+Patel,Divya Patel,75,no,no
+Patel,Kiran Patel,46,no,no
+Patel,Akash Patel,31,no,no
+Patel,Asha Patel,6,no,no
+Rao,Sanjay Rao,67,no,no
+Rao,Rahul Rao,35,no,no
+Rao,Siddharth Rao,31,no,no
+Rao,Ramesh Rao,4,no,no
+Reddy,Lakshmi Reddy,78,no,no
+Reddy,Akash Reddy,48,no,no
+Reddy,Aarav Reddy,26,no,no
+Reddy,Anita Reddy,13,yes,no
+Saxena,Ritu Saxena,70,no,no
+Saxena,Gaurav Saxena,39,no,no
+Saxena,Siddharth Saxena,18,no,no
+Saxena,Bhavna Saxena,11,no,no
+Sen,Anita Sen,72,no,no
+Sen,Kavita Sen,37,yes,no
+Sen,Geeta Sen,24,no,no
+Sen,Rohan Sen,6,no,no
+Sethi,Lakshmi Sethi,81,no,no
+Sethi,Tanvi Sethi,35,yes,no
+Sethi,Isha Sethi,24,no,no
+Sethi,Alok Sethi,14,no,no
+Sharma,Vivek Sharma,67,no,no
+Sharma,Divya Sharma,56,no,no
+Sharma,Aarav Sharma,32,no,no
+Sharma,Neha Sharma,16,no,no
+Singhania,Pooja Singhania,63,no,no
+Singhania,Anjali Singhania,52,no,no
+Singhania,Rahul Singhania,32,no,no
+Singhania,Anil Singhania,6,no,no
+Sood,Rahul Sood,65,no,no
+Sood,Prakash Sood,52,no,no
+Sood,Kavita Sood,29,yes,no
+Sood,Kiran Sood,8,no,no
+Tiwari,Tanvi Tiwari,67,no,no
+Tiwari,Neha Tiwari,49,no,no
+Tiwari,Devika Tiwari,27,no,no
+Tiwari,Nikhil Tiwari,16,yes,no
+Trivedi,Shalini Trivedi,81,no,no
+Trivedi,Neha Trivedi,38,no,no
+Trivedi,Anjali Trivedi,22,no,no
+Trivedi,Geeta Trivedi,4,no,no
+Varma,Anil Varma,82,no,no
+Varma,Priya Varma,46,yes,no
+Varma,Tanvi Varma,19,no,no
+Varma,Isha Varma,12,no,no
+Verma,Devika Verma,78,no,no
+Verma,Vikram Verma,41,no,no
+Verma,Lakshmi Verma,23,no,no
+Verma,Devika Verma,14,no,no
+Agarwal (East),Vikram Agarwal,79,yes,no
+Agarwal (East),Sunita Agarwal,35,yes,no
+Agarwal (East),Sanjay Agarwal,33,no,no
+Agarwal (East),Chetan Agarwal,17,no,no
+Bansal (East),Seema Bansal,71,no,no
+Bansal (East),Vivek Bansal,42,no,no
+Bansal (East),Sanjay Bansal,30,no,no
+Bhatia (East),Kiran Bhatia,63,no,no
+Bhatia (East),Shreya Bhatia,58,yes,no
+Bhatia (East),Anita Bhatia,33,no,no
+Chopra (East),Alok Chopra,82,no,no
+Chopra (East),Aditi Chopra,54,no,no
+Chopra (East),Harish Chopra,22,no,no
+Desai (East),Prakash Desai,75,no,no
+Desai (East),Pooja Desai,40,no,no
+Desai (East),Mohan Desai,34,no,no
+Dhawan (East),Devika Dhawan,71,no,no
+Dhawan (East),Deepak Dhawan,42,no,no
+Dhawan (East),Akash Dhawan,24,no,no
+Gandhi (East),Kiran Gandhi,78,no,no
+Gandhi (East),Shreya Gandhi,37,no,no
+Gandhi (East),Akash Gandhi,34,no,no
+Goyal (East),Gaurav Goyal,67,no,no
+Goyal (East),Rahul Goyal,47,no,no
+Goyal (East),Geeta Goyal,33,no,no
+Gupta (East),Anil Gupta,73,no,no
+Gupta (East),Ramesh Gupta,47,no,no
+Gupta (East),Priya Gupta,22,no,no
+Iyer (East),Nisha Iyer,75,no,no
+Iyer (East),Pallavi Iyer,38,yes,no
+Iyer (East),Rajesh Iyer,20,no,no
+Jain (East),Kiran Jain,85,no,no
+Jain (East),Sneha Jain,58,no,no
+Jain (East),Rajesh Jain,26,no,no
+Joshi (East),Chetan Joshi,77,no,no
+Joshi (East),Chetan Joshi,37,no,no
+Joshi (East),Meera Joshi,34,no,no
+Kapoor (East),Asha Kapoor,79,no,no
+Kapoor (East),Isha Kapoor,47,no,no
+Kapoor (East),Seema Kapoor,28,no,no
+Khanna (East),Nisha Khanna,78,no,yes
+Khanna (East),Anil Khanna,37,yes,no
+Khanna (East),Manish Khanna,31,no,no
+Kulkarni (East),Nisha Kulkarni,68,no,no
+Kulkarni (East),Akash Kulkarni,58,no,no
+Kulkarni (East),Devika Kulkarni,22,no,no
+Malhotra (East),Vivek Malhotra,73,no,no
+Malhotra (East),Harish Malhotra,38,no,no
+Malhotra (East),Nikhil Malhotra,32,no,no
+Mehta (East),Divya Mehta,77,no,no
+Mehta (East),Meera Mehta,56,no,no
+Mehta (East),Shalini Mehta,22,no,no
+Menon (East),Prakash Menon,63,no,no
+Menon (East),Priya Menon,56,no,no
+Menon (East),Sanjay Menon,31,no,no
+Mishra (East),Prakash Mishra,74,no,no
+Mishra (East),Aditi Mishra,57,no,no
+Mishra (East),Shreya Mishra,30,no,no
+Nair (East),Aarav Nair,83,no,yes
+Nair (East),Akash Nair,40,no,no
+Nair (East),Aarav Nair,21,no,no
+Oberoi (East),Prakash Oberoi,83,no,yes
+Oberoi (East),Kiran Oberoi,37,no,no
+Oberoi (East),Arjun Oberoi,19,no,no
+Pandey (East),Shalini Pandey,71,no,no
+Pandey (East),Gaurav Pandey,45,no,no
+Pandey (East),Priya Pandey,28,no,no
+Patel (East),Tanvi Patel,72,no,no
+Patel (East),Bhavna Patel,47,no,no
+Patel (East),Sanjay Patel,21,no,no
+Rao (East),Kiran Rao,67,yes,no
+Rao (East),Divya Rao,43,no,no
+Rao (East),Manish Rao,34,no,no
+Reddy (East),Kavita Reddy,68,no,no
+Reddy (East),Arjun Reddy,56,no,no
+Reddy (East),Harish Reddy,25,no,no
+Saxena (East),Nikhil Saxena,84,no,no
+Saxena (East),Gaurav Saxena,56,no,no
+Saxena (East),Anjali Saxena,33,no,no
+Sen (East),Aarav Sen,85,no,no
+Sen (East),Asha Sen,36,no,no
+Sen (East),Neha Sen,23,no,no
+Sethi (East),Ananya Sethi,62,no,no
+Sethi (East),Ramesh Sethi,35,no,no
+Sethi (East),Mohan Sethi,24,no,no
+Sharma (East),Ananya Sharma,83,no,yes
+Sharma (East),Isha Sharma,49,no,no
+Sharma (East),Lakshmi Sharma,27,no,no
+Singhania (East),Anita Singhania,76,no,no
+Singhania (East),Aditi Singhania,44,no,no
+Singhania (East),Anil Singhania,27,no,no
+Sood (East),Shalini Sood,71,no,no
+Sood (East),Ananya Sood,54,no,no
+Sood (East),Ananya Sood,19,no,no
+Tiwari (East),Pooja Tiwari,77,no,no
+Tiwari (East),Pooja Tiwari,50,no,no
+Tiwari (East),Kiran Tiwari,29,no,no
+Trivedi (East),Rahul Trivedi,66,no,no
+Trivedi (East),Ananya Trivedi,38,no,no
+Trivedi (East),Alok Trivedi,20,no,no
+Varma (East),Anil Varma,81,no,yes
+Varma (East),Ramesh Varma,43,no,no
+Varma (East),Arjun Varma,21,no,no
+Verma (East),Deepak Verma,65,no,no
+Verma (East),Tanvi Verma,38,no,no
+Verma (East),Deepak Verma,24,no,no
+Agarwal (West),Sunita Agarwal,87,no,no
+Agarwal (West),Priya Agarwal,38,no,no
+Agarwal (West),Aditi Agarwal,20,no,no
+Bansal (West),Pooja Bansal,66,no,no
+Bansal (West),Seema Bansal,43,no,no
+Bansal (West),Meera Bansal,31,no,no
+Bhatia (West),Manish Bhatia,62,yes,no
+Bhatia (West),Sneha Bhatia,48,no,no
+Bhatia (West),Devika Bhatia,34,no,no
+Chopra (West),Pallavi Chopra,82,no,no
+Chopra (West),Harish Chopra,50,no,no
+Chopra (West),Nikhil Chopra,23,no,no
+Desai (West),Alok Desai,85,no,yes
+Desai (West),Neha Desai,56,yes,no
+Desai (West),Prakash Desai,22,no,no
+Dhawan (West),Anita Dhawan,72,yes,yes
+Dhawan (West),Ritu Dhawan,48,no,no
+Dhawan (West),Anjali Dhawan,30,no,no
+Gandhi (West),Isha Gandhi,77,no,no
+Gandhi (West),Nisha Gandhi,37,no,no
+Gandhi (West),Priya Gandhi,33,no,no
+Goyal (West),Anita Goyal,86,no,no
+Goyal (West),Nisha Goyal,37,no,no
+Goyal (West),Manish Goyal,29,no,no
+Gupta (West),Aditi Gupta,73,no,no
+Gupta (West),Sunita Gupta,35,no,no
+Gupta (West),Anita Gupta,23,no,no
+Iyer (West),Prakash Iyer,73,no,no
+Iyer (West),Kiran Iyer,40,no,no
+Iyer (West),Rahul Iyer,29,no,no
+Jain (West),Alok Jain,77,no,no
+Jain (West),Suresh Jain,40,no,no
+Jain (West),Lakshmi Jain,34,no,no
+Joshi (West),Anil Joshi,62,no,no
+Joshi (West),Kavita Joshi,47,no,no
+Joshi (West),Bhavna Joshi,31,no,no
+Kapoor (West),Pallavi Kapoor,76,no,no
+Kapoor (West),Isha Kapoor,49,no,no
+Kapoor (West),Rohan Kapoor,28,no,no
+Khanna (West),Devika Khanna,85,yes,no
+Khanna (West),Tanvi Khanna,43,no,no
+Khanna (West),Kavita Khanna,31,no,no
+Kulkarni (West),Arjun Kulkarni,82,no,no
+Kulkarni (West),Shalini Kulkarni,48,no,no
+Kulkarni (West),Aarav Kulkarni,24,no,no
+Malhotra (West),Meera Malhotra,85,no,yes
+Malhotra (West),Alok Malhotra,57,no,no
+Malhotra (West),Suresh Malhotra,30,no,no
+Mehta (West),Asha Mehta,86,yes,no
+Mehta (West),Manish Mehta,48,no,no
+Mehta (West),Anil Mehta,21,no,no
+Menon (West),Anil Menon,87,no,no
+Menon (West),Harish Menon,58,no,no
+Menon (West),Siddharth Menon,27,no,no
+Mishra (West),Prakash Mishra,72,no,no
+Mishra (West),Anjali Mishra,58,no,no
+Mishra (West),Ramesh Mishra,34,no,no
+Nair (West),Priya Nair,82,no,no
+Nair (West),Shalini Nair,44,no,no
+Nair (West),Sneha Nair,30,no,no
+Oberoi (West),Karan Oberoi,67,no,no
+Oberoi (West),Harish Oberoi,51,no,no
+Oberoi (West),Manish Oberoi,31,no,no
+Pandey (West),Shreya Pandey,87,no,no
+Pandey (West),Manish Pandey,54,no,no
+Pandey (West),Meera Pandey,29,no,no
+Patel (West),Ramesh Patel,69,no,no
+Patel (West),Priya Patel,37,no,no
+Patel (West),Meera Patel,19,no,no
+Rao (West),Rahul Rao,77,no,no
+Rao (West),Rahul Rao,44,no,no
+Rao (West),Seema Rao,34,no,no
+Reddy (West),Prakash Reddy,75,no,yes
+Reddy (West),Shreya Reddy,41,no,no
+Reddy (West),Geeta Reddy,30,no,no
+Saxena (West),Deepak Saxena,77,no,no
+Saxena (West),Asha Saxena,37,no,no
+Saxena (West),Pooja Saxena,19,no,no
+Sen (West),Manish Sen,74,no,no
+Sen (West),Manish Sen,48,no,no
+Sen (West),Kavita Sen,20,no,no
+Sethi (West),Mohan Sethi,68,no,no
+Sethi (West),Bhavna Sethi,49,no,no
+Sethi (West),Lakshmi Sethi,32,no,no
+Sharma (West),Shreya Sharma,63,no,no
+Sharma (West),Pooja Sharma,55,no,no
+Sharma (West),Chetan Sharma,23,no,no
+Singhania (West),Divya Singhania,84,no,no
+Singhania (West),Rahul Singhania,56,no,no
+Singhania (West),Nikhil Singhania,25,no,no
+Sood (West),Ritu Sood,79,no,no
+Sood (West),Rajesh Sood,40,no,no
+Sood (West),Nisha Sood,23,no,no
+Tiwari (West),Mohan Tiwari,68,no,no
+Tiwari (West),Ramesh Tiwari,52,no,no
+Tiwari (West),Shreya Tiwari,28,no,no
+Trivedi (West),Asha Trivedi,69,no,no
+Trivedi (West),Pallavi Trivedi,42,no,no
+Trivedi (West),Ananya Trivedi,31,no,no
+Varma (West),Aditi Varma,82,no,no
+Varma (West),Pallavi Varma,44,no,no
+Varma (West),Prakash Varma,26,no,no
+Verma (West),Deepak Verma,67,no,no
+Verma (West),Tanvi Verma,43,no,no
+Verma (West),Anjali Verma,33,no,no
+Agarwal (South),Suresh Agarwal,62,no,no
+Agarwal (South),Akash Agarwal,37,no,no
+Agarwal (South),Sanjay Agarwal,25,no,no
+Bansal (South),Rakesh Bansal,63,no,no
+Bansal (South),Anita Bansal,54,no,no
+Bansal (South),Pallavi Bansal,25,no,no
+Bhatia (South),Seema Bhatia,66,no,no
+Bhatia (South),Vivek Bhatia,46,no,no
+Bhatia (South),Vivek Bhatia,22,no,no
+Chopra (South),Alok Chopra,73,no,no
+Chopra (South),Anil Chopra,45,yes,no
+Chopra (South),Neha Chopra,30,no,no
+Desai (South),Neha Desai,81,yes,no
+Desai (South),Lakshmi Desai,40,no,no
+Desai (South),Sneha Desai,33,no,no
+Dhawan (South),Sneha Dhawan,81,no,no
+Dhawan (South),Manish Dhawan,49,no,no
+Dhawan (South),Akash Dhawan,27,no,no
+Gandhi (South),Gaurav Gandhi,70,no,no
+Gandhi (South),Pooja Gandhi,55,no,no
+Gandhi (South),Vivek Gandhi,19,no,no
