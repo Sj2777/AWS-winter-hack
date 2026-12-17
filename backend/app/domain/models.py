@@ -183,3 +183,19 @@ class UpdateEventRequest(ContractModel):
         if "name" in self.model_fields_set and self.name is None:
             raise ValueError("name cannot be null.")
         return self
+
+
+class SaveSetupRequest(ContractModel):
+    """Payload for PUT /events/{id}/setup."""
+
+    settings: Settings
+    tables: list[Table] = Field(max_length=MAX_TABLES_PER_EVENT)
+
+    @model_validator(mode="after")
+    def _validate_unique_table_ids(self) -> SaveSetupRequest:
+        seen: set[str] = set()
+        for table in self.tables:
+            if table.id in seen:
+                raise ValueError(f"Duplicate table ID: {table.id}")
+            seen.add(table.id)
+        return self

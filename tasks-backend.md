@@ -44,7 +44,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - `GET/POST /events`, `GET/PATCH/DELETE /events/{id}`; central `get_event_for_user` (non-owner → 404); enforce 25 events/user; summaries stay in sync.
   - Acceptance: user A cannot read, modify or delete user B's event (tested); limits tested.
 
-- [ ] **BE-6 · Step 1 endpoint — setup (M)**
+- [x] **BE-6 · Step 1 endpoint — setup (M)**
   - `PUT /events/{id}/setup` with `If-Match`; validation (tables ≤ 300, seats 1–30, tags ∈ {warm, accessible}, unique valid IDs, positions in 0..1, settings ranges); bumps `revision`; updates the summary item.
   - Acceptance: missing/stale `If-Match` → 428/409 with `currentRevision`; invalid payloads → 422 with field details.
 

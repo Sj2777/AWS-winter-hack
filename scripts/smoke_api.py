@@ -91,6 +91,64 @@ def main() -> int:
             print(f"FAILURE: PATCH /events/{created_id} returned {r_patch.status_code}")
             return 1
         print(f"PATCH_OK: name={r_patch.json()['name']} rev={r_patch.json()['revision']}")
+
+        setup_payload = {
+            "settings": {"expectedGuests": 40, "defaultSeatsPerTable": 10},
+            "tables": [
+                {
+                    "id": "t_smoke01",
+                    "label": "Table 1",
+                    "seats": 10,
+                    "tags": ["warm"],
+                    "position": {"x": 0.4, "y": 0.6},
+                }
+            ],
+        }
+        r_setup = httpx.put(
+            f"{base}/events/{created_id}/setup",
+            headers={**headers, "If-Match": "0"},
+            json=setup_payload,
+            timeout=30.0,
+        )
+        if r_setup.status_code != 200 or r_setup.json()["revision"] != 1:
+            print(f"FAILURE: PUT /setup returned {r_setup.status_code}: {r_setup.text}")
+            return 1
+        print(f"SETUP_SAVE_OK: rev={r_setup.json()['revision']}")
+
+        r_reload = httpx.get(f"{base}/events/{created_id}", headers=headers, timeout=30.0)
+        if (
+            r_reload.status_code != 200
+            or r_reload.json()["settings"] != setup_payload["settings"]
+            or r_reload.json()["tables"] != setup_payload["tables"]
+        ):
+            print(f"FAILURE: Reloaded setup did not match ({r_reload.status_code})")
+            return 1
+        print("SETUP_RELOAD_OK: matches saved setup")
+
+        r_stale = httpx.put(
+            f"{base}/events/{created_id}/setup",
+            headers={**headers, "If-Match": "0"},
+            json=setup_payload,
+            timeout=30.0,
+        )
+        if (
+            r_stale.status_code != 409
+            or r_stale.json().get("error", {}).get("details", {}).get("currentRevision") != 1
+        ):
+            print(f"FAILURE: Expected 409 on stale If-Match, got {r_stale.status_code}")
+            return 1
+        print("SETUP_STALE_409_OK: currentRevision=1")
+
+        r_missing_if_match = httpx.put(
+            f"{base}/events/{created_id}/setup",
+            headers=headers,
+            json=setup_payload,
+            timeout=30.0,
+        )
+        if r_missing_if_match.status_code != 428:
+            print(f"FAILURE: Expected 428 without If-Match, got {r_missing_if_match.status_code}")
+            return 1
+        print("SETUP_MISSING_IF_MATCH_428_OK")
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)

@@ -109,6 +109,17 @@ class PreconditionRequiredError(AppError):
         super().__init__(message)
 
 
+class RequestFieldValidationError(AppError):
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "validation_error"
+
+    def __init__(self, path: str, message: str) -> None:
+        super().__init__(
+            "Request validation failed.",
+            details={"fields": [{"path": path, "message": message}]},
+        )
+
+
 class PlanGenerationUnavailableError(AppError):
     status_code = status.HTTP_501_NOT_IMPLEMENTED
     code = "plan_generation_unavailable"

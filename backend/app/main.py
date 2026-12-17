@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.events import router as events_router
 from app.api.health import router as health_router
+from app.api.setup import router as setup_router
 from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(application)
     application.include_router(health_router, prefix="/api/v1")
     application.include_router(events_router, prefix="/api/v1")
+    application.include_router(setup_router, prefix="/api/v1")
 
     return application
 
