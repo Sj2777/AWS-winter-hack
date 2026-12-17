@@ -14,6 +14,7 @@ import {
   ApiError,
   uploadToPresignedPost,
   type Blueprint,
+  type Event,
   type Table,
 } from '../../api/client';
 import { Modal } from '../ui/Modal';
@@ -69,6 +70,11 @@ export function BlueprintSection({
     queryKey: ['blueprintUrl', eventId, blueprint?.key],
     queryFn: () => api.getBlueprintUrl(eventId),
     enabled: Boolean(blueprint),
+    staleTime: 4 * 60 * 1000,
+    retry: (failureCount, err) => {
+      if (err instanceof ApiError && err.status === 404) return false;
+      return failureCount < 2;
+    },
   });
 
   const uploadMutation = useMutation({
@@ -112,6 +118,9 @@ export function BlueprintSection({
     mutationFn: () => api.deleteBlueprint(eventId),
     onSuccess: () => {
       setRemoveConfirmOpen(false);
+      queryClient.setQueryData<Event>(['event', eventId], (prev) =>
+        prev ? { ...prev, blueprint: null } : prev,
+      );
       void queryClient.invalidateQueries({ queryKey: ['event', eventId] });
       void queryClient.removeQueries({ queryKey: ['blueprintUrl', eventId] });
       showToast({ title: 'Blueprint removed', variant: 'info' });
@@ -133,6 +142,11 @@ export function BlueprintSection({
         )
       ) {
         setUploadError('Please choose a PNG, JPEG, or WebP image.');
+        return;
+      }
+
+      if (file.size <= 0) {
+        setUploadError('Blueprint image cannot be empty.');
         return;
       }
 
