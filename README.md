@@ -30,3 +30,37 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r scripts\requirements.txt
 .venv\Scripts\python scripts\validate_contracts.py
 ```
+
+## Backend deploy & teardown (AWS)
+
+- **Region:** `ap-south-1`
+- **Prerequisites:**
+  - AWS CLI configured with a non-root IAM deploy user/role
+  - AWS SAM CLI
+  - Docker Desktop (running)
+  - Git Bash (on Windows, to run `.sh` scripts)
+
+### Deploy
+
+Note: The account Lambda concurrency limit in `ap-south-1` is currently too low to reserve `10` concurrent executions (AWS requires at least 10 unreserved), so `ReservedConcurrency` defaults to `0` (omitted). Set it to `10` once the account concurrency limit is raised.
+
+```bash
+# Default stack: shaadi-dev in ap-south-1 (ReservedConcurrency=0)
+./scripts/deploy_backend.sh
+
+# Override stack name, region, and reserved concurrency
+./scripts/deploy_backend.sh shaadi-dev ap-south-1 10
+```
+
+Or with SAM directly:
+
+```powershell
+sam build --template-file infra\template.yaml
+sam deploy --stack-name shaadi-dev --region ap-south-1 --capabilities CAPABILITY_IAM --resolve-s3 --resolve-image-repos
+```
+
+### Teardown
+
+```powershell
+sam delete --stack-name shaadi-dev --region ap-south-1 --no-prompts
+```

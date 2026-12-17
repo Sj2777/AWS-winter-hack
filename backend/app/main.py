@@ -22,14 +22,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = resolved_settings
     application.state.event_repo = InMemoryEventRepository()
 
-    allowed_origins = ["http://localhost:5173"] if resolved_settings.env == "local" else []
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=allowed_origins,
-        allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    if resolved_settings.env == "local":
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=["http://localhost:5173"],
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     register_exception_handlers(application)
     application.include_router(health_router, prefix="/api/v1")

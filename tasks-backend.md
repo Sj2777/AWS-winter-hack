@@ -22,7 +22,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - The app refuses to start if `AUTH_MODE=dev` and `ENV != local`.
   - Acceptance: `uvicorn` runs locally with no AWS credentials; `pytest` passes; `/health` returns 200.
 
-- [ ] **BE-2 · AWS hygiene + SAM v1 + first deploy (M)**
+- [x] **BE-2 · AWS hygiene + SAM v1 + first deploy (M)**
   - Account hygiene: MFA on the root user, an IAM user/role for deploys (not root), an **AWS Budget** alarm, one region chosen and recorded in README.
   - `Dockerfile` (Lambda container + AWS Lambda Web Adapter), `infra/template.yaml`: DynamoDB table (PK/SK strings, on-demand), Lambda from the image, **Function URL** (auth `NONE`, CORS for localhost and a placeholder for CloudFront), **reserved concurrency**, memory/timeouts sensible for CRUD. `scripts/deploy_backend.sh`.
   - Acceptance: `GET <function-url>/api/v1/health` returns 200 from AWS. Stack deletes cleanly.
