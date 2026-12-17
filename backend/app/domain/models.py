@@ -339,3 +339,47 @@ class Readiness(ContractModel):
     capacity: ReadinessCapacity
     issues: list[ReadinessIssue]
     ready: bool
+
+
+PlanSolveStatus = Literal["optimal", "feasible", "infeasible", "timeout"]
+
+
+class PlanAssignment(ContractModel):
+    """A single member-to-table assignment inside a Plan."""
+
+    member_id: MemberId = Field(alias="memberId")
+    table_id: TableId = Field(alias="tableId")
+    tentative: bool
+
+
+class PlanStats(ContractModel):
+    """Solver statistics for a generated Plan."""
+
+    status: PlanSolveStatus
+    objective: float
+    solve_ms: int = Field(alias="solveMs", ge=0)
+    notes: str
+
+
+class Plan(ContractModel):
+    """Generated seating plan record (Phase 2)."""
+
+    id: str = Field(min_length=1)
+    event_id: EventId = Field(alias="eventId")
+    version: int = Field(ge=1)
+    based_on_revision: int = Field(alias="basedOnRevision", ge=0)
+    stale: bool
+    assignments: list[PlanAssignment]
+    unseated: list[MemberId]
+    stats: PlanStats
+
+
+def is_plan_stale(plan: Plan, event: Event) -> bool:
+    """Return True if the event has changed since the plan was generated."""
+    return plan.based_on_revision != event.revision
+
+
+class LatestPlanResponse(ContractModel):
+    """Response for GET /events/{id}/plans/latest."""
+
+    plan: Plan | None

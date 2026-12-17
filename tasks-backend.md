@@ -76,7 +76,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
 
 ## M4 — Plan stubs and Phase 2 seam
 
-- [ ] **BE-11 · Plan stubs + PlanGenerator (S)**
+- [x] **BE-11 · Plan stubs + PlanGenerator (S)**
   - Plan record model (id, eventId, version, basedOnRevision, status, assignments, stats). `PlanGenerator` protocol + `NotAvailableGenerator`. `POST /plans` → 501 `plan_generation_unavailable`; `GET /plans/latest` → `{plan:null}`; `stale` computed from `basedOnRevision`.
   - Acceptance: tests; OpenAPI matches.
 

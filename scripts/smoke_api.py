@@ -433,6 +433,32 @@ def main() -> int:
             f"READINESS_OK: ready={ready_body['ready']} members={ready_body['counts']['members']} "
             f"seats={ready_body['capacity']['seats']} issues={len(ready_body['issues'])}"
         )
+
+        r_latest_plan = httpx.get(
+            f"{base}/events/{created_id}/plans/latest",
+            headers=headers,
+            timeout=30.0,
+        )
+        if r_latest_plan.status_code != 200 or r_latest_plan.json() != {"plan": None}:
+            print(
+                f"FAILURE: GET /plans/latest returned {r_latest_plan.status_code}: "
+                f"{r_latest_plan.text}"
+            )
+            return 1
+        print("PLANS_LATEST_OK: plan=null")
+
+        r_gen_plan = httpx.post(
+            f"{base}/events/{created_id}/plans",
+            headers=headers,
+            timeout=30.0,
+        )
+        if (
+            r_gen_plan.status_code != 501
+            or r_gen_plan.json().get("error", {}).get("code") != "plan_generation_unavailable"
+        ):
+            print(f"FAILURE: POST /plans returned {r_gen_plan.status_code}: {r_gen_plan.text}")
+            return 1
+        print("PLANS_GENERATE_501_OK: plan_generation_unavailable")
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)
