@@ -90,7 +90,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
 
 ## M5 — Harden and ship
 
-- [ ] **BE-14 · Hardening (M)**
+- [x] **BE-14 · Hardening (M)**
   - Consistent error envelope everywhere; structured JSON logging (IDs, no guest names); CloudWatch log retention; request size limits; verify dev auth is impossible in the deployed stack; `README` with local run, deploy and teardown; `docs/backend/` notes on the data model and Phase 2 hand-off.
   - Acceptance: fresh-clone setup works from the README; final deploy from `main` passes a manual run-through.
 

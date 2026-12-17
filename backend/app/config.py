@@ -40,6 +40,7 @@ class Settings:
     debug_routes: bool = False
     solver_time_limit_sec: int = 15
     solver_seed: int = 42
+    max_request_body_bytes: int = 2 * 1024 * 1024
     cognito_issuer: str = ""
     cognito_client_id: str = ""
     table_name: str = ""
@@ -76,6 +77,8 @@ class Settings:
             raise ValueError("LOW_BUFFER_PCT must be between 0 and 100.")
         if self.solver_time_limit_sec < 0:
             raise ValueError("SOLVER_TIME_LIMIT_SEC must be >= 0.")
+        if self.max_request_body_bytes <= 0:
+            raise ValueError("MAX_REQUEST_BODY_BYTES must be > 0.")
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -92,6 +95,11 @@ class Settings:
             os.environ.get("SOLVER_TIME_LIMIT_SEC"), 15, "SOLVER_TIME_LIMIT_SEC"
         )
         solver_seed = _parse_int(os.environ.get("SOLVER_SEED"), 42, "SOLVER_SEED")
+        max_request_body_bytes = _parse_int(
+            os.environ.get("MAX_REQUEST_BODY_BYTES"),
+            2 * 1024 * 1024,
+            "MAX_REQUEST_BODY_BYTES",
+        )
         cognito_issuer = os.environ.get("COGNITO_ISSUER", "").strip()
         cognito_client_id = os.environ.get("COGNITO_CLIENT_ID", "").strip()
         table_name = os.environ.get("TABLE_NAME", "").strip()
@@ -104,6 +112,7 @@ class Settings:
             debug_routes=debug_routes,
             solver_time_limit_sec=solver_time_limit_sec,
             solver_seed=solver_seed,
+            max_request_body_bytes=max_request_body_bytes,
             cognito_issuer=cognito_issuer,
             cognito_client_id=cognito_client_id,
             table_name=table_name,

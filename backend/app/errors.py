@@ -189,6 +189,15 @@ def register_exception_handlers(app: FastAPI) -> None:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 content=error_envelope("unauthorized", str(exc.detail or "Unauthorized."), {}),
             )
+        if exc.status_code == status.HTTP_413_CONTENT_TOO_LARGE:
+            return JSONResponse(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                content=error_envelope(
+                    "payload_too_large",
+                    str(exc.detail or "Payload exceeds the allowed size."),
+                    {},
+                ),
+            )
         code = "internal_error" if exc.status_code >= 500 else "validation_error"
         message = (
             "An internal server error occurred."

@@ -23,7 +23,9 @@ def current_user(request: Request) -> str:
         dev_user = request.headers.get("X-Dev-User")
         if dev_user is None or not dev_user.strip():
             raise UnauthorizedError("A valid X-Dev-User header is required.")
-        return dev_user.strip()
+        user_id = dev_user.strip()
+        request.state.user_id = user_id
+        return user_id
 
     if settings.auth_mode == "cognito":
         auth_header = request.headers.get("Authorization")
@@ -35,7 +37,9 @@ def current_user(request: Request) -> str:
         verifier: CognitoJwtVerifier | None = getattr(request.app.state, "jwt_verifier", None)
         if verifier is None:
             raise UnauthorizedError(_UNAUTHORIZED_MSG)
-        return verifier.verify_access_token(token.strip())
+        user_id = verifier.verify_access_token(token.strip())
+        request.state.user_id = user_id
+        return user_id
 
     raise UnauthorizedError(_UNAUTHORIZED_MSG)
 

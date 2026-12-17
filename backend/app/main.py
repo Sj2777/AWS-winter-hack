@@ -16,6 +16,8 @@ from app.api.setup import router as setup_router
 from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
+from app.logging import RequestLoggingMiddleware, configure_logging
+from app.middleware import RequestSizeLimitMiddleware
 from app.plans import NotAvailableGenerator
 from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
@@ -52,14 +54,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else None
     )
 
-    if resolved_settings.env == "local":
-        application.add_middleware(
-            CORSMiddleware,
-            allow_origins=["http://localhost:5173"],
-            allow_credentials=False,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
+    if resolved_settings.debug_routes:
+        application.include_router(debug_router, prefix="/api/v1")
 
     register_exception_handlers(application)
     application.include_router(health_router, prefix="/api/v1")
@@ -71,6 +67,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(plans_router, prefix="/api/v1")
     if resolved_settings.debug_routes:
         application.include_router(debug_router, prefix="/api/v1")
+
+    # Starlette executes add_middleware in LIFO order:
+    # RequestLoggingMiddleware -> CORSMiddleware (local) -> RequestSizeLimitMiddleware.
+    application.add_middleware(
+        RequestSizeLimitMiddleware,
+        max_bytes=resolved_settings.max_request_body_bytes,
+    )
+    if resolved_settings.env == "local":
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=["http://localhost:5173"],
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+    application.add_middleware(
+        RequestLoggingMiddleware,
+        logger=configure_logging(),
+    )
 
     return application
 
