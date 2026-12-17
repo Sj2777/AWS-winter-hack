@@ -286,3 +286,56 @@ class BlueprintUrlResponse(ContractModel):
     """Response for GET /events/{id}/blueprint."""
 
     url: str = Field(min_length=1)
+
+
+ReadinessSeverity = Literal["error", "warning", "info"]
+ReadinessCode = Literal[
+    "no_tables",
+    "no_guests",
+    "over_capacity",
+    "expected_guests_mismatch",
+    "no_accessible_tables",
+    "no_warm_tables",
+    "few_warm_seats",
+    "low_buffer",
+]
+
+
+class ReadinessCounts(ContractModel):
+    """Guest counts in readiness summary."""
+
+    families: int = Field(ge=0)
+    members: int = Field(ge=0)
+    confirmed: int = Field(ge=0)
+    uncertain: int = Field(ge=0)
+    seniors: int = Field(ge=0)
+    wheelchair: int = Field(ge=0)
+
+
+class ReadinessCapacity(ContractModel):
+    """Table and seat capacity in readiness summary."""
+
+    tables: int = Field(ge=0)
+    seats: int = Field(ge=0)
+    warm_tables: int = Field(alias="warmTables", ge=0)
+    warm_seats: int = Field(alias="warmSeats", ge=0)
+    accessible_tables: int = Field(alias="accessibleTables", ge=0)
+    accessible_seats: int = Field(alias="accessibleSeats", ge=0)
+
+
+class ReadinessIssue(ContractModel):
+    """A single readiness error, warning, or informational issue."""
+
+    severity: ReadinessSeverity
+    code: ReadinessCode
+    message: str = Field(min_length=1)
+
+
+class Readiness(ContractModel):
+    """Response for GET /events/{id}/readiness."""
+
+    revision: int = Field(ge=0)
+    counts: ReadinessCounts
+    capacity: ReadinessCapacity
+    issues: list[ReadinessIssue]
+    ready: bool

@@ -419,6 +419,20 @@ def main() -> int:
             print(f"FAILURE: DELETE /blueprint returned {r_del_bp.status_code}")
             return 1
         print("BLUEPRINT_DELETE_OK")
+
+        r_ready = httpx.get(
+            f"{base}/events/{created_id}/readiness",
+            headers=headers,
+            timeout=30.0,
+        )
+        if r_ready.status_code != 200 or r_ready.json()["revision"] != 4:
+            print(f"FAILURE: GET /readiness returned {r_ready.status_code}: {r_ready.text}")
+            return 1
+        ready_body = r_ready.json()
+        print(
+            f"READINESS_OK: ready={ready_body['ready']} members={ready_body['counts']['members']} "
+            f"seats={ready_body['capacity']['seats']} issues={len(ready_body['issues'])}"
+        )
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)

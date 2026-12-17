@@ -66,7 +66,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - SAM: private S3 bucket (CORS for browser POST from localhost/CloudFront, block public access). Endpoints: presigned **POST** with `content-length-range` ≤ 5 MB and image content types; attach (key must match `blueprints/<eventId>/`); signed GET (short-lived); delete (removes the object). Local fake storage for dev/tests.
   - Acceptance: a browser upload succeeds; an oversize or non-image upload is rejected by S3; a foreign key is rejected by the API.
 
-- [ ] **BE-10 · Readiness (S–M)**
+- [x] **BE-10 · Readiness (S–M)**
   - `compute_readiness(event)` and `GET /events/{id}/readiness` per `phase1.md` §8.5 (counts, capacity, issues table, `ready`). Constants from config.
   - Acceptance: unit tests for every issue code and for the boundary cases (members = seats, buffer threshold).
 
