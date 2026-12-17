@@ -14,6 +14,7 @@ import {
 import { attendeeApi } from '../api/attendeeApi';
 import { AttendeeNameGate } from '../components/attendee/AttendeeNameGate';
 import { BuildingHallsDirectory } from '../components/attendee/BuildingHallsDirectory';
+import { EventCodeForm } from '../components/attendee/EventCodeForm';
 import { EventTimetable } from '../components/attendee/EventTimetable';
 import { HallSeatNavigator } from '../components/attendee/HallSeatNavigator';
 
@@ -55,6 +56,22 @@ export function AttendeeDashboardPage() {
     queryFn: () => attendeeApi.lookupGuestSeat(eventId, selectedMemberId, activeHallId),
     enabled: Boolean(eventId && selectedMemberId && activeHallId),
   });
+
+  if (!eventId) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-14 sm:py-20">
+        <div className="rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
+          <h1 className="text-2xl font-bold text-stone-900">Guest Check-In</h1>
+          <p className="mt-1.5 text-sm text-stone-600">
+            Scan your wedding QR code or enter the event code shared by your host.
+          </p>
+          <div className="mt-6">
+            <EventCodeForm />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (overviewQuery.isLoading) {
     return (

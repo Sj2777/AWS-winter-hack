@@ -18,6 +18,7 @@ export const appRoutes: RouteObject[] = [
     children: [
       { index: true, element: <LandingPage /> },
       { path: 'auth/callback', element: <AuthCallbackPage /> },
+      { path: 'attend', element: <AttendeeDashboardPage /> },
       { path: 'attend/:eventId', element: <AttendeeDashboardPage /> },
       {
         element: <RequireAuth />,

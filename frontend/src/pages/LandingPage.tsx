@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Accessibility, ArrowRight, Flame, ShieldCheck, Users } from 'lucide-react';
 import { useAppAuth } from '../auth/authContext';
+import { EventCodeForm } from '../components/attendee/EventCodeForm';
 
 export function LandingPage() {
   const { mode, isAuthenticated, signIn } = useAppAuth();
@@ -51,6 +52,10 @@ export function LandingPage() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
+          </div>
+
+          <div className="mt-6 rounded-2xl border border-stone-200 bg-ivory p-4">
+            <EventCodeForm compact />
           </div>
         </div>
 
