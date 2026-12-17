@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { RequireAuth } from './auth/RequireAuth';
 import { AppLayout } from './components/layout/AppLayout';
+import { AttendeeDashboardPage } from './pages/AttendeeDashboardPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LandingPage } from './pages/LandingPage';
@@ -17,6 +18,7 @@ export const appRoutes: RouteObject[] = [
     children: [
       { index: true, element: <LandingPage /> },
       { path: 'auth/callback', element: <AuthCallbackPage /> },
+      { path: 'attend/:eventId', element: <AttendeeDashboardPage /> },
       {
         element: <RequireAuth />,
         children: [

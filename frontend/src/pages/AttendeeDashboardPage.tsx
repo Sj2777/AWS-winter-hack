@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Loader2,
+  MapPin,
+  Radio,
+  RefreshCw,
+} from 'lucide-react';
+import { attendeeApi } from '../api/attendeeApi';
+import { AttendeeNameGate } from '../components/attendee/AttendeeNameGate';
+import { BuildingHallsDirectory } from '../components/attendee/BuildingHallsDirectory';
+import { EventTimetable } from '../components/attendee/EventTimetable';
+import { HallSeatNavigator } from '../components/attendee/HallSeatNavigator';
+
+export function AttendeeDashboardPage() {
+  const { eventId = '' } = useParams<{ eventId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedMemberId = searchParams.get('guest') ?? '';
+
+  const [liveScheduleOverrideId, setLiveScheduleOverrideId] = useState<string | null>(null);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
+  const [selectedHallId, setSelectedHallId] = useState<string | null>(null);
+
+  const overviewQuery = useQuery({
+    queryKey: ['publicEventOverview', eventId],
+    queryFn: () => attendeeApi.getPublicEventOverview(eventId),
+    enabled: Boolean(eventId),
+  });
+
+  const overview = overviewQuery.data;
+
+  const defaultLiveItem = useMemo(() => {
+    if (!overview) return undefined;
+    return overview.schedule.find((s) => s.status === 'live') ?? overview.schedule[0];
+  }, [overview]);
+
+  const effectiveLiveId = liveScheduleOverrideId ?? defaultLiveItem?.id ?? '';
+  const liveItem = overview?.schedule.find((s) => s.id === effectiveLiveId) ?? defaultLiveItem;
+  const effectiveSelectedScheduleId = selectedScheduleId ?? liveItem?.id ?? '';
+  const activeHallId = selectedHallId ?? liveItem?.hallId ?? overview?.halls[0]?.id ?? '';
+
+  useEffect(() => {
+    if (liveItem && !selectedHallId) {
+      setSelectedHallId(liveItem.hallId);
+    }
+  }, [liveItem, selectedHallId]);
+
+  const seatQuery = useQuery({
+    queryKey: ['publicGuestSeat', eventId, selectedMemberId, activeHallId],
+    queryFn: () => attendeeApi.lookupGuestSeat(eventId, selectedMemberId, activeHallId),
+    enabled: Boolean(eventId && selectedMemberId && activeHallId),
+  });
+
+  if (overviewQuery.isLoading) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-stone-700">
+        <Loader2 className="h-7 w-7 animate-spin text-burgundy-700" aria-hidden="true" />
+        <p className="text-sm font-medium">Loading event guide…</p>
+      </div>
+    );
+  }
+
+  if (overviewQuery.isError || !overview) {
+    return (
+      <div className="mx-auto my-16 max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center">
+        <AlertCircle className="mx-auto h-9 w-9 text-red-600" aria-hidden="true" />
+        <h1 className="mt-3 text-lg font-bold text-stone-900">Event not found</h1>
+        <p className="mt-1 text-sm text-stone-600">
+          This QR code may be expired or invalid. Please ask an organiser at the welcome desk.
+        </p>
+        <Link
+          to="/"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-burgundy-700 px-4 py-2 text-sm font-semibold text-white hover:bg-burgundy-800"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Home</span>
+        </Link>
+      </div>
+    );
+  }
+
+  if (!selectedMemberId) {
+    return (
+      <AttendeeNameGate
+        overview={overview}
+        onSelectGuest={(memberId) => {
+          setSearchParams({ guest: memberId });
+        }}
+      />
+    );
+  }
+
+  const activeHall =
+    overview.halls.find((h) => h.id === activeHallId) ?? overview.halls[0];
+  const assignment = seatQuery.data ?? null;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      {/* Guest Welcome & Dynamic Phase Switcher */}
+      <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-100 px-3 py-0.5 text-xs font-semibold text-burgundy-900">
+                <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                Live: {liveItem?.title ?? 'Celebration'}
+              </span>
+              {overview.eventDate && (
+                <span className="inline-flex items-center gap-1 text-xs text-stone-600">
+                  <Calendar className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                  {overview.eventDate}
+                </span>
+              )}
+            </div>
+
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
+              {assignment ? `Welcome, ${assignment.memberName}` : overview.eventName}
+            </h1>
+            <p className="mt-1 text-sm text-stone-600">
+              {assignment ? (
+                <>
+                  {assignment.familyName} family · {overview.eventName} at{' '}
+                  <strong>{overview.venueName}</strong>
+                </>
+              ) : (
+                overview.venueName
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-ivory px-3 py-1.5 text-xs">
+              <Clock className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+              <label htmlFor="live-phase-select" className="font-medium text-stone-700">
+                Live phase:
+              </label>
+              <select
+                id="live-phase-select"
+                value={effectiveLiveId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setLiveScheduleOverrideId(nextId);
+                  setSelectedScheduleId(nextId);
+                  const matched = overview.schedule.find((s) => s.id === nextId);
+                  if (matched) setSelectedHallId(matched.hallId);
+                }}
+                className="bg-transparent font-semibold text-burgundy-800 focus:outline-none"
+              >
+                {overview.schedule.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSearchParams({})}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Switch guest</span>
+            </button>
+          </div>
+        </div>
+
+        {assignment && activeHall && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-950">
+            <MapPin className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span>
+              You are seated in <strong>{activeHall.name}</strong> ({activeHall.floor}) at{' '}
+              <strong>{assignment.tableLabel}</strong>, Seat <strong>{assignment.seatNumber}</strong>.
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* Event Timetable */}
+      <EventTimetable
+        schedule={overview.schedule}
+        halls={overview.halls}
+        selectedScheduleId={effectiveSelectedScheduleId}
+        liveScheduleId={effectiveLiveId}
+        onSelectScheduleItem={(item) => {
+          setSelectedScheduleId(item.id);
+          setSelectedHallId(item.hallId);
+        }}
+      />
+
+      {/* Venue Building & Halls Directory */}
+      <BuildingHallsDirectory
+        venueName={overview.venueName}
+        halls={overview.halls}
+        liveHallId={liveItem?.hallId ?? ''}
+        selectedHallId={activeHallId}
+        assignedHallId={assignment?.hallId}
+        assignedTableLabel={assignment?.tableLabel}
+        onSelectHall={(hallId) => setSelectedHallId(hallId)}
+      />
+
+      {/* Hall Map & Highlighted Seat Navigation */}
+      {activeHall && <HallSeatNavigator hall={activeHall} assignment={assignment} />}
+    </div>
+  );
+}
