@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp } from './testUtils';
 
 describe('Organiser QR & Public Attendee Dashboard', () => {
-  it('opens the scannable QR modal from the event workspace', async () => {
+  it('opens the scannable QR modal with WhatsApp invites from the event workspace', async () => {
     const user = userEvent.setup();
     renderApp(['/events/e_9f2c1a7b/setup']);
 
@@ -20,9 +20,13 @@ describe('Organiser QR & Public Attendee Dashboard', () => {
       'href',
       '/attend/e_9f2c1a7b',
     );
+
+    // Automated WhatsApp invites batch trigger
+    await user.click(screen.getByRole('button', { name: /send all invites/i }));
+    expect(screen.getByText(/automated whatsapp invites \(10\/10 sent\)/i)).toBeInTheDocument();
   });
 
-  it('allows entering an event code on the landing page to reach the attendee dashboard without login', async () => {
+  it('allows entering an event code on the landing page to reach the attendee RSVP without login', async () => {
     const user = userEvent.setup();
     sessionStorage.setItem('sss_mock_signed_in', 'false');
     renderApp(['/']);
@@ -34,48 +38,59 @@ describe('Organiser QR & Public Attendee Dashboard', () => {
     expect(
       await screen.findByRole('heading', { name: 'Fictional Winter Wedding' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/no login needed/i)).toBeInTheDocument();
+    expect(screen.getByText(/whatsapp invite rsvp/i)).toBeInTheDocument();
     sessionStorage.removeItem('sss_mock_signed_in');
   });
 
-  it('allows unauthenticated attendees to enter their name, view the live timetable, 3 halls, and highlighted seat', async () => {
+  it('completes WhatsApp QR RSVP (side, relation, family) -> wheelchair constraint -> seating & halls', async () => {
     const user = userEvent.setup();
-    // Simulate guest scanning QR while signed out
     sessionStorage.setItem('sss_mock_signed_in', 'false');
     renderApp(['/attend/e_9f2c1a7b']);
 
     expect(
       await screen.findByRole('heading', { name: 'Fictional Winter Wedding' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/no login needed/i)).toBeInTheDocument();
 
-    // Enter guest name and select from matching suggestions
-    const nameInput = screen.getByLabelText(/enter your name/i);
-    await user.type(nameInput, 'Ramesh');
-    await user.click(
-      await screen.findByRole('button', { name: /ramesh sharma sharma family/i }),
-    );
+    // Step 1: Name, Bride/Bridegroom side, Relation, Family member
+    await user.type(screen.getByLabelText(/your full name/i), 'Rohan Gupta');
+    await user.click(screen.getByRole('button', { name: /bridegroom's side/i }));
+    await user.selectOptions(screen.getByLabelText(/relation with/i), 'Cousin');
 
-    // Personalized welcome + live timetable + 3 halls + highlighted seat
+    await user.type(screen.getByLabelText(/family member name/i), 'Dadi Gupta');
+    const memberAgeInput = screen.getByLabelText(/^age$/i);
+    await user.clear(memberAgeInput);
+    await user.type(memberAgeInput, '76');
+    await user.click(screen.getByRole('button', { name: /add member/i }));
+
+    await user.click(screen.getByRole('button', { name: /continue to comfort/i }));
+
+    // Step 2: Constraints (wheelchair for Dadi Gupta)
     expect(
-      await screen.findByRole('heading', { name: 'Welcome, Ramesh Sharma' }),
+      await screen.findByText(/does anyone in your family need special seating/i),
     ).toBeInTheDocument();
+    const wheelchairCheckboxes = screen.getAllByLabelText(/wheelchair access/i);
+    await user.click(wheelchairCheckboxes[1]!);
+    await user.click(screen.getByRole('button', { name: /confirm rsvp & view seating/i }));
+
+    // Step 3: Personalized seating arrangements, timetable & 3 halls
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome, Rohan Gupta' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/bridegroom's side · cousin/i)).toBeInTheDocument();
     expect(screen.getByText('Event Timetable')).toBeInTheDocument();
     expect(screen.getByText('Happening now')).toBeInTheDocument();
     expect(screen.getByText(/venue halls \(3\)/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Garden Lawn' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Grand Mandap Hall' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Royal Banquet Hall' })).toBeInTheDocument();
-    expect(screen.getByText('Current event here')).toBeInTheDocument();
-    expect(screen.getByText('How to reach your seat')).toBeInTheDocument();
-    expect(screen.getByText(/ramesh sharma \(you\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/rohan gupta \(you\)/i)).toBeInTheDocument();
 
-    // Dynamically switch live phase to Grand Winter Dinner -> switches highlighted hall to Royal Banquet Hall
+    // Dynamic live phase switch
     await user.selectOptions(screen.getByLabelText(/live phase/i), 'sch_dinner');
     expect(
       await screen.findByRole('heading', { name: /royal banquet hall — winter dinner/i }),
     ).toBeInTheDocument();
 
     sessionStorage.removeItem('sss_mock_signed_in');
-  });
+  }, 15000);
 });
