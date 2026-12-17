@@ -1,0 +1,40 @@
+"""FastAPI application factory and uvicorn entrypoint."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.health import router as health_router
+from app.config import Settings, get_settings
+from app.errors import register_exception_handlers
+from app.repo.memory import InMemoryEventRepository
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the FastAPI application."""
+    resolved_settings = settings if settings is not None else get_settings()
+
+    application = FastAPI(
+        title="Shaadi Seating Solver API",
+        version="0.1.0",
+    )
+    application.state.settings = resolved_settings
+    application.state.event_repo = InMemoryEventRepository()
+
+    allowed_origins = ["http://localhost:5173"] if resolved_settings.env == "local" else []
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(application)
+    application.include_router(health_router, prefix="/api/v1")
+
+    return application
+
+
+app = create_app()

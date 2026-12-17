@@ -1,0 +1,77 @@
+"""Application configuration loaded from environment variables."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from typing import Literal
+
+AuthMode = Literal["cognito", "dev"]
+
+
+def _parse_bool(raw: str | None, default: bool = False) -> bool:
+    if raw is None or raw.strip() == "":
+        return default
+    val = raw.strip().lower()
+    if val in {"1", "true", "yes", "on"}:
+        return True
+    if val in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"Invalid boolean value: {raw!r}")
+
+
+def _parse_int(raw: str | None, default: int, name: str) -> int:
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(f"Invalid integer for {name}: {raw!r}") from exc
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Runtime settings for the Shaadi Seating Solver backend."""
+
+    env: str = "prod"
+    auth_mode: AuthMode = "cognito"
+    senior_age: int = 60
+    low_buffer_pct: int = 5
+    debug_routes: bool = False
+
+    def __post_init__(self) -> None:
+        if self.auth_mode not in ("cognito", "dev"):
+            raise ValueError(f"Invalid AUTH_MODE: {self.auth_mode!r}. Expected 'cognito' or 'dev'.")
+        if self.auth_mode == "dev" and self.env != "local":
+            raise RuntimeError(
+                "Refusing to start: AUTH_MODE=dev is only permitted when ENV=local "
+                f"(got ENV={self.env!r})."
+            )
+        if self.senior_age < 0:
+            raise ValueError("SENIOR_AGE must be >= 0.")
+        if not 0 <= self.low_buffer_pct <= 100:
+            raise ValueError("LOW_BUFFER_PCT must be between 0 and 100.")
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        """Load and validate settings from process environment variables."""
+        env = os.environ.get("ENV", "prod").strip() or "prod"
+        auth_mode_raw = os.environ.get("AUTH_MODE", "cognito").strip().lower() or "cognito"
+        if auth_mode_raw not in ("cognito", "dev"):
+            raise ValueError(f"Invalid AUTH_MODE: {auth_mode_raw!r}. Expected 'cognito' or 'dev'.")
+        auth_mode: AuthMode = auth_mode_raw  # type: ignore[assignment]
+        senior_age = _parse_int(os.environ.get("SENIOR_AGE"), 60, "SENIOR_AGE")
+        low_buffer_pct = _parse_int(os.environ.get("LOW_BUFFER_PCT"), 5, "LOW_BUFFER_PCT")
+        debug_routes = _parse_bool(os.environ.get("DEBUG_ROUTES"), default=False)
+        return cls(
+            env=env,
+            auth_mode=auth_mode,
+            senior_age=senior_age,
+            low_buffer_pct=low_buffer_pct,
+            debug_routes=debug_routes,
+        )
+
+
+def get_settings() -> Settings:
+    """Return validated settings from the current environment."""
+    return Settings.from_env()

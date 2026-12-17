@@ -1,0 +1,163 @@
+"""Pydantic domain models matching contracts/openapi.yaml."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Annotated, Any, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
+
+EventId = Annotated[str, Field(pattern=r"^e_[A-Za-z0-9]{6,32}$")]
+TableId = Annotated[str, Field(pattern=r"^t_[A-Za-z0-9]{6,32}$")]
+FamilyId = Annotated[str, Field(pattern=r"^f_[A-Za-z0-9]{6,32}$")]
+MemberId = Annotated[str, Field(pattern=r"^m_[A-Za-z0-9]{6,32}$")]
+ConstraintId = Annotated[str, Field(pattern=r"^c_[A-Za-z0-9]{6,32}$")]
+
+TableTag = Literal["warm", "accessible"]
+BlueprintContentType = Literal["image/png", "image/jpeg", "image/webp"]
+
+MAX_TABLES_PER_EVENT = 300
+MAX_MEMBERS_PER_EVENT = 1000
+MAX_MEMBERS_PER_FAMILY = 30
+MAX_EVENTS_PER_USER = 25
+
+
+class ContractModel(BaseModel):
+    """Base model enforcing strict contract schema rules."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+
+
+class HealthResponse(ContractModel):
+    """Liveness check response."""
+
+    status: Literal["ok"] = "ok"
+
+
+class Member(ContractModel):
+    """A wedding guest belonging to a family."""
+
+    id: MemberId
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(ge=0, le=120)
+    uncertain: bool
+    wheelchair: bool
+
+
+class Family(ContractModel):
+    """A family group of guests."""
+
+    id: FamilyId
+    name: str = Field(min_length=1, max_length=80)
+    members: list[Member] = Field(max_length=MAX_MEMBERS_PER_FAMILY)
+
+
+class Constraint(ContractModel):
+    """A seating constraint between members."""
+
+    id: ConstraintId
+    type: Literal["keep_apart"]
+    member_ids: list[MemberId] = Field(alias="memberIds", min_length=2, max_length=2)
+
+    @field_validator("member_ids")
+    @classmethod
+    def _validate_unique_member_ids(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("memberIds must contain distinct member IDs.")
+        return value
+
+
+class Position(ContractModel):
+    """Normalised (0..1) table coordinates on a hall blueprint."""
+
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+
+
+class Table(ContractModel):
+    """A seating table in the hall."""
+
+    id: TableId
+    label: str = Field(min_length=1, max_length=40)
+    seats: int = Field(ge=1, le=30)
+    tags: list[TableTag] = Field(max_length=2)
+    position: Position | None = None
+
+    @field_validator("tags")
+    @classmethod
+    def _validate_unique_tags(cls, value: list[TableTag]) -> list[TableTag]:
+        if len(set(value)) != len(value):
+            raise ValueError("tags must not contain duplicates.")
+        return value
+
+    @model_serializer(mode="wrap")
+    def _serialize_without_null_position(
+        self,
+        handler: SerializerFunctionWrapHandler,
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.position is None:
+            data.pop("position", None)
+        return data
+
+
+class Settings(ContractModel):
+    """Event-level seating settings."""
+
+    expected_guests: int | None = Field(alias="expectedGuests", ge=0, le=5000)
+    default_seats_per_table: int = Field(alias="defaultSeatsPerTable", ge=1, le=30)
+
+
+class Blueprint(ContractModel):
+    """Uploaded hall blueprint metadata."""
+
+    key: str = Field(min_length=1)
+    filename: str = Field(min_length=1)
+    content_type: BlueprintContentType = Field(alias="contentType")
+
+
+class Event(ContractModel):
+    """Full event domain object."""
+
+    id: EventId
+    name: str = Field(min_length=1, max_length=80)
+    date: dt.date | None = None
+    revision: int = Field(ge=0)
+    created_at: dt.datetime = Field(alias="createdAt")
+    updated_at: dt.datetime = Field(alias="updatedAt")
+    settings: Settings
+    tables: list[Table] = Field(max_length=MAX_TABLES_PER_EVENT)
+    blueprint: Blueprint | None
+    families: list[Family]
+    constraints: list[Constraint]
+
+    @model_validator(mode="after")
+    def _validate_member_limit(self) -> Event:
+        total_members = sum(len(family.members) for family in self.families)
+        if total_members > MAX_MEMBERS_PER_EVENT:
+            raise ValueError(
+                f"Total members ({total_members}) exceeds maximum of {MAX_MEMBERS_PER_EVENT}."
+            )
+        return self
+
+
+class EventSummary(ContractModel):
+    """Dashboard summary for an event."""
+
+    id: EventId
+    name: str = Field(min_length=1, max_length=80)
+    date: dt.date | None = None
+    updated_at: dt.datetime = Field(alias="updatedAt")
+    member_count: int = Field(alias="memberCount", ge=0)
+    table_count: int = Field(alias="tableCount", ge=0)

@@ -17,7 +17,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
 
 ## M1 — Skeleton
 
-- [ ] **BE-1 · Backend scaffold (M)**
+- [x] **BE-1 · Backend scaffold (M)**
   - `backend/` per `phase1.md` §10: FastAPI app factory, config from env, error-envelope handlers, `/health`, Pydantic domain models matching the contract, in-memory repository, dev auth (`X-Dev-User`), ruff, pytest, `requirements*.txt`, README with run/test commands.
   - The app refuses to start if `AUTH_MODE=dev` and `ENV != local`.
   - Acceptance: `uvicorn` runs locally with no AWS credentials; `pytest` passes; `/health` returns 200.
