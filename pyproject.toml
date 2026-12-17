@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shaadi-seating"
+version = "0.1.0"
+description = "Production-grade Indian Wedding (Shaadi) Seating Optimization System using Google OR-Tools CP-SAT"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ortools>=9.9",
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
