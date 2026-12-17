@@ -9,6 +9,10 @@ import { getAppConfig, LIMITS } from '../config/env';
 import { generateId } from '../utils/ids';
 import { computeReadiness } from '../utils/readiness';
 import { parseGuestsCsvForPreview } from './csvParser';
+import {
+  buildPublicEventOverview,
+  resolveGuestSeatAssignment,
+} from './attendeeDb';
 import { mockDb } from './db';
 
 const UPLOAD_MOCK_URL = 'https://uploads.example.test/';
@@ -316,6 +320,28 @@ export function createHandlers(baseUrl = getAppConfig().apiBaseUrl) {
       if (!ev) return errorJson(404, 'not_found', 'Event not found.');
       const plan = mockDb.latestPlans.get(id) ?? null;
       return HttpResponse.json({ plan });
+    }),
+
+    http.get(api('/public/events/:id'), ({ params }) => {
+      const id = String(params.id);
+      const ev = mockDb.events.get(id);
+      if (!ev) return errorJson(404, 'not_found', 'Event not found.');
+      return HttpResponse.json(buildPublicEventOverview(ev));
+    }),
+
+    http.get(api('/public/events/:id/seat'), ({ params, request }) => {
+      const id = String(params.id);
+      const ev = mockDb.events.get(id);
+      if (!ev) return errorJson(404, 'not_found', 'Event not found.');
+
+      const url = new URL(request.url);
+      const memberId = url.searchParams.get('memberId') ?? '';
+      const hallId = url.searchParams.get('hallId') ?? 'hall_wedding';
+      const assignment = resolveGuestSeatAssignment(ev, memberId, hallId);
+      if (!assignment) {
+        return errorJson(404, 'not_found', 'Guest assignment not found.');
+      }
+      return HttpResponse.json(assignment);
     }),
   ];
 }
