@@ -8,7 +8,14 @@ from fastapi.testclient import TestClient
 
 
 def test_health_returns_200() -> None:
-    app = create_app(Settings(env="prod", auth_mode="cognito"))
+    app = create_app(
+        Settings(
+            env="prod",
+            auth_mode="cognito",
+            cognito_issuer="https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_test",
+            cognito_client_id="test-client-id",
+        )
+    )
     client = TestClient(app)
 
     response = client.get("/api/v1/health")

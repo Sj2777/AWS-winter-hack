@@ -6,8 +6,11 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings
 from app.errors import UnauthorizedError
+
+_UNAUTHORIZED_MSG = "A valid bearer token is required."
 
 
 def current_user(request: Request) -> str:
@@ -22,8 +25,19 @@ def current_user(request: Request) -> str:
             raise UnauthorizedError("A valid X-Dev-User header is required.")
         return dev_user.strip()
 
-    # Cognito JWT verification is implemented in BE-3; fail closed for now.
-    raise UnauthorizedError("A valid bearer token is required.")
+    if settings.auth_mode == "cognito":
+        auth_header = request.headers.get("Authorization")
+        if not auth_header:
+            raise UnauthorizedError(_UNAUTHORIZED_MSG)
+        scheme, _, token = auth_header.partition(" ")
+        if scheme.lower() != "bearer" or not token.strip():
+            raise UnauthorizedError(_UNAUTHORIZED_MSG)
+        verifier: CognitoJwtVerifier | None = getattr(request.app.state, "jwt_verifier", None)
+        if verifier is None:
+            raise UnauthorizedError(_UNAUTHORIZED_MSG)
+        return verifier.verify_access_token(token.strip())
+
+    raise UnauthorizedError(_UNAUTHORIZED_MSG)
 
 
 CurrentUser = Annotated[str, Depends(current_user)]

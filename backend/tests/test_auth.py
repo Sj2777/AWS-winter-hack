@@ -46,7 +46,14 @@ def test_dev_auth_rejects_blank_header() -> None:
 
 
 def test_cognito_mode_rejects_x_dev_user() -> None:
-    client = _make_auth_client(Settings(env="prod", auth_mode="cognito"))
+    client = _make_auth_client(
+        Settings(
+            env="prod",
+            auth_mode="cognito",
+            cognito_issuer="https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_test",
+            cognito_client_id="test-client-id",
+        )
+    )
     response = client.get("/_test/whoami", headers={"X-Dev-User": "user-123"})
 
     assert response.status_code == 401

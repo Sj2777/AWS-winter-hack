@@ -38,6 +38,8 @@ class Settings:
     senior_age: int = 60
     low_buffer_pct: int = 5
     debug_routes: bool = False
+    cognito_issuer: str = ""
+    cognito_client_id: str = ""
 
     def __post_init__(self) -> None:
         if self.auth_mode not in ("cognito", "dev"):
@@ -46,6 +48,13 @@ class Settings:
             raise RuntimeError(
                 "Refusing to start: AUTH_MODE=dev is only permitted when ENV=local "
                 f"(got ENV={self.env!r})."
+            )
+        if self.auth_mode == "cognito" and (
+            not self.cognito_issuer.strip() or not self.cognito_client_id.strip()
+        ):
+            raise RuntimeError(
+                "Refusing to start: COGNITO_ISSUER and COGNITO_CLIENT_ID are required "
+                "when AUTH_MODE=cognito."
             )
         if self.senior_age < 0:
             raise ValueError("SENIOR_AGE must be >= 0.")
@@ -63,12 +72,16 @@ class Settings:
         senior_age = _parse_int(os.environ.get("SENIOR_AGE"), 60, "SENIOR_AGE")
         low_buffer_pct = _parse_int(os.environ.get("LOW_BUFFER_PCT"), 5, "LOW_BUFFER_PCT")
         debug_routes = _parse_bool(os.environ.get("DEBUG_ROUTES"), default=False)
+        cognito_issuer = os.environ.get("COGNITO_ISSUER", "").strip()
+        cognito_client_id = os.environ.get("COGNITO_CLIENT_ID", "").strip()
         return cls(
             env=env,
             auth_mode=auth_mode,
             senior_age=senior_age,
             low_buffer_pct=low_buffer_pct,
             debug_routes=debug_routes,
+            cognito_issuer=cognito_issuer,
+            cognito_client_id=cognito_client_id,
         )
 
 

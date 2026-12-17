@@ -12,6 +12,14 @@ Parameters:
     Default: 0
     MinValue: 0
     Description: Optional reserved concurrent executions (0 omits ReservedConcurrentExecutions).
+  CognitoCallbackUrls:
+    Type: CommaDelimitedList
+    Default: "http://localhost:5173/auth/callback"
+    Description: Allowed OAuth callback URLs for the Cognito app client.
+  CognitoLogoutUrls:
+    Type: CommaDelimitedList
+    Default: "http://localhost:5173"
+    Description: Allowed OAuth logout URLs for the Cognito app client.
 
 Conditions:
   HasCloudFrontOrigin: !Not [!Equals [!Ref CloudFrontOrigin, ""]]
@@ -33,6 +41,52 @@ Resources:
           KeyType: HASH
         - AttributeName: SK
           KeyType: RANGE
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-users"
+      UserPoolTier: ESSENTIALS
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${AWS::StackName}-web"
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - openid
+        - email
+        - profile
+      CallbackURLs: !Ref CognitoCallbackUrls
+      LogoutURLs: !Ref CognitoLogoutUrls
+      SupportedIdentityProviders:
+        - COGNITO
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub
+        - "${AWS::StackName}-${ShortId}"
+        - ShortId: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref "AWS::StackId"]]]]
+      UserPoolId: !Ref UserPool
+      ManagedLoginVersion: 2
+
+  ManagedLoginBranding:
+    Type: AWS::Cognito::ManagedLoginBranding
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientId: !Ref UserPoolClient
+      UseCognitoProvidedValues: true
 
   ApiFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -68,6 +122,8 @@ Resources:
           AUTH_MODE: cognito
           DEBUG_ROUTES: "false"
           TABLE_NAME: !Ref EventsTable
+          COGNITO_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
@@ -95,3 +151,15 @@ Outputs:
   TableName:
     Description: DynamoDB single-table name
     Value: !Ref EventsTable
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Description: Cognito App Client ID
+    Value: !Ref UserPoolClient
+  CognitoDomain:
+    Description: Cognito Managed Login domain host
+    Value: !Sub "${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com"
+  CognitoIssuerUrl:
+    Description: Cognito OIDC issuer URL
+    Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"

@@ -24,7 +24,14 @@ def test_cors_enabled_in_local_env() -> None:
 
 
 def test_cors_disabled_in_prod_env() -> None:
-    app = create_app(Settings(env="prod", auth_mode="cognito"))
+    app = create_app(
+        Settings(
+            env="prod",
+            auth_mode="cognito",
+            cognito_issuer="https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_test",
+            cognito_client_id="test-client-id",
+        )
+    )
     client = TestClient(app)
 
     response = client.get(

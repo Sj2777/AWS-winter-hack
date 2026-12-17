@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
+from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
 from app.repo.memory import InMemoryEventRepository
@@ -21,6 +22,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = resolved_settings
     application.state.event_repo = InMemoryEventRepository()
+    application.state.jwt_verifier = (
+        CognitoJwtVerifier(
+            issuer=resolved_settings.cognito_issuer,
+            client_id=resolved_settings.cognito_client_id,
+        )
+        if resolved_settings.auth_mode == "cognito"
+        else None
+    )
 
     if resolved_settings.env == "local":
         application.add_middleware(

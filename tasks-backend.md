@@ -27,7 +27,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - `Dockerfile` (Lambda container + AWS Lambda Web Adapter), `infra/template.yaml`: DynamoDB table (PK/SK strings, on-demand), Lambda from the image, **Function URL** (auth `NONE`, CORS for localhost and a placeholder for CloudFront), **reserved concurrency**, memory/timeouts sensible for CRUD. `scripts/deploy_backend.sh`.
   - Acceptance: `GET <function-url>/api/v1/health` returns 200 from AWS. Stack deletes cleanly.
 
-- [ ] **BE-3 · Cognito + JWT verification (M)**
+- [x] **BE-3 · Cognito + JWT verification (M)**
   - In SAM: user pool (Essentials, email sign-in), app client (no secret, auth-code + PKCE), managed-login domain, callback/logout URLs for localhost and CloudFront (parameterised). Stack outputs: pool ID, client ID, domain, issuer URL.
   - Backend auth dependency: verify the access token (signature via cached JWKS, `iss`, `token_use=access`, `client_id`, `exp`). Unit tests with a locally generated key pair and mocked JWKS (expired, wrong issuer, wrong client, tampered).
   - Share the outputs with the frontend person (they go into `frontend/.env.local`).

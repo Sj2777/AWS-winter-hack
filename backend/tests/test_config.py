@@ -7,9 +7,13 @@ from app.config import get_settings
 from app.main import create_app
 
 
-def test_defaults_from_empty_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_defaults_when_cognito_vars_present(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in ("ENV", "AUTH_MODE", "SENIOR_AGE", "LOW_BUFFER_PCT", "DEBUG_ROUTES"):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv(
+        "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
+    )
+    monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
 
     settings = get_settings()
 
@@ -18,6 +22,28 @@ def test_defaults_from_empty_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.senior_age == 60
     assert settings.low_buffer_pct == 5
     assert settings.debug_routes is False
+
+
+def test_cognito_mode_fails_when_issuer_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "prod")
+    monkeypatch.setenv("AUTH_MODE", "cognito")
+    monkeypatch.delenv("COGNITO_ISSUER", raising=False)
+    monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
+
+    with pytest.raises(RuntimeError, match="COGNITO_ISSUER"):
+        create_app()
+
+
+def test_cognito_mode_fails_when_client_id_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "prod")
+    monkeypatch.setenv("AUTH_MODE", "cognito")
+    monkeypatch.setenv(
+        "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
+    )
+    monkeypatch.delenv("COGNITO_CLIENT_ID", raising=False)
+
+    with pytest.raises(RuntimeError, match="COGNITO_CLIENT_ID"):
+        create_app()
 
 
 def test_dev_auth_fails_when_env_is_prod(monkeypatch: pytest.MonkeyPatch) -> None:
