@@ -13,7 +13,8 @@ interface EventQrModalProps {
 
 export function EventQrModal({ open, onClose, eventId, eventName }: EventQrModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const attendPath = `/attend/${eventId}`;
   const attendUrl =
@@ -37,11 +38,21 @@ export function EventQrModal({ open, onClose, eventId, eventName }: EventQrModal
     };
   }, [open, attendUrl]);
 
-  const handleCopy = async () => {
+  const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(attendUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(eventId);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       // ignore clipboard errors
     }
@@ -67,22 +78,41 @@ export function EventQrModal({ open, onClose, eventId, eventName }: EventQrModal
           </div>
         )}
 
-        <p className="mt-3 max-w-full truncate rounded-lg bg-white px-3 py-1.5 font-mono text-xs text-stone-600 ring-1 ring-stone-200">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <span className="text-xs font-medium text-stone-600">Event code:</span>
+          <code className="rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-bold text-burgundy-800 ring-1 ring-burgundy-200">
+            {eventId}
+          </code>
+          <button
+            type="button"
+            onClick={() => void handleCopyCode()}
+            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {copiedCode ? (
+              <Check className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>{copiedCode ? 'Copied' : 'Copy code'}</span>
+          </button>
+        </div>
+
+        <p className="mt-2 max-w-full truncate rounded-lg bg-white px-3 py-1.5 font-mono text-xs text-stone-600 ring-1 ring-stone-200">
           {attendUrl}
         </p>
 
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <button
             type="button"
-            onClick={() => void handleCopy()}
+            onClick={() => void handleCopyLink()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
           >
-            {copied ? (
+            {copiedLink ? (
               <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
             ) : (
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>{copied ? 'Copied link' : 'Copy link'}</span>
+            <span>{copiedLink ? 'Copied link' : 'Copy link'}</span>
           </button>
 
           {qrDataUrl && (
