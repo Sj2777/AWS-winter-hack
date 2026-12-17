@@ -52,7 +52,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - `PUT /events/{id}/guests` with `If-Match`; validation (members ≤ 1,000, family ≤ 30, age 0–120, name length, unique IDs, `constraints` reference existing members); bumps `revision`.
   - Acceptance: 1,000-member payload saves under the item-size limit; oversize → `limit_exceeded`.
 
-- [ ] **BE-8 · CSV import preview (M)**
+- [x] **BE-8 · CSV import preview (M)**
   - `POST /events/{id}/guests/import-preview` per `phase1.md` §8.7: BOM, quoted fields, CRLF, case-insensitive headers, boolean variants, blank family, row-level errors with row numbers, duplicate warnings, size/limit checks. Returns families with freshly generated IDs; saves nothing.
   - Acceptance: parametrised pytest suite covering the edge cases above; a 400-row CSV parses in well under a second.
 

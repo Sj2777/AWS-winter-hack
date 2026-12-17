@@ -265,6 +265,43 @@ def main() -> int:
             )
             return 1
         print("GUESTS_STALE_409_OK: currentRevision=3")
+
+        data_dir = Path(__file__).resolve().parents[1] / "data"
+        preview_400_families: list[dict[str, object]] = []
+        for csv_name in (
+            "sample_guests_400.csv",
+            "sample_guests_edge_cases.csv",
+            "sample_guests_errors.csv",
+        ):
+            csv_text = (data_dir / csv_name).read_bytes().decode("utf-8")
+            r_prev = httpx.post(
+                f"{base}/events/{created_id}/guests/import-preview",
+                headers=headers,
+                json={"csv": csv_text},
+                timeout=30.0,
+            )
+            if r_prev.status_code != 200:
+                print(f"FAILURE: import-preview {csv_name} returned {r_prev.status_code}")
+                return 1
+            prev = r_prev.json()
+            m_count = sum(len(f["members"]) for f in prev["families"])
+            print(
+                f"CSV_PREVIEW {csv_name}: families={len(prev['families'])} "
+                f"members={m_count} errors={len(prev['errors'])} warnings={len(prev['warnings'])}"
+            )
+            if csv_name == "sample_guests_400.csv":
+                preview_400_families = prev["families"]
+
+        r_save_csv = httpx.put(
+            f"{base}/events/{created_id}/guests",
+            headers={**headers, "If-Match": "3"},
+            json={"families": preview_400_families, "constraints": []},
+            timeout=30.0,
+        )
+        if r_save_csv.status_code != 200 or r_save_csv.json()["revision"] != 4:
+            print(f"FAILURE: Saving CSV preview returned {r_save_csv.status_code}")
+            return 1
+        print("CSV_400_SAVED_OK: rev=4")
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)

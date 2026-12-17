@@ -231,3 +231,35 @@ class SaveGuestsRequest(ContractModel):
                         f"Constraint {constraint.id} references unknown member ID: {mid}"
                     )
         return self
+
+
+class ImportPreviewRequest(ContractModel):
+    """Payload for POST /events/{id}/guests/import-preview."""
+
+    csv: str
+
+
+class ImportIssue(ContractModel):
+    """A row-level error or warning from CSV import preview."""
+
+    row: int = Field(ge=1)
+    column: str | None = Field(default=None, min_length=1)
+    message: str = Field(min_length=1)
+
+    @model_serializer(mode="wrap")
+    def _serialize_without_null_column(
+        self,
+        handler: SerializerFunctionWrapHandler,
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.column is None:
+            data.pop("column", None)
+        return data
+
+
+class ImportPreviewResponse(ContractModel):
+    """Response for POST /events/{id}/guests/import-preview."""
+
+    families: list[Family]
+    errors: list[ImportIssue]
+    warnings: list[ImportIssue]
