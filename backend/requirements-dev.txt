@@ -1,5 +1,6 @@
 -r requirements.txt
 httpx==0.29.0
+jsonschema==4.26.0
 moto[dynamodb]==5.2.7
 pytest==9.2.0
 ruff==0.17.7

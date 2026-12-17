@@ -161,3 +161,25 @@ class EventSummary(ContractModel):
     updated_at: dt.datetime = Field(alias="updatedAt")
     member_count: int = Field(alias="memberCount", ge=0)
     table_count: int = Field(alias="tableCount", ge=0)
+
+
+class CreateEventRequest(ContractModel):
+    """Payload for POST /events."""
+
+    name: str = Field(min_length=1, max_length=80)
+    date: dt.date | None = None
+
+
+class UpdateEventRequest(ContractModel):
+    """Payload for PATCH /events/{id} (at least one field required)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    date: dt.date | None = None
+
+    @model_validator(mode="after")
+    def _validate_non_empty_and_non_null_name(self) -> UpdateEventRequest:
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null.")
+        return self

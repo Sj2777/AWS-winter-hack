@@ -42,23 +42,9 @@ def _pkce_pair() -> tuple[str, str]:
     return verifier, challenge
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify Cognito PKCE login and JWT verifier.")
-    parser.add_argument("--domain", default=os.environ.get("COGNITO_DOMAIN", ""))
-    parser.add_argument("--client-id", default=os.environ.get("COGNITO_CLIENT_ID", ""))
-    parser.add_argument("--issuer", default=os.environ.get("COGNITO_ISSUER", ""))
-    args = parser.parse_args()
-
-    domain = args.domain.strip().removeprefix("https://").rstrip("/")
-    client_id = args.client_id.strip()
-    issuer = args.issuer.strip().rstrip("/")
-    if not domain or not client_id or not issuer:
-        print(
-            "FAILURE: --domain, --client-id, and --issuer (or env vars) are required.",
-            file=sys.stderr,
-        )
-        return 2
-
+def acquire_access_token(domain: str, client_id: str) -> str:
+    """Run Cognito PKCE browser login on localhost:5173 and return the access token."""
+    clean_domain = domain.strip().removeprefix("https://").rstrip("/")
     state = secrets.token_urlsafe(24)
     code_verifier, code_challenge = _pkce_pair()
     result: dict[str, str] = {}
@@ -102,7 +88,7 @@ def main() -> int:
             "code_challenge": code_challenge,
         }
     )
-    authorize_url = f"https://{domain}/oauth2/authorize?{auth_query}"
+    authorize_url = f"https://{clean_domain}/oauth2/authorize?{auth_query}"
 
     server = HTTPServer(("127.0.0.1", 5173), CallbackHandler)
     print(f"Opening browser for Cognito login: {authorize_url}")
@@ -113,8 +99,7 @@ def main() -> int:
     server.server_close()
 
     if "error" in result:
-        print(f"FAILURE: OAuth callback error ({result['error']}).")
-        return 1
+        raise RuntimeError(f"OAuth callback error ({result['error']}).")
 
     token_body = urllib.parse.urlencode(
         {
@@ -126,22 +111,42 @@ def main() -> int:
         }
     ).encode("utf-8")
     req = urllib.request.Request(
-        f"https://{domain}/oauth2/token",
+        f"https://{clean_domain}/oauth2/token",
         data=token_body,
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
 
-    try:
-        with urllib.request.urlopen(req, timeout=10.0) as resp:
-            token_payload = json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        print("FAILURE: Token exchange failed.")
-        return 1
+    with urllib.request.urlopen(req, timeout=10.0) as resp:
+        token_payload = json.loads(resp.read().decode("utf-8"))
 
     access_token = token_payload.get("access_token")
     if not isinstance(access_token, str) or not access_token:
-        print("FAILURE: No access_token returned.")
+        raise RuntimeError("No access_token returned.")
+    return access_token
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Verify Cognito PKCE login and JWT verifier.")
+    parser.add_argument("--domain", default=os.environ.get("COGNITO_DOMAIN", ""))
+    parser.add_argument("--client-id", default=os.environ.get("COGNITO_CLIENT_ID", ""))
+    parser.add_argument("--issuer", default=os.environ.get("COGNITO_ISSUER", ""))
+    args = parser.parse_args()
+
+    domain = args.domain.strip().removeprefix("https://").rstrip("/")
+    client_id = args.client_id.strip()
+    issuer = args.issuer.strip().rstrip("/")
+    if not domain or not client_id or not issuer:
+        print(
+            "FAILURE: --domain, --client-id, and --issuer (or env vars) are required.",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        access_token = acquire_access_token(domain, client_id)
+    except Exception as exc:
+        print(f"FAILURE: {exc}")
         return 1
 
     verifier = CognitoJwtVerifier(issuer=issuer, client_id=client_id)

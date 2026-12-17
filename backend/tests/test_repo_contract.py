@@ -291,3 +291,50 @@ def test_oversize_worst_case_raises_limit_exceeded(repo: EventRepository) -> Non
         repo.create("user-a", worst_case)
     assert exc_info.value.details["limit"] == "event_item_bytes"
     assert exc_info.value.details["actual"] > exc_info.value.details["max"]
+
+
+def test_dynamodb_list_by_user_pagination() -> None:
+    with mock_aws():
+        client = boto3.client("dynamodb", region_name="ap-south-1")
+        client.create_table(
+            TableName=TABLE_NAME,
+            BillingMode="PAY_PER_REQUEST",
+            AttributeDefinitions=[
+                {"AttributeName": "PK", "AttributeType": "S"},
+                {"AttributeName": "SK", "AttributeType": "S"},
+            ],
+            KeySchema=[
+                {"AttributeName": "PK", "KeyType": "HASH"},
+                {"AttributeName": "SK", "KeyType": "RANGE"},
+            ],
+        )
+        ddb_repo = DynamoDBEventRepository(TABLE_NAME, client=client)
+
+        for idx in range(5):
+            ev = _make_event(
+                event_id=f"e_page{idx:04d}",
+                name=f"Event {idx}",
+                updated_at=dt.datetime(2026, 12, 20, 10, idx, 0, tzinfo=dt.UTC),
+            )
+            ddb_repo.create("user-paginated", ev)
+
+        original_query = client.query
+        query_calls = 0
+
+        def paged_query(**kwargs: object) -> dict[str, object]:
+            nonlocal query_calls
+            query_calls += 1
+            kwargs["Limit"] = 2
+            return original_query(**kwargs)
+
+        client.query = paged_query  # type: ignore[method-assign]
+        summaries = ddb_repo.list_by_user("user-paginated")
+
+        assert query_calls >= 3
+        assert [s.id for s in summaries] == [
+            "e_page0004",
+            "e_page0003",
+            "e_page0002",
+            "e_page0001",
+            "e_page0000",
+        ]

@@ -40,7 +40,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - One shared contract-test suite runs against both implementations (use moto or DynamoDB Local for the DynamoDB one).
   - Acceptance: tests pass for both; a stale revision write fails cleanly.
 
-- [ ] **BE-5 · Events CRUD + dashboard list + ownership (M)**
+- [x] **BE-5 · Events CRUD + dashboard list + ownership (M)**
   - `GET/POST /events`, `GET/PATCH/DELETE /events/{id}`; central `get_event_for_user` (non-owner → 404); enforce 25 events/user; summaries stay in sync.
   - Acceptance: user A cannot read, modify or delete user B's event (tested); limits tested.
 
