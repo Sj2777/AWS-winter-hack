@@ -56,7 +56,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - `POST /events/{id}/guests/import-preview` per `phase1.md` §8.7: BOM, quoted fields, CRLF, case-insensitive headers, boolean variants, blank family, row-level errors with row numbers, duplicate warnings, size/limit checks. Returns families with freshly generated IDs; saves nothing.
   - Acceptance: parametrised pytest suite covering the edge cases above; a 400-row CSV parses in well under a second.
 
-- [ ] **BE-16 · Sample data (S)** *(dev/testing only — not exposed in the UI)*
+- [x] **BE-16 · Sample data (S)** *(dev/testing only — not exposed in the UI)*
   - `tools/gen_sample_csv.py` → `data/sample_guests_400.csv` (~120 families, ~400 members, a spread of ages, some uncertain, a few wheelchair users, fictional names) and a small CSV with deliberate errors for testing.
   - Share with the frontend person for testing and with the allocation-model teammate later.
 
