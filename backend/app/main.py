@@ -9,6 +9,7 @@ from app.api.health import router as health_router
 from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
+from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
 
 
@@ -21,7 +22,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="0.1.0",
     )
     application.state.settings = resolved_settings
-    application.state.event_repo = InMemoryEventRepository()
+    application.state.event_repo = (
+        DynamoDBEventRepository(resolved_settings.table_name)
+        if resolved_settings.table_name
+        else InMemoryEventRepository()
+    )
     application.state.jwt_verifier = (
         CognitoJwtVerifier(
             issuer=resolved_settings.cognito_issuer,

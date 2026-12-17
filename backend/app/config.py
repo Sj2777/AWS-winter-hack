@@ -40,6 +40,7 @@ class Settings:
     debug_routes: bool = False
     cognito_issuer: str = ""
     cognito_client_id: str = ""
+    table_name: str = ""
 
     def __post_init__(self) -> None:
         if self.auth_mode not in ("cognito", "dev"):
@@ -47,6 +48,11 @@ class Settings:
         if self.auth_mode == "dev" and self.env != "local":
             raise RuntimeError(
                 "Refusing to start: AUTH_MODE=dev is only permitted when ENV=local "
+                f"(got ENV={self.env!r})."
+            )
+        if self.env != "local" and not self.table_name.strip():
+            raise RuntimeError(
+                "Refusing to start: TABLE_NAME is required when ENV != local "
                 f"(got ENV={self.env!r})."
             )
         if self.auth_mode == "cognito" and (
@@ -74,6 +80,7 @@ class Settings:
         debug_routes = _parse_bool(os.environ.get("DEBUG_ROUTES"), default=False)
         cognito_issuer = os.environ.get("COGNITO_ISSUER", "").strip()
         cognito_client_id = os.environ.get("COGNITO_CLIENT_ID", "").strip()
+        table_name = os.environ.get("TABLE_NAME", "").strip()
         return cls(
             env=env,
             auth_mode=auth_mode,
@@ -82,6 +89,7 @@ class Settings:
             debug_routes=debug_routes,
             cognito_issuer=cognito_issuer,
             cognito_client_id=cognito_client_id,
+            table_name=table_name,
         )
 
 

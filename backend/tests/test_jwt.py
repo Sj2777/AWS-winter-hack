@@ -227,6 +227,7 @@ def test_malformed_header_and_bearer_dependency() -> None:
             auth_mode="cognito",
             cognito_issuer=ISSUER,
             cognito_client_id=CLIENT_ID,
+            table_name="test-events",
         )
     )
     app.state.jwt_verifier = CognitoJwtVerifier(

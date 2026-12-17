@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
+from typing import Any
 
-from app.domain.models import Event, EventSummary
-from app.errors import NotFoundError, RevisionConflictError
-from app.repo.base import StoredEvent
+from app.domain.models import Blueprint, Event, EventSummary
+from app.errors import LimitExceededError, NotFoundError, RevisionConflictError
+from app.repo.base import UNSET, StoredEvent, _UnsetType
+from app.repo.dynamodb import (
+    DYNAMODB_MAX_ITEM_BYTES,
+    _build_inputs_item,
+    estimate_dynamodb_item_bytes,
+)
 
 
 class InMemoryEventRepository:
@@ -18,6 +25,14 @@ class InMemoryEventRepository:
     def create(self, user_id: str, event: Event) -> Event:
         if event.id in self._events:
             raise ValueError(f"Event {event.id!r} already exists.")
+        item_bytes = estimate_dynamodb_item_bytes(_build_inputs_item(user_id, event))
+        if item_bytes > DYNAMODB_MAX_ITEM_BYTES:
+            raise LimitExceededError(
+                limit="event_item_bytes",
+                max_value=DYNAMODB_MAX_ITEM_BYTES,
+                actual=item_bytes,
+                message="Event data exceeds the maximum item size.",
+            )
         stored = StoredEvent(owner_id=user_id, event=copy.deepcopy(event))
         self._events[event.id] = stored
         return copy.deepcopy(stored.event)
@@ -57,7 +72,53 @@ class InMemoryEventRepository:
             raise RevisionConflictError(current_revision=current_revision)
 
         updated_event = copy.deepcopy(event).model_copy(update={"revision": expected_revision + 1})
+        item_bytes = estimate_dynamodb_item_bytes(
+            _build_inputs_item(existing.owner_id, updated_event)
+        )
+        if item_bytes > DYNAMODB_MAX_ITEM_BYTES:
+            raise LimitExceededError(
+                limit="event_item_bytes",
+                max_value=DYNAMODB_MAX_ITEM_BYTES,
+                actual=item_bytes,
+                message="Event data exceeds the maximum item size.",
+            )
         self._events[event.id] = StoredEvent(owner_id=existing.owner_id, event=updated_event)
+        return copy.deepcopy(updated_event)
+
+    def update_metadata(
+        self,
+        event_id: str,
+        *,
+        name: str | _UnsetType = UNSET,
+        date: dt.date | None | _UnsetType = UNSET,
+        updated_at: dt.datetime,
+    ) -> Event:
+        existing = self._events.get(event_id)
+        if existing is None:
+            raise NotFoundError("Event not found.")
+        updates: dict[str, Any] = {"updated_at": updated_at}
+        if not isinstance(name, _UnsetType):
+            updates["name"] = name
+        if not isinstance(date, _UnsetType):
+            updates["date"] = date
+        updated_event = copy.deepcopy(existing.event).model_copy(update=updates)
+        self._events[event_id] = StoredEvent(owner_id=existing.owner_id, event=updated_event)
+        return copy.deepcopy(updated_event)
+
+    def set_blueprint(
+        self,
+        event_id: str,
+        blueprint: Blueprint | None,
+        *,
+        updated_at: dt.datetime,
+    ) -> Event:
+        existing = self._events.get(event_id)
+        if existing is None:
+            raise NotFoundError("Event not found.")
+        updated_event = copy.deepcopy(existing.event).model_copy(
+            update={"blueprint": copy.deepcopy(blueprint), "updated_at": updated_at}
+        )
+        self._events[event_id] = StoredEvent(owner_id=existing.owner_id, event=updated_event)
         return copy.deepcopy(updated_event)
 
     def delete(self, event_id: str) -> bool:

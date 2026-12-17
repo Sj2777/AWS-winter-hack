@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.domain.models import Event, EventSummary
+from app.domain.models import Blueprint, Event, EventSummary
+
+
+class _UnsetType:
+    """Sentinel type for omitted optional patch fields."""
+
+
+UNSET = _UnsetType()
 
 
 @dataclass(frozen=True)
@@ -38,6 +46,27 @@ class EventRepository(Protocol):
         does not exist, or RevisionConflictError carrying the current revision
         if expected_revision does not match.
         """
+        ...
+
+    def update_metadata(
+        self,
+        event_id: str,
+        *,
+        name: str | _UnsetType = UNSET,
+        date: dt.date | None | _UnsetType = UNSET,
+        updated_at: dt.datetime,
+    ) -> Event:
+        """Update only name/date and updated_at without bumping revision."""
+        ...
+
+    def set_blueprint(
+        self,
+        event_id: str,
+        blueprint: Blueprint | None,
+        *,
+        updated_at: dt.datetime,
+    ) -> Event:
+        """Set or clear blueprint and updated_at without bumping revision."""
         ...
 
     def delete(self, event_id: str) -> bool:

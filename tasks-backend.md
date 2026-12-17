@@ -35,7 +35,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
 
 ## M2 — Core flow
 
-- [ ] **BE-4 · DynamoDB repository (M)**
+- [x] **BE-4 · DynamoDB repository (M)**
   - `EventRepository` interface (create, get, list-by-user, save inputs with revision check, delete) with in-memory and DynamoDB implementations. Single-table layout from `phase1.md` §8.3; saves use `TransactWriteItems` (INPUTS conditioned on revision + summary item).
   - One shared contract-test suite runs against both implementations (use moto or DynamoDB Local for the DynamoDB one).
   - Acceptance: tests pass for both; a stale revision write fails cleanly.

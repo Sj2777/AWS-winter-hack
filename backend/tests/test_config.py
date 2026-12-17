@@ -5,15 +5,18 @@ from __future__ import annotations
 import pytest
 from app.config import get_settings
 from app.main import create_app
+from app.repo.dynamodb import DynamoDBEventRepository
+from app.repo.memory import InMemoryEventRepository
 
 
-def test_defaults_when_cognito_vars_present(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_defaults_when_cognito_and_table_vars_present(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in ("ENV", "AUTH_MODE", "SENIOR_AGE", "LOW_BUFFER_PCT", "DEBUG_ROUTES"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv(
         "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
     )
     monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
+    monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
 
     settings = get_settings()
 
@@ -22,11 +25,39 @@ def test_defaults_when_cognito_vars_present(monkeypatch: pytest.MonkeyPatch) -> 
     assert settings.senior_age == 60
     assert settings.low_buffer_pct == 5
     assert settings.debug_routes is False
+    assert settings.table_name == "shaadi-dev-events"
+
+
+def test_prod_fails_when_table_name_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "prod")
+    monkeypatch.setenv("AUTH_MODE", "cognito")
+    monkeypatch.setenv(
+        "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
+    )
+    monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
+    monkeypatch.delenv("TABLE_NAME", raising=False)
+
+    with pytest.raises(RuntimeError, match="TABLE_NAME"):
+        create_app()
+
+
+def test_repo_selection_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "local")
+    monkeypatch.setenv("AUTH_MODE", "dev")
+    monkeypatch.delenv("TABLE_NAME", raising=False)
+    app_mem = create_app()
+    assert isinstance(app_mem.state.event_repo, InMemoryEventRepository)
+
+    monkeypatch.setenv("TABLE_NAME", "shaadi-local-events")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "ap-south-1")
+    app_ddb = create_app()
+    assert isinstance(app_ddb.state.event_repo, DynamoDBEventRepository)
 
 
 def test_cognito_mode_fails_when_issuer_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENV", "prod")
     monkeypatch.setenv("AUTH_MODE", "cognito")
+    monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
     monkeypatch.delenv("COGNITO_ISSUER", raising=False)
     monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
 
@@ -37,6 +68,7 @@ def test_cognito_mode_fails_when_issuer_missing(monkeypatch: pytest.MonkeyPatch)
 def test_cognito_mode_fails_when_client_id_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENV", "prod")
     monkeypatch.setenv("AUTH_MODE", "cognito")
+    monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
     monkeypatch.setenv(
         "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
     )

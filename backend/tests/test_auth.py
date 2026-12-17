@@ -52,6 +52,7 @@ def test_cognito_mode_rejects_x_dev_user() -> None:
             auth_mode="cognito",
             cognito_issuer="https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_test",
             cognito_client_id="test-client-id",
+            table_name="test-events",
         )
     )
     response = client.get("/_test/whoami", headers={"X-Dev-User": "user-123"})
