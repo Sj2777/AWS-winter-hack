@@ -38,6 +38,8 @@ class Settings:
     senior_age: int = 60
     low_buffer_pct: int = 5
     debug_routes: bool = False
+    solver_time_limit_sec: int = 15
+    solver_seed: int = 42
     cognito_issuer: str = ""
     cognito_client_id: str = ""
     table_name: str = ""
@@ -72,6 +74,8 @@ class Settings:
             raise ValueError("SENIOR_AGE must be >= 0.")
         if not 0 <= self.low_buffer_pct <= 100:
             raise ValueError("LOW_BUFFER_PCT must be between 0 and 100.")
+        if self.solver_time_limit_sec < 0:
+            raise ValueError("SOLVER_TIME_LIMIT_SEC must be >= 0.")
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -84,6 +88,10 @@ class Settings:
         senior_age = _parse_int(os.environ.get("SENIOR_AGE"), 60, "SENIOR_AGE")
         low_buffer_pct = _parse_int(os.environ.get("LOW_BUFFER_PCT"), 5, "LOW_BUFFER_PCT")
         debug_routes = _parse_bool(os.environ.get("DEBUG_ROUTES"), default=False)
+        solver_time_limit_sec = _parse_int(
+            os.environ.get("SOLVER_TIME_LIMIT_SEC"), 15, "SOLVER_TIME_LIMIT_SEC"
+        )
+        solver_seed = _parse_int(os.environ.get("SOLVER_SEED"), 42, "SOLVER_SEED")
         cognito_issuer = os.environ.get("COGNITO_ISSUER", "").strip()
         cognito_client_id = os.environ.get("COGNITO_CLIENT_ID", "").strip()
         table_name = os.environ.get("TABLE_NAME", "").strip()
@@ -94,6 +102,8 @@ class Settings:
             senior_age=senior_age,
             low_buffer_pct=low_buffer_pct,
             debug_routes=debug_routes,
+            solver_time_limit_sec=solver_time_limit_sec,
+            solver_seed=solver_seed,
             cognito_issuer=cognito_issuer,
             cognito_client_id=cognito_client_id,
             table_name=table_name,

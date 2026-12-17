@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.blueprint import router as blueprint_router
+from app.api.debug import router as debug_router
 from app.api.events import router as events_router
 from app.api.guests import router as guests_router
 from app.api.health import router as health_router
@@ -68,6 +69,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(blueprint_router, prefix="/api/v1")
     application.include_router(readiness_router, prefix="/api/v1")
     application.include_router(plans_router, prefix="/api/v1")
+    if resolved_settings.debug_routes:
+        application.include_router(debug_router, prefix="/api/v1")
 
     return application
 

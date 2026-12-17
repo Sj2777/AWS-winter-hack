@@ -383,3 +383,52 @@ class LatestPlanResponse(ContractModel):
     """Response for GET /events/{id}/plans/latest."""
 
     plan: Plan | None
+
+
+class ProblemTable(ContractModel):
+    """Table representation in solver ProblemInput."""
+
+    id: TableId
+    seats: int = Field(ge=1, le=30)
+    tags: list[TableTag] = Field(max_length=2)
+    position: Position | None = None
+
+    @field_validator("tags")
+    @classmethod
+    def _validate_unique_tags(cls, value: list[TableTag]) -> list[TableTag]:
+        if len(set(value)) != len(value):
+            raise ValueError("tags must not contain duplicates.")
+        return value
+
+    @model_serializer(mode="wrap")
+    def _serialize_without_null_position(
+        self,
+        handler: SerializerFunctionWrapHandler,
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.position is None:
+            data.pop("position", None)
+        return data
+
+
+class ProblemSettings(ContractModel):
+    """Solver settings block."""
+
+    senior_age: int = Field(alias="seniorAge", ge=0)
+
+
+class ProblemParams(ContractModel):
+    """Solver execution parameters."""
+
+    time_limit_sec: int = Field(alias="timeLimitSec", ge=0)
+    seed: int
+
+
+class ProblemInput(ContractModel):
+    """Solver problem input shape (Phase 2 hand-off)."""
+
+    families: list[Family]
+    constraints: list[Constraint]
+    tables: list[ProblemTable] = Field(max_length=MAX_TABLES_PER_EVENT)
+    settings: ProblemSettings
+    params: ProblemParams

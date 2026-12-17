@@ -80,7 +80,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - Plan record model (id, eventId, version, basedOnRevision, status, assignments, stats). `PlanGenerator` protocol + `NotAvailableGenerator`. `POST /plans` → 501 `plan_generation_unavailable`; `GET /plans/latest` → `{plan:null}`; `stale` computed from `basedOnRevision`.
   - Acceptance: tests; OpenAPI matches.
 
-- [ ] **BE-12 · Problem builder + debug route (M)**
+- [x] **BE-12 · Problem builder + debug route (M)**
   - `build_problem(event)` per `phase1.md` §8.6; `GET /events/{id}/debug/problem` only when `DEBUG_ROUTES=true` (off in deployed stacks). Update `contracts/examples/solver-input.example.json` to match.
   - Acceptance: tests; the allocation-model teammate has reviewed the shape.
 
