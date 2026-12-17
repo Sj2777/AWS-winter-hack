@@ -15,10 +15,27 @@ describe('Organiser QR & Public Attendee Dashboard', () => {
     await user.click(screen.getByRole('button', { name: /guest qr & live view/i }));
     expect(await screen.findByRole('heading', { name: 'Guest QR Check-In' })).toBeInTheDocument();
     expect(screen.getByAltText('QR code for Fictional Winter Wedding')).toBeInTheDocument();
+    expect(screen.getByText('e_9f2c1a7b')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /open guest dashboard/i })).toHaveAttribute(
       'href',
       '/attend/e_9f2c1a7b',
     );
+  });
+
+  it('allows entering an event code on the landing page to reach the attendee dashboard without login', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('sss_mock_signed_in', 'false');
+    renderApp(['/']);
+
+    const codeInput = await screen.findByLabelText(/enter event code/i);
+    await user.type(codeInput, '9f2c1a7b');
+    await user.click(screen.getByRole('button', { name: /join with code/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Fictional Winter Wedding' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/no login needed/i)).toBeInTheDocument();
+    sessionStorage.removeItem('sss_mock_signed_in');
   });
 
   it('allows unauthenticated attendees to enter their name, view the live timetable, 3 halls, and highlighted seat', async () => {
