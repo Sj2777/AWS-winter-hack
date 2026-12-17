@@ -1,5 +1,6 @@
 import type { Event, Table } from '../api/client';
 import type {
+  AttendeeRsvpSubmission,
   AttendeeSeatAssignment,
   EventScheduleItem,
   PublicEventOverview,
@@ -279,6 +280,69 @@ export function resolveGuestSeatAssignment(
     tablemates: assignedList.map((item, idx) => ({
       ...item,
       seatNumber: (idx % assignedTable.seats) + 1,
+    })),
+    navigationSteps,
+  };
+}
+
+export function resolveRsvpSeatAssignment(
+  overview: PublicEventOverview,
+  submission: AttendeeRsvpSubmission,
+  targetHallId = 'hall_wedding',
+): AttendeeSeatAssignment | null {
+  const hall =
+    overview.halls.find((h) => h.id === targetHallId) ??
+    overview.halls[1] ??
+    overview.halls[0];
+  if (!hall || hall.tables.length === 0) return null;
+
+  const primary = submission.members[0];
+  if (!primary) return null;
+
+  const needsAccessible = submission.members.some((m) => m.wheelchair);
+  const needsWarm = submission.members.some((m) => m.warmPreferred || m.age >= 60);
+
+  const chosenTable =
+    (needsAccessible
+      ? hall.tables.find((t) => t.tags.includes('accessible'))
+      : undefined) ??
+    (needsWarm ? hall.tables.find((t) => t.tags.includes('warm')) : undefined) ??
+    hall.tables[0]!;
+
+  const zoneHint =
+    chosenTable.position.x < 0.4
+      ? 'to the left side of the hall'
+      : chosenTable.position.x > 0.6
+        ? 'to the right side of the hall'
+        : 'towards the centre aisle';
+  const depthHint =
+    chosenTable.position.y < 0.45 ? 'near the front stage' : 'in the middle-back seating zone';
+
+  const navigationSteps = [
+    hall.directionsFromEntrance,
+    `Enter ${hall.name} (${hall.floor}) from the main marked entrance.`,
+    `Walk ${zoneHint}, ${depthHint} to reach ${chosenTable.label} (Seat 1).`,
+  ];
+
+  return {
+    memberId: primary.id,
+    memberName: primary.name,
+    familyId: `f_${primary.id.slice(2)}`,
+    familyName: submission.familyName,
+    age: primary.age,
+    uncertain: primary.uncertain,
+    wheelchair: primary.wheelchair,
+    hallId: hall.id,
+    tableId: chosenTable.id,
+    tableLabel: chosenTable.label,
+    seatNumber: 1,
+    tableSeats: chosenTable.seats,
+    tableTags: chosenTable.tags,
+    tablemates: submission.members.map((m, idx) => ({
+      memberId: m.id,
+      name: m.name,
+      familyName: submission.familyName,
+      seatNumber: (idx % chosenTable.seats) + 1,
     })),
     navigationSteps,
   };

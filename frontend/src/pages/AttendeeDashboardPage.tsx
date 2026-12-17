@@ -6,22 +6,33 @@ import {
   ArrowLeft,
   Calendar,
   Clock,
+  Heart,
   Loader2,
   MapPin,
   Radio,
   RefreshCw,
 } from 'lucide-react';
 import { attendeeApi } from '../api/attendeeApi';
+import { AttendeeConstraintsStep } from '../components/attendee/AttendeeConstraintsStep';
 import { AttendeeNameGate } from '../components/attendee/AttendeeNameGate';
+import { AttendeeRsvpForm } from '../components/attendee/AttendeeRsvpForm';
 import { BuildingHallsDirectory } from '../components/attendee/BuildingHallsDirectory';
 import { EventCodeForm } from '../components/attendee/EventCodeForm';
 import { EventTimetable } from '../components/attendee/EventTimetable';
 import { HallSeatNavigator } from '../components/attendee/HallSeatNavigator';
+import { resolveRsvpSeatAssignment } from '../mocks/attendeeDb';
+import type { AttendeeRsvpSubmission } from '../types/attendee';
 
 export function AttendeeDashboardPage() {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedMemberId = searchParams.get('guest') ?? '';
+
+  const [entryMode, setEntryMode] = useState<'rsvp' | 'lookup'>('rsvp');
+  const [rsvpDraft, setRsvpDraft] = useState<Omit<AttendeeRsvpSubmission, 'specialNote'> | null>(
+    null,
+  );
+  const [rsvpSubmission, setRsvpSubmission] = useState<AttendeeRsvpSubmission | null>(null);
 
   const [liveScheduleOverrideId, setLiveScheduleOverrideId] = useState<string | null>(null);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
@@ -54,7 +65,7 @@ export function AttendeeDashboardPage() {
   const seatQuery = useQuery({
     queryKey: ['publicGuestSeat', eventId, selectedMemberId, activeHallId],
     queryFn: () => attendeeApi.lookupGuestSeat(eventId, selectedMemberId, activeHallId),
-    enabled: Boolean(eventId && selectedMemberId && activeHallId),
+    enabled: Boolean(eventId && selectedMemberId && activeHallId && !rsvpSubmission),
   });
 
   if (!eventId) {
@@ -101,20 +112,67 @@ export function AttendeeDashboardPage() {
     );
   }
 
-  if (!selectedMemberId) {
+  if (!selectedMemberId && !rsvpSubmission) {
+    if (entryMode === 'lookup') {
+      return (
+        <div>
+          <AttendeeNameGate
+            overview={overview}
+            onSelectGuest={(memberId) => {
+              setSearchParams({ guest: memberId });
+            }}
+          />
+          <div className="pb-10 text-center">
+            <button
+              type="button"
+              onClick={() => setEntryMode('rsvp')}
+              className="text-xs font-semibold text-burgundy-700 hover:underline"
+            >
+              New guest? Fill out the WhatsApp RSVP &amp; family form instead
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (rsvpDraft) {
+      return (
+        <AttendeeConstraintsStep
+          eventName={overview.eventName}
+          rsvpDraft={rsvpDraft}
+          onBack={() => setRsvpDraft(null)}
+          onSubmitRsvp={(submission) => {
+            setRsvpSubmission(submission);
+            setRsvpDraft(null);
+          }}
+        />
+      );
+    }
+
     return (
-      <AttendeeNameGate
-        overview={overview}
-        onSelectGuest={(memberId) => {
-          setSearchParams({ guest: memberId });
-        }}
-      />
+      <div>
+        <AttendeeRsvpForm
+          overview={overview}
+          onContinueToConstraints={(draft) => setRsvpDraft(draft)}
+        />
+        <div className="pb-10 text-center">
+          <button
+            type="button"
+            onClick={() => setEntryMode('lookup')}
+            className="text-xs font-semibold text-burgundy-700 hover:underline"
+          >
+            Already registered? Find your seat by name
+          </button>
+        </div>
+      </div>
     );
   }
 
   const activeHall =
     overview.halls.find((h) => h.id === activeHallId) ?? overview.halls[0];
-  const assignment = seatQuery.data ?? null;
+  const assignment = rsvpSubmission
+    ? resolveRsvpSeatAssignment(overview, rsvpSubmission, activeHallId)
+    : (seatQuery.data ?? null);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -127,6 +185,13 @@ export function AttendeeDashboardPage() {
                 <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
                 Live: {liveItem?.title ?? 'Celebration'}
               </span>
+              {rsvpSubmission && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-0.5 text-xs font-semibold text-amber-900">
+                  <Heart className="h-3 w-3" aria-hidden="true" />
+                  {rsvpSubmission.side === 'bride' ? "Bride's side" : "Bridegroom's side"} ·{' '}
+                  {rsvpSubmission.relation}
+                </span>
+              )}
               {overview.eventDate && (
                 <span className="inline-flex items-center gap-1 text-xs text-stone-600">
                   <Calendar className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
@@ -141,7 +206,7 @@ export function AttendeeDashboardPage() {
             <p className="mt-1 text-sm text-stone-600">
               {assignment ? (
                 <>
-                  {assignment.familyName} family · {overview.eventName} at{' '}
+                  {assignment.familyName} · {overview.eventName} at{' '}
                   <strong>{overview.venueName}</strong>
                 </>
               ) : (
@@ -178,7 +243,11 @@ export function AttendeeDashboardPage() {
 
             <button
               type="button"
-              onClick={() => setSearchParams({})}
+              onClick={() => {
+                setRsvpSubmission(null);
+                setRsvpDraft(null);
+                setSearchParams({});
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

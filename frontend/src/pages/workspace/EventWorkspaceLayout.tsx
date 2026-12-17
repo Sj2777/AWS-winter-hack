@@ -386,6 +386,7 @@ export function EventWorkspaceLayout() {
         onClose={() => setQrOpen(false)}
         eventId={event.id}
         eventName={event.name}
+        families={event.families}
       />
     </WorkspaceContext.Provider>
   );

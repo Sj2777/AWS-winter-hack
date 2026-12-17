@@ -62,3 +62,23 @@ export interface PublicEventOverview {
     familyName: string;
   }>;
 }
+
+export type WeddingSide = 'bride' | 'bridegroom';
+
+export interface RsvpMemberDraft {
+  id: string;
+  name: string;
+  age: number;
+  uncertain: boolean;
+  wheelchair: boolean;
+  warmPreferred: boolean;
+}
+
+export interface AttendeeRsvpSubmission {
+  primaryName: string;
+  side: WeddingSide;
+  relation: string;
+  familyName: string;
+  members: RsvpMemberDraft[];
+  specialNote: string;
+}
