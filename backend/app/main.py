@@ -11,6 +11,7 @@ from app.api.events import router as events_router
 from app.api.guests import router as guests_router
 from app.api.health import router as health_router
 from app.api.plans import router as plans_router
+from app.api.public import router as public_router
 from app.api.readiness import router as readiness_router
 from app.api.setup import router as setup_router
 from app.auth.jwt import CognitoJwtVerifier
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(blueprint_router, prefix="/api/v1")
     application.include_router(readiness_router, prefix="/api/v1")
     application.include_router(plans_router, prefix="/api/v1")
+    application.include_router(public_router, prefix="/api/v1")
     if resolved_settings.debug_routes:
         application.include_router(debug_router, prefix="/api/v1")
 
