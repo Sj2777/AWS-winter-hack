@@ -1,0 +1,41 @@
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
+import { RequireAuth } from './auth/RequireAuth';
+import { AppLayout } from './components/layout/AppLayout';
+import { AuthCallbackPage } from './pages/AuthCallbackPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { LandingPage } from './pages/LandingPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { EventWorkspaceLayout } from './pages/workspace/EventWorkspaceLayout';
+import { GuestsPage } from './pages/workspace/GuestsPage';
+import { PlanPage } from './pages/workspace/PlanPage';
+import { SetupPage } from './pages/workspace/SetupPage';
+
+export const appRoutes: RouteObject[] = [
+  {
+    path: '/',
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <LandingPage /> },
+      { path: 'auth/callback', element: <AuthCallbackPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: 'events', element: <DashboardPage /> },
+          {
+            path: 'events/:id',
+            element: <EventWorkspaceLayout />,
+            children: [
+              { index: true, element: <Navigate to="setup" replace /> },
+              { path: 'setup', element: <SetupPage /> },
+              { path: 'guests', element: <GuestsPage /> },
+              { path: 'plan', element: <PlanPage /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+];
+
+export const router = createBrowserRouter(appRoutes);
