@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "revision_conflict",
+    "message": "The event changed elsewhere.",
+    "details": {
+      "currentRevision": 5
+    }
+  }
+}

@@ -1,7 +1,37 @@
+# Python
 .venv/
+venv/
 __pycache__/
-*.py[cod]
-*.egg-info/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.py[cod]
+
+# Node
+node_modules/
+dist/
+.vite/
+coverage/
+
+# AWS SAM
+.aws-sam/
+samconfig.toml
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE and OS
+.vscode/
+.idea/
+*.suo
+*.user
 .DS_Store
-exports/
+Thumbs.db
+
+# Agent/Antigravity scratch
+.agent/
+.agents/
+.antigravity/
+*.scratch

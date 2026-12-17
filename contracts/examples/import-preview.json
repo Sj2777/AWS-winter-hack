@@ -1,0 +1,58 @@
+{
+  "families": [
+    {
+      "id": "f_abc123",
+      "name": "Sharma",
+      "members": [
+        {
+          "id": "m_abc123",
+          "name": "Ramesh Sharma",
+          "age": 72,
+          "uncertain": true,
+          "wheelchair": false
+        },
+        {
+          "id": "m_def456",
+          "name": "Anita Sharma",
+          "age": 45,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_ghi789",
+          "name": "Ramesh Sharma",
+          "age": 72,
+          "uncertain": true,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_xyz789",
+      "name": "Verma",
+      "members": [
+        {
+          "id": "m_xyz789",
+          "name": "Deepak Verma",
+          "age": 38,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "row": 6,
+      "column": "name",
+      "message": "Name is required."
+    }
+  ],
+  "warnings": [
+    {
+      "row": 4,
+      "column": "name",
+      "message": "Duplicate name and age within the family."
+    }
+  ]
+}

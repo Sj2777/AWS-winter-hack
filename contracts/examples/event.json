@@ -1,0 +1,16 @@
+{
+  "id": "e_123456",
+  "name": "Fictional Empty Event",
+  "date": null,
+  "revision": 0,
+  "createdAt": "2026-12-20T10:00:00Z",
+  "updatedAt": "2026-12-20T10:00:00Z",
+  "settings": {
+    "expectedGuests": null,
+    "defaultSeatsPerTable": 10
+  },
+  "tables": [],
+  "blueprint": null,
+  "families": [],
+  "constraints": []
+}

@@ -1,0 +1,21 @@
+{
+  "revision": 5,
+  "counts": {
+    "families": 10,
+    "members": 32,
+    "confirmed": 27,
+    "uncertain": 5,
+    "seniors": 9,
+    "wheelchair": 3
+  },
+  "capacity": {
+    "tables": 6,
+    "seats": 60,
+    "warmTables": 3,
+    "warmSeats": 32,
+    "accessibleTables": 3,
+    "accessibleSeats": 36
+  },
+  "issues": [],
+  "ready": true
+}

@@ -1,0 +1,72 @@
+"""Seed Sample Event 4 (250-guest Excel dataset) for local dev mode."""
+
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+
+from app.config import Settings
+from app.domain.models import Event, Plan, Settings as EventSettings, Table
+from app.domain.services.csv_import import parse_guests_csv
+from app.domain.services.problem_builder import build_problem
+from app.plans.generator import PlanGenerator
+from app.repo.base import EventRepository
+
+_DEFAULT_USER = "planner@shaadiseating.test"
+_DATA_CSV_PATH = Path(__file__).resolve().parents[4] / "data" / "sample_event_4_guests.csv"
+
+
+def seed_sample_event_4(
+    repo: EventRepository,
+    generator: PlanGenerator,
+    settings: Settings,
+    latest_plans: dict[tuple[str, str], Plan],
+) -> None:
+    """Create Sample Event 4 with 250 guests and 28 tables, and generate its CP-SAT plan."""
+    if not _DATA_CSV_PATH.exists():
+        return
+    if repo.get("e_sample4") is not None:
+        return
+
+    csv_text = _DATA_CSV_PATH.read_text(encoding="utf-8")
+    parsed = parse_guests_csv(csv_text)
+
+    tables: list[Table] = []
+    for idx in range(1, 29):
+        tags: list[str] = []
+        if 1 <= idx <= 8:
+            tags = ["warm"]
+        elif 9 <= idx <= 12:
+            tags = ["accessible"]
+        tables.append(
+            Table(
+                id=f"t_s4{idx:04d}",
+                label=f"T{idx:02d}",
+                seats=10,
+                tags=tags,  # type: ignore[arg-type]
+                position=None,
+            )
+        )
+
+    now = dt.datetime.now(dt.UTC)
+    ev = Event(
+        id="e_sample4",
+        name="Sample Event 4",
+        date=dt.date(2026, 12, 20),
+        revision=1,
+        createdAt=now,
+        updatedAt=now,
+        settings=EventSettings(expectedGuests=250, defaultSeatsPerTable=10),
+        tables=tables,
+        blueprint=None,
+        families=parsed.families,
+        constraints=[],
+    )
+    repo.create(_DEFAULT_USER, ev)
+
+    problem = build_problem(ev, settings=settings)
+    problem["eventId"] = ev.id
+    problem["revision"] = ev.revision
+    problem["version"] = 1
+    plan = generator.generate(problem)
+    latest_plans[(_DEFAULT_USER, ev.id)] = plan

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "e_123456",
+    "name": "Fictional Empty Event",
+    "date": null,
+    "updatedAt": "2026-12-20T10:00:00Z",
+    "memberCount": 0,
+    "tableCount": 0
+  },
+  {
+    "id": "e_abcdef",
+    "name": "Fictional Winter Dinner",
+    "date": "2027-01-24",
+    "updatedAt": "2026-12-21T08:15:00Z",
+    "memberCount": 32,
+    "tableCount": 6
+  },
+  {
+    "id": "e_987xyz",
+    "name": "Fictional Garden Reception",
+    "date": "2027-02-12",
+    "updatedAt": "2026-12-22T13:30:00Z",
+    "memberCount": 18,
+    "tableCount": 4
+  }
+]
