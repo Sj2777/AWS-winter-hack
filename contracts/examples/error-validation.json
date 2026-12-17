@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Request validation failed.",
+    "details": {
+      "fields": [
+        {
+          "path": "tables[2].seats",
+          "message": "Seats must be between 1 and 30."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "url": "https://uploads.example.test/",
+  "fields": {
+    "key": "blueprints/e_123456/hall.png",
+    "policy": "fictional-policy",
+    "X-Amz-Signature": "fictional-signature"
+  },
+  "key": "blueprints/e_123456/hall.png"
+}

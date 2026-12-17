@@ -1,0 +1,1042 @@
+openapi: 3.1.0
+info:
+  title: Shaadi Seating Solver API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8000/api/v1
+  - url: https://{functionUrlHost}/api/v1
+    variables:
+      functionUrlHost:
+        default: example.lambda-url.region.on.aws
+security:
+  - bearerAuth: []
+tags:
+  - name: health
+  - name: events
+  - name: setup
+  - name: guests
+  - name: blueprint
+  - name: readiness
+  - name: plans
+  - name: debug
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: liveness
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Service is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /events:
+    get:
+      tags: [events]
+      summary: list summaries {id,name,date,updatedAt,memberCount,tableCount}
+      operationId: listEvents
+      responses:
+        "200":
+          description: Event summaries for the authenticated user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EventSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [events]
+      summary: "create empty event (defaults: `defaultSeatsPerTable=10`, no tables)"
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEventRequest"
+      responses:
+        "201":
+          description: Event created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/LimitExceeded"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [events]
+      summary: full event
+      operationId: getEvent
+      responses:
+        "200":
+          description: Full event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [events]
+      summary: rename/date; does not bump revision
+      operationId: updateEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEventRequest"
+      responses:
+        "200":
+          description: Event updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [events]
+      summary: delete event (and blueprint)
+      operationId: deleteEvent
+      responses:
+        "204":
+          description: Event deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /events/{id}/setup:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    put:
+      tags: [setup]
+      summary: save Step 1; bumps revision; returns event
+      operationId: saveSetup
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveSetupRequest"
+      responses:
+        "200":
+          description: Setup saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/RevisionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+  /events/{id}/guests:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    put:
+      tags: [guests]
+      summary: save Step 2; bumps revision; returns event
+      operationId: saveGuests
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveGuestsRequest"
+      responses:
+        "200":
+          description: Guests saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/RevisionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+  /events/{id}/guests/import-preview:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    post:
+      tags: [guests]
+      summary: parse CSV; returns {families[],errors[],warnings[]}; saves nothing
+      operationId: previewGuestImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportPreviewRequest"
+      responses:
+        "200":
+          description: CSV parsed without saving.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPreviewResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /events/{id}/blueprint/upload:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    post:
+      tags: [blueprint]
+      summary: returns presigned POST {url,fields,key}
+      operationId: createBlueprintUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlueprintUploadRequest"
+      responses:
+        "200":
+          description: Presigned upload created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlueprintUploadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /events/{id}/blueprint:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    put:
+      tags: [blueprint]
+      summary: attach an uploaded file (key must match the event's prefix)
+      operationId: attachBlueprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Blueprint"
+      responses:
+        "200":
+          description: Blueprint attached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    get:
+      tags: [blueprint]
+      summary: returns {url} (short-lived signed GET) or 404
+      operationId: getBlueprintUrl
+      responses:
+        "200":
+          description: Short-lived blueprint URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlueprintUrlResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [blueprint]
+      summary: detach and delete the file
+      operationId: deleteBlueprint
+      responses:
+        "204":
+          description: Blueprint detached and deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /events/{id}/readiness:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [readiness]
+      summary: readiness summary (§8.5)
+      operationId: getReadiness
+      responses:
+        "200":
+          description: Readiness summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /events/{id}/plans:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    post:
+      tags: [plans]
+      summary: "Phase 1: 501 plan_generation_unavailable"
+      operationId: generatePlan
+      description: Plan generation is unavailable in Phase 1 and returns 501 plan_generation_unavailable.
+      responses:
+        "501":
+          $ref: "#/components/responses/PlanUnavailable"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /events/{id}/plans/latest:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [plans]
+      summary: 'Phase 1: { "plan": null }'
+      operationId: getLatestPlan
+      description: In Phase 1 this endpoint always returns {plan:null}.
+      responses:
+        "200":
+          description: Latest plan, or null in Phase 1.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LatestPlanResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /events/{id}/debug/problem:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [debug]
+      summary: solver input JSON; only when DEBUG_ROUTES=true
+      operationId: getProblemDebug
+      description: This route exists only when DEBUG_ROUTES=true.
+      responses:
+        "200":
+          description: Solver problem input.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemInput"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    EventId:
+      name: id
+      in: path
+      required: true
+      description: Opaque event ID.
+      schema:
+        type: string
+        pattern: "^e_[A-Za-z0-9]{6,32}$"
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Event revision as a decimal integer string.
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+  responses:
+    Unauthorized:
+      description: Unauthorized.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Event not found or not owned by the caller.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    RevisionConflict:
+      description: Event revision does not match.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    LimitExceeded:
+      description: A configured resource limit was exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    PayloadTooLarge:
+      description: Payload exceeds the allowed size.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    PreconditionRequired:
+      description: If-Match is required.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    PlanUnavailable:
+      description: Plan generation is unavailable in Phase 1.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    EventId:
+      type: string
+      pattern: "^e_[A-Za-z0-9]{6,32}$"
+    TableId:
+      type: string
+      pattern: "^t_[A-Za-z0-9]{6,32}$"
+    FamilyId:
+      type: string
+      pattern: "^f_[A-Za-z0-9]{6,32}$"
+    MemberId:
+      type: string
+      pattern: "^m_[A-Za-z0-9]{6,32}$"
+    ConstraintId:
+      type: string
+      pattern: "^c_[A-Za-z0-9]{6,32}$"
+    Member:
+      type: object
+      additionalProperties: false
+      required: [id, name, age, uncertain, wheelchair]
+      properties:
+        id:
+          $ref: "#/components/schemas/MemberId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        age:
+          type: integer
+          minimum: 0
+          maximum: 120
+        uncertain:
+          type: boolean
+        wheelchair:
+          type: boolean
+    Family:
+      type: object
+      additionalProperties: false
+      required: [id, name, members]
+      properties:
+        id:
+          $ref: "#/components/schemas/FamilyId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        members:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/Member"
+    Constraint:
+      type: object
+      additionalProperties: false
+      required: [id, type, memberIds]
+      properties:
+        id:
+          $ref: "#/components/schemas/ConstraintId"
+        type:
+          type: string
+          enum: [keep_apart]
+        memberIds:
+          type: array
+          minItems: 2
+          maxItems: 2
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/MemberId"
+    Position:
+      type: object
+      additionalProperties: false
+      required: [x, y]
+      properties:
+        x:
+          type: number
+          minimum: 0
+          maximum: 1
+        "y":
+          type: number
+          minimum: 0
+          maximum: 1
+    Table:
+      type: object
+      additionalProperties: false
+      required: [id, label, seats, tags]
+      properties:
+        id:
+          $ref: "#/components/schemas/TableId"
+        label:
+          type: string
+          minLength: 1
+          maxLength: 40
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 30
+        tags:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum: [warm, accessible]
+        position:
+          $ref: "#/components/schemas/Position"
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [expectedGuests, defaultSeatsPerTable]
+      properties:
+        expectedGuests:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 5000
+        defaultSeatsPerTable:
+          type: integer
+          minimum: 1
+          maximum: 30
+    Blueprint:
+      type: object
+      additionalProperties: false
+      required: [key, filename, contentType]
+      properties:
+        key:
+          type: string
+          minLength: 1
+        filename:
+          type: string
+          minLength: 1
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+    Event:
+      description: "Members per event <= 1000. Events per user <= 25."
+      type: object
+      additionalProperties: false
+      required: [id, name, revision, createdAt, updatedAt, settings, tables, blueprint, families, constraints]
+      properties:
+        id:
+          $ref: "#/components/schemas/EventId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        date:
+          type: [string, "null"]
+          format: date
+        revision:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        settings:
+          $ref: "#/components/schemas/Settings"
+        tables:
+          type: array
+          maxItems: 300
+          items:
+            $ref: "#/components/schemas/Table"
+        blueprint:
+          oneOf:
+            - $ref: "#/components/schemas/Blueprint"
+            - type: "null"
+        families:
+          type: array
+          items:
+            $ref: "#/components/schemas/Family"
+        constraints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Constraint"
+    EventSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, date, updatedAt, memberCount, tableCount]
+      properties:
+        id:
+          $ref: "#/components/schemas/EventId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        date:
+          type: [string, "null"]
+          format: date
+        updatedAt:
+          type: string
+          format: date-time
+        memberCount:
+          type: integer
+          minimum: 0
+        tableCount:
+          type: integer
+          minimum: 0
+    CreateEventRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        date:
+          type: [string, "null"]
+          format: date
+    UpdateEventRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        date:
+          type: [string, "null"]
+          format: date
+    SaveSetupRequest:
+      type: object
+      additionalProperties: false
+      required: [settings, tables]
+      properties:
+        settings:
+          $ref: "#/components/schemas/Settings"
+        tables:
+          type: array
+          maxItems: 300
+          items:
+            $ref: "#/components/schemas/Table"
+    SaveGuestsRequest:
+      description: "Members per event <= 1000."
+      type: object
+      additionalProperties: false
+      required: [families, constraints]
+      properties:
+        families:
+          type: array
+          items:
+            $ref: "#/components/schemas/Family"
+        constraints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Constraint"
+    ImportPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [csv]
+      properties:
+        csv:
+          type: string
+          maxLength: 1048576
+    ImportIssue:
+      type: object
+      additionalProperties: false
+      required: [row, message]
+      properties:
+        row:
+          type: integer
+          minimum: 1
+        column:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+    ImportPreviewResponse:
+      description: "Members per event <= 1000."
+      type: object
+      additionalProperties: false
+      required: [families, errors, warnings]
+      properties:
+        families:
+          type: array
+          items:
+            $ref: "#/components/schemas/Family"
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportIssue"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportIssue"
+    BlueprintUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [filename, contentType, sizeBytes]
+      properties:
+        filename:
+          type: string
+          minLength: 1
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+    BlueprintUploadResponse:
+      type: object
+      additionalProperties: false
+      required: [url, fields, key]
+      properties:
+        url:
+          type: string
+          format: uri
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        key:
+          type: string
+          minLength: 1
+    BlueprintUrlResponse:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+    ReadinessIssue:
+      type: object
+      additionalProperties: false
+      required: [severity, code, message]
+      properties:
+        severity:
+          type: string
+          enum: [error, warning, info]
+        code:
+          type: string
+          enum:
+            - no_tables
+            - no_guests
+            - over_capacity
+            - expected_guests_mismatch
+            - no_accessible_tables
+            - no_warm_tables
+            - few_warm_seats
+            - low_buffer
+        message:
+          type: string
+          minLength: 1
+    Readiness:
+      type: object
+      additionalProperties: false
+      required: [revision, counts, capacity, issues, ready]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        counts:
+          type: object
+          additionalProperties: false
+          required: [families, members, confirmed, uncertain, seniors, wheelchair]
+          properties:
+            families:
+              type: integer
+              minimum: 0
+            members:
+              type: integer
+              minimum: 0
+            confirmed:
+              type: integer
+              minimum: 0
+            uncertain:
+              type: integer
+              minimum: 0
+            seniors:
+              type: integer
+              minimum: 0
+            wheelchair:
+              type: integer
+              minimum: 0
+        capacity:
+          type: object
+          additionalProperties: false
+          required: [tables, seats, warmTables, warmSeats, accessibleTables, accessibleSeats]
+          properties:
+            tables:
+              type: integer
+              minimum: 0
+            seats:
+              type: integer
+              minimum: 0
+            warmTables:
+              type: integer
+              minimum: 0
+            warmSeats:
+              type: integer
+              minimum: 0
+            accessibleTables:
+              type: integer
+              minimum: 0
+            accessibleSeats:
+              type: integer
+              minimum: 0
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReadinessIssue"
+        ready:
+          type: boolean
+    Plan:
+      description: Produced in Phase 2 only.
+      type: object
+      additionalProperties: false
+      required: [id, eventId, version, basedOnRevision, stale, assignments, unseated, stats]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        eventId:
+          $ref: "#/components/schemas/EventId"
+        version:
+          type: integer
+          minimum: 1
+        basedOnRevision:
+          type: integer
+          minimum: 0
+        stale:
+          type: boolean
+        assignments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [memberId, tableId, tentative]
+            properties:
+              memberId:
+                $ref: "#/components/schemas/MemberId"
+              tableId:
+                $ref: "#/components/schemas/TableId"
+              tentative:
+                type: boolean
+        unseated:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberId"
+        stats:
+          type: object
+          additionalProperties: false
+          required: [status, objective, solveMs, notes]
+          properties:
+            status:
+              type: string
+              enum: [optimal, feasible, infeasible, timeout]
+            objective:
+              type: number
+            solveMs:
+              type: integer
+              minimum: 0
+            notes:
+              type: string
+    LatestPlanResponse:
+      type: object
+      additionalProperties: false
+      required: [plan]
+      properties:
+        plan:
+          oneOf:
+            - $ref: "#/components/schemas/Plan"
+            - type: "null"
+    ProblemTable:
+      type: object
+      additionalProperties: false
+      required: [id, seats, tags]
+      properties:
+        id:
+          $ref: "#/components/schemas/TableId"
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 30
+        tags:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum: [warm, accessible]
+        position:
+          $ref: "#/components/schemas/Position"
+    ProblemInput:
+      description: "Members per event <= 1000."
+      type: object
+      additionalProperties: false
+      required: [families, constraints, tables, settings, params]
+      properties:
+        families:
+          type: array
+          items:
+            $ref: "#/components/schemas/Family"
+        constraints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Constraint"
+        tables:
+          type: array
+          maxItems: 300
+          items:
+            $ref: "#/components/schemas/ProblemTable"
+        settings:
+          type: object
+          additionalProperties: false
+          required: [seniorAge]
+          properties:
+            seniorAge:
+              type: integer
+              minimum: 0
+        params:
+          type: object
+          additionalProperties: false
+          required: [timeLimitSec, seed]
+          properties:
+            timeLimitSec:
+              type: integer
+              minimum: 0
+            seed:
+              type: integer
+    ErrorDetails:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [fields]
+          properties:
+            fields:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [path, message]
+                properties:
+                  path:
+                    type: string
+                    minLength: 1
+                  message:
+                    type: string
+                    minLength: 1
+        - type: object
+          additionalProperties: false
+          required: [limit, max, actual]
+          properties:
+            limit:
+              type: string
+              minLength: 1
+            max:
+              type: integer
+              minimum: 0
+            actual:
+              type: integer
+              minimum: 0
+        - type: object
+          additionalProperties: false
+          required: [currentRevision]
+          properties:
+            currentRevision:
+              type: integer
+              minimum: 0
+        - type: object
+          additionalProperties: false
+          maxProperties: 0
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              enum:
+                - unauthorized
+                - not_found
+                - validation_error
+                - revision_conflict
+                - limit_exceeded
+                - payload_too_large
+                - precondition_required
+                - plan_generation_unavailable
+            message:
+              type: string
+              minLength: 1
+            details:
+              $ref: "#/components/schemas/ErrorDetails"

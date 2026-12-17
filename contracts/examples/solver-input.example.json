@@ -1,0 +1,368 @@
+{
+  "families": [
+    {
+      "id": "f_a1b2c3",
+      "name": "Sharma",
+      "members": [
+        {
+          "id": "m_a1b2c3",
+          "name": "Ramesh Sharma",
+          "age": 72,
+          "uncertain": true,
+          "wheelchair": false
+        },
+        {
+          "id": "m_d4e5f6",
+          "name": "Anita Sharma",
+          "age": 68,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_g7h8i9",
+          "name": "Kabir Sharma",
+          "age": 42,
+          "uncertain": false,
+          "wheelchair": true
+        },
+        {
+          "id": "m_j1k2l3",
+          "name": "Tara Sharma",
+          "age": 16,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_d4e5f6",
+      "name": "Verma",
+      "members": [
+        {
+          "id": "m_m4n5p6",
+          "name": "Suresh Verma",
+          "age": 64,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_q7r8s9",
+          "name": "Meera Verma",
+          "age": 38,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_t1u2v3",
+          "name": "Aryan Verma",
+          "age": 10,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_g7h8i9",
+      "name": "Khanna",
+      "members": [
+        {
+          "id": "m_w4x5y6",
+          "name": "Harish Khanna",
+          "age": 75,
+          "uncertain": true,
+          "wheelchair": false
+        },
+        {
+          "id": "m_z7a8b9",
+          "name": "Leela Khanna",
+          "age": 70,
+          "uncertain": false,
+          "wheelchair": true
+        },
+        {
+          "id": "m_c1d2e3",
+          "name": "Simran Khanna",
+          "age": 45,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_f4g5h6",
+          "name": "Veer Khanna",
+          "age": 20,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_j1k2l3",
+      "name": "Iyer",
+      "members": [
+        {
+          "id": "m_i7j8k9",
+          "name": "Lakshmi Iyer",
+          "age": 58,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_l1m2n3",
+          "name": "Karthik Iyer",
+          "age": 35,
+          "uncertain": true,
+          "wheelchair": false
+        },
+        {
+          "id": "m_o4p5q6",
+          "name": "Nila Iyer",
+          "age": 12,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_m4n5p6",
+      "name": "Rao",
+      "members": [
+        {
+          "id": "m_r7s8t9",
+          "name": "Rajesh Rao",
+          "age": 62,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_u1v2w3",
+          "name": "Priya Rao",
+          "age": 40,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_x4y5z6",
+          "name": "Arjun Rao",
+          "age": 8,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_q7r8s9",
+      "name": "Das",
+      "members": [
+        {
+          "id": "m_a7b8c9",
+          "name": "Amit Das",
+          "age": 55,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_d7e8f9",
+          "name": "Maya Das",
+          "age": 52,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_g7h8j0",
+          "name": "Soham Das",
+          "age": 28,
+          "uncertain": true,
+          "wheelchair": false
+        },
+        {
+          "id": "m_n7p8q9",
+          "name": "Naina Das",
+          "age": 6,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_t1u2v3",
+      "name": "Mehta",
+      "members": [
+        {
+          "id": "m_r1s2t3",
+          "name": "Dev Mehta",
+          "age": 80,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_u4v5w6",
+          "name": "Asha Mehta",
+          "age": 77,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_x7y8z9",
+          "name": "Neel Mehta",
+          "age": 45,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_w4x5y6",
+      "name": "Kapoor",
+      "members": [
+        {
+          "id": "m_a1b2c4",
+          "name": "Vikas Kapoor",
+          "age": 60,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_d4e5f7",
+          "name": "Reena Kapoor",
+          "age": 35,
+          "uncertain": true,
+          "wheelchair": false
+        },
+        {
+          "id": "m_g7h8j1",
+          "name": "Ishaan Kapoor",
+          "age": 7,
+          "uncertain": false,
+          "wheelchair": true
+        }
+      ]
+    },
+    {
+      "id": "f_z7a8b9",
+      "name": "Bedi",
+      "members": [
+        {
+          "id": "m_j1k2l4",
+          "name": "Arvind Bedi",
+          "age": 42,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_m4n5p7",
+          "name": "Ritu Bedi",
+          "age": 40,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_q7r8s0",
+          "name": "Tanvi Bedi",
+          "age": 11,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    },
+    {
+      "id": "f_c1d2e3",
+      "name": "Sen",
+      "members": [
+        {
+          "id": "m_t1u2v4",
+          "name": "Pallavi Sen",
+          "age": 48,
+          "uncertain": false,
+          "wheelchair": false
+        },
+        {
+          "id": "m_w4x5y7",
+          "name": "Anil Sen",
+          "age": 20,
+          "uncertain": false,
+          "wheelchair": false
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "c_j1k2l3",
+      "type": "keep_apart",
+      "memberIds": [
+        "m_a1b2c3",
+        "m_m4n5p6"
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "id": "t_a1b2c3",
+      "seats": 10,
+      "tags": [
+        "warm"
+      ],
+      "position": {
+        "x": 0.31,
+        "y": 0.22
+      }
+    },
+    {
+      "id": "t_d4e5f6",
+      "seats": 12,
+      "tags": [
+        "accessible"
+      ],
+      "position": {
+        "x": 0.68,
+        "y": 0.25
+      }
+    },
+    {
+      "id": "t_g7h8i9",
+      "seats": 8,
+      "tags": [
+        "warm"
+      ],
+      "position": {
+        "x": 0.31,
+        "y": 0.65
+      }
+    },
+    {
+      "id": "t_j1k2l3",
+      "seats": 10,
+      "tags": [
+        "accessible"
+      ],
+      "position": {
+        "x": 0.68,
+        "y": 0.65
+      }
+    },
+    {
+      "id": "t_m4n5p6",
+      "seats": 14,
+      "tags": [
+        "warm",
+        "accessible"
+      ],
+      "position": {
+        "x": 0.5,
+        "y": 0.45
+      }
+    },
+    {
+      "id": "t_q7r8s9",
+      "seats": 6,
+      "tags": []
+    }
+  ],
+  "settings": {
+    "seniorAge": 60
+  },
+  "params": {
+    "timeLimitSec": 15,
+    "seed": 42
+  }
+}
