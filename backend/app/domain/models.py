@@ -199,3 +199,35 @@ class SaveSetupRequest(ContractModel):
                 raise ValueError(f"Duplicate table ID: {table.id}")
             seen.add(table.id)
         return self
+
+
+class SaveGuestsRequest(ContractModel):
+    """Payload for PUT /events/{id}/guests."""
+
+    families: list[Family]
+    constraints: list[Constraint]
+
+    @model_validator(mode="after")
+    def _validate_ids_and_constraint_refs(self) -> SaveGuestsRequest:
+        family_ids: set[str] = set()
+        member_ids: set[str] = set()
+        for family in self.families:
+            if family.id in family_ids:
+                raise ValueError(f"Duplicate family ID: {family.id}")
+            family_ids.add(family.id)
+            for member in family.members:
+                if member.id in member_ids:
+                    raise ValueError(f"Duplicate member ID: {member.id}")
+                member_ids.add(member.id)
+
+        constraint_ids: set[str] = set()
+        for constraint in self.constraints:
+            if constraint.id in constraint_ids:
+                raise ValueError(f"Duplicate constraint ID: {constraint.id}")
+            constraint_ids.add(constraint.id)
+            for mid in constraint.member_ids:
+                if mid not in member_ids:
+                    raise ValueError(
+                        f"Constraint {constraint.id} references unknown member ID: {mid}"
+                    )
+        return self

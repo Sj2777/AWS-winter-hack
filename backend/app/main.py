@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.events import router as events_router
+from app.api.guests import router as guests_router
 from app.api.health import router as health_router
 from app.api.setup import router as setup_router
 from app.auth.jwt import CognitoJwtVerifier
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router, prefix="/api/v1")
     application.include_router(events_router, prefix="/api/v1")
     application.include_router(setup_router, prefix="/api/v1")
+    application.include_router(guests_router, prefix="/api/v1")
 
     return application
 

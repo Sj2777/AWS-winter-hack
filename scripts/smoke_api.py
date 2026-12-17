@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -149,6 +150,121 @@ def main() -> int:
             print(f"FAILURE: Expected 428 without If-Match, got {r_missing_if_match.status_code}")
             return 1
         print("SETUP_MISSING_IF_MATCH_428_OK")
+
+        guests_payload = {
+            "families": [
+                {
+                    "id": "f_smoke01",
+                    "name": "Fictional Family One",
+                    "members": [
+                        {
+                            "id": "m_smoke01",
+                            "name": "Fictional Guest One",
+                            "age": 70,
+                            "uncertain": True,
+                            "wheelchair": False,
+                        },
+                        {
+                            "id": "m_smoke02",
+                            "name": "Fictional Guest Two",
+                            "age": 40,
+                            "uncertain": False,
+                            "wheelchair": True,
+                        },
+                    ],
+                },
+                {
+                    "id": "f_smoke02",
+                    "name": "Fictional Family Two",
+                    "members": [
+                        {
+                            "id": "m_smoke03",
+                            "name": "Fictional Guest Three",
+                            "age": 35,
+                            "uncertain": False,
+                            "wheelchair": False,
+                        }
+                    ],
+                },
+            ],
+            "constraints": [
+                {
+                    "id": "c_smoke01",
+                    "type": "keep_apart",
+                    "memberIds": ["m_smoke01", "m_smoke03"],
+                }
+            ],
+        }
+        r_guests = httpx.put(
+            f"{base}/events/{created_id}/guests",
+            headers={**headers, "If-Match": "1"},
+            json=guests_payload,
+            timeout=30.0,
+        )
+        if r_guests.status_code != 200 or r_guests.json()["revision"] != 2:
+            print(f"FAILURE: PUT /guests returned {r_guests.status_code}: {r_guests.text}")
+            return 1
+        print(f"GUESTS_SAVE_OK: rev={r_guests.json()['revision']}")
+
+        r_guests_reload = httpx.get(f"{base}/events/{created_id}", headers=headers, timeout=30.0)
+        if (
+            r_guests_reload.status_code != 200
+            or r_guests_reload.json()["families"] != guests_payload["families"]
+            or r_guests_reload.json()["constraints"] != guests_payload["constraints"]
+        ):
+            print("FAILURE: Reloaded guests did not match")
+            return 1
+        print("GUESTS_RELOAD_OK: matches saved families and constraints")
+
+        r_list2 = httpx.get(f"{base}/events", headers=headers, timeout=30.0)
+        matched = [item for item in r_list2.json() if item["id"] == created_id]
+        if not matched or matched[0]["memberCount"] != 3:
+            print(f"FAILURE: Expected memberCount=3 in list, got {matched}")
+            return 1
+        print(f"GUESTS_LIST_MEMBER_COUNT_OK: memberCount={matched[0]['memberCount']}")
+
+        families_400 = [
+            {
+                "id": f"f_{f:06d}",
+                "name": f"Fictional Family {f + 1}",
+                "members": [
+                    {
+                        "id": f"m_{f * 10 + m:06d}",
+                        "name": f"Fictional Guest {f * 10 + m + 1}",
+                        "age": 20 + ((f + m) % 60),
+                        "uncertain": (m == 9),
+                        "wheelchair": (f == 0 and m == 0),
+                    }
+                    for m in range(10)
+                ],
+            }
+            for f in range(40)
+        ]
+        t0 = time.perf_counter()
+        r_400 = httpx.put(
+            f"{base}/events/{created_id}/guests",
+            headers={**headers, "If-Match": "2"},
+            json={"families": families_400, "constraints": []},
+            timeout=30.0,
+        )
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        if r_400.status_code != 200 or r_400.json()["revision"] != 3:
+            print(f"FAILURE: 400-guest PUT /guests returned {r_400.status_code}")
+            return 1
+        print(f"GUESTS_400_SAVE_OK: rev=3 elapsed_ms={elapsed_ms:.1f}")
+
+        r_guests_stale = httpx.put(
+            f"{base}/events/{created_id}/guests",
+            headers={**headers, "If-Match": "2"},
+            json=guests_payload,
+            timeout=30.0,
+        )
+        if r_guests_stale.status_code != 409:
+            print(
+                f"FAILURE: Expected 409 on stale guests If-Match, got {r_guests_stale.status_code}"
+            )
+            return 1
+        print("GUESTS_STALE_409_OK: currentRevision=3")
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)

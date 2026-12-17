@@ -48,7 +48,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
   - `PUT /events/{id}/setup` with `If-Match`; validation (tables ≤ 300, seats 1–30, tags ∈ {warm, accessible}, unique valid IDs, positions in 0..1, settings ranges); bumps `revision`; updates the summary item.
   - Acceptance: missing/stale `If-Match` → 428/409 with `currentRevision`; invalid payloads → 422 with field details.
 
-- [ ] **BE-7 · Step 2 endpoint — guests (M)**
+- [x] **BE-7 · Step 2 endpoint — guests (M)**
   - `PUT /events/{id}/guests` with `If-Match`; validation (members ≤ 1,000, family ≤ 30, age 0–120, name length, unique IDs, `constraints` reference existing members); bumps `revision`.
   - Acceptance: 1,000-member payload saves under the item-size limit; oversize → `limit_exceeded`.
 
