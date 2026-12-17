@@ -302,6 +302,123 @@ def main() -> int:
             print(f"FAILURE: Saving CSV preview returned {r_save_csv.status_code}")
             return 1
         print("CSV_400_SAVED_OK: rev=4")
+
+        tiny_png = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
+            b"\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00"
+            b"\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00"
+            b"\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        r_up_req = httpx.post(
+            f"{base}/events/{created_id}/blueprint/upload",
+            headers=headers,
+            json={"filename": "hall.png", "contentType": "image/png", "sizeBytes": len(tiny_png)},
+            timeout=30.0,
+        )
+        if r_up_req.status_code != 200:
+            print(f"FAILURE: POST /blueprint/upload returned {r_up_req.status_code}")
+            return 1
+        up = r_up_req.json()
+
+        r_s3_cors = httpx.options(
+            up["url"],
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "POST",
+            },
+            timeout=30.0,
+        )
+        if r_s3_cors.headers.get("access-control-allow-origin") != "http://localhost:5173":
+            print(f"FAILURE: S3 CORS preflight missing allow-origin: {dict(r_s3_cors.headers)}")
+            return 1
+        print("BLUEPRINT_S3_CORS_OK")
+
+        r_wrong_type = httpx.post(
+            up["url"],
+            data=up["fields"],
+            files={"file": ("hall.jpg", tiny_png, "image/jpeg")},
+            timeout=30.0,
+        )
+        # Content-Type is pinned in up["fields"]; sending image/jpeg in form fields fails policy
+        bad_fields = {**up["fields"], "Content-Type": "image/jpeg"}
+        r_wrong_type = httpx.post(
+            up["url"],
+            data=bad_fields,
+            files={"file": ("hall.jpg", tiny_png, "image/jpeg")},
+            timeout=30.0,
+        )
+        if r_wrong_type.status_code < 400:
+            print(
+                f"FAILURE: Expected S3 to reject wrong Content-Type, got {r_wrong_type.status_code}"
+            )
+            return 1
+        print(f"BLUEPRINT_S3_WRONG_TYPE_REJECTED: {r_wrong_type.status_code}")
+
+        r_oversize = httpx.post(
+            up["url"],
+            data=up["fields"],
+            files={"file": ("big.png", b"\x89PNG" + (b"0" * (5 * 1024 * 1024 + 10)), "image/png")},
+            timeout=60.0,
+        )
+        if r_oversize.status_code < 400:
+            print(f"FAILURE: Expected S3 to reject >5MB upload, got {r_oversize.status_code}")
+            return 1
+        print(f"BLUEPRINT_S3_OVERSIZE_REJECTED: {r_oversize.status_code}")
+
+        r_s3_up = httpx.post(
+            up["url"],
+            data=up["fields"],
+            files={"file": ("hall.png", tiny_png, "image/png")},
+            timeout=30.0,
+        )
+        if r_s3_up.status_code not in (200, 201, 204):
+            print(f"FAILURE: S3 presigned POST failed ({r_s3_up.status_code}): {r_s3_up.text}")
+            return 1
+        print(f"BLUEPRINT_S3_UPLOAD_OK: {r_s3_up.status_code}")
+
+        r_foreign = httpx.put(
+            f"{base}/events/{created_id}/blueprint",
+            headers=headers,
+            json={
+                "key": "blueprints/e_other123/hall.png",
+                "filename": "hall.png",
+                "contentType": "image/png",
+            },
+            timeout=30.0,
+        )
+        if r_foreign.status_code != 422:
+            print(f"FAILURE: Expected 422 on foreign key, got {r_foreign.status_code}")
+            return 1
+        print("BLUEPRINT_FOREIGN_KEY_422_OK")
+
+        r_attach = httpx.put(
+            f"{base}/events/{created_id}/blueprint",
+            headers=headers,
+            json={"key": up["key"], "filename": "hall.png", "contentType": "image/png"},
+            timeout=30.0,
+        )
+        if r_attach.status_code != 200 or r_attach.json()["revision"] != 4:
+            print(f"FAILURE: PUT /blueprint returned {r_attach.status_code}")
+            return 1
+        print("BLUEPRINT_ATTACH_OK: rev=4 (unchanged)")
+
+        r_get_bp = httpx.get(f"{base}/events/{created_id}/blueprint", headers=headers, timeout=30.0)
+        if r_get_bp.status_code != 200:
+            print(f"FAILURE: GET /blueprint returned {r_get_bp.status_code}")
+            return 1
+        r_dl = httpx.get(r_get_bp.json()["url"], timeout=30.0)
+        if r_dl.status_code != 200 or r_dl.content != tiny_png:
+            print(f"FAILURE: Downloaded blueprint mismatch ({r_dl.status_code})")
+            return 1
+        print(f"BLUEPRINT_DOWNLOAD_OK: bytes={len(r_dl.content)}")
+
+        r_del_bp = httpx.delete(
+            f"{base}/events/{created_id}/blueprint", headers=headers, timeout=30.0
+        )
+        if r_del_bp.status_code != 204:
+            print(f"FAILURE: DELETE /blueprint returned {r_del_bp.status_code}")
+            return 1
+        print("BLUEPRINT_DELETE_OK")
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)

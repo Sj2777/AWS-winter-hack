@@ -228,13 +228,23 @@ class DynamoDBEventRepository:
         return summaries
 
     def save_inputs(self, event: Event, expected_revision: int) -> Event:
-        owner_id = self._get_owner_id(event.id)
-        if owner_id is None:
+        existing = self.get(event.id)
+        if existing is None:
             raise NotFoundError("Event not found.")
+        owner_id = existing.owner_id
+        new_revision = expected_revision + 1
 
-        updated_event = event.model_copy(update={"revision": expected_revision + 1})
-        inputs_item = _build_inputs_item(owner_id, updated_event)
-        item_bytes = estimate_dynamodb_item_bytes(inputs_item)
+        merged_event = existing.event.model_copy(
+            update={
+                "settings": event.settings,
+                "tables": event.tables,
+                "families": event.families,
+                "constraints": event.constraints,
+                "updated_at": event.updated_at,
+                "revision": new_revision,
+            }
+        )
+        item_bytes = estimate_dynamodb_item_bytes(_build_inputs_item(owner_id, merged_event))
         if item_bytes > DYNAMODB_MAX_ITEM_BYTES:
             raise LimitExceededError(
                 limit="event_item_bytes",
@@ -243,24 +253,56 @@ class DynamoDBEventRepository:
                 message="Event data exceeds the maximum item size.",
             )
 
-        summary_item = _build_summary_item(owner_id, updated_event)
+        payload = merged_event.model_dump(mode="json", by_alias=True)
+        member_count = sum(len(family.members) for family in merged_event.families)
+        table_count = len(merged_event.tables)
+
         try:
             self._client.transact_write_items(
                 TransactItems=[
                     {
-                        "Put": {
+                        "Update": {
                             "TableName": self._table_name,
-                            "Item": _serialize_item(inputs_item),
+                            "Key": _serialize_item({"PK": _event_pk(event.id), "SK": _INPUTS_SK}),
                             "ConditionExpression": "revision = :expected_rev",
+                            "UpdateExpression": (
+                                "SET settings = :settings, tables = :tables, "
+                                "families = :families, #constraints = :constraints, "
+                                "revision = :new_rev, updatedAt = :ua"
+                            ),
+                            "ExpressionAttributeNames": {"#constraints": "constraints"},
                             "ExpressionAttributeValues": _serialize_item(
-                                {":expected_rev": expected_revision}
+                                {
+                                    ":expected_rev": expected_revision,
+                                    ":settings": payload["settings"],
+                                    ":tables": payload["tables"],
+                                    ":families": payload["families"],
+                                    ":constraints": payload["constraints"],
+                                    ":new_rev": new_revision,
+                                    ":ua": payload["updatedAt"],
+                                }
                             ),
                         }
                     },
                     {
-                        "Put": {
+                        "Update": {
                             "TableName": self._table_name,
-                            "Item": _serialize_item(summary_item),
+                            "Key": _serialize_item(
+                                {"PK": _user_pk(owner_id), "SK": _event_sk(event.id)}
+                            ),
+                            "ConditionExpression": "attribute_exists(PK)",
+                            "UpdateExpression": (
+                                "SET updatedAt = :ua, memberCount = :mc, "
+                                "tableCount = :tc, revision = :new_rev"
+                            ),
+                            "ExpressionAttributeValues": _serialize_item(
+                                {
+                                    ":ua": payload["updatedAt"],
+                                    ":mc": member_count,
+                                    ":tc": table_count,
+                                    ":new_rev": new_revision,
+                                }
+                            ),
                         }
                     },
                 ]

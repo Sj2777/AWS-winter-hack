@@ -61,6 +61,8 @@ sam deploy --stack-name shaadi-dev --region ap-south-1 --capabilities CAPABILITY
 
 ### Teardown
 
+Note: `BlueprintsBucket` must be emptied before running `sam delete` (CloudFormation cannot delete a non-empty S3 bucket).
+
 ```powershell
 sam delete --stack-name shaadi-dev --region ap-south-1 --no-prompts
 ```

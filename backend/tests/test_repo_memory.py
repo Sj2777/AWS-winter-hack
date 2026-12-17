@@ -85,10 +85,12 @@ def test_save_inputs_increments_revision_and_rejects_stale() -> None:
     ev = _make_event(revision=0)
     repo.create("user-a", ev)
 
-    modified = ev.model_copy(update={"name": "Updated Wedding"})
+    modified = ev.model_copy(
+        update={"tables": [Table(id="t_222222", label="Updated Table", seats=8, tags=[])]}
+    )
     saved = repo.save_inputs(modified, expected_revision=0)
     assert saved.revision == 1
-    assert saved.name == "Updated Wedding"
+    assert saved.tables[0].label == "Updated Table"
 
     with pytest.raises(RevisionConflictError) as exc_info:
         repo.save_inputs(modified, expected_revision=0)

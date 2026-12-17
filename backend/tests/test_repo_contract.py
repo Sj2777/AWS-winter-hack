@@ -338,3 +338,75 @@ def test_dynamodb_list_by_user_pagination() -> None:
             "e_page0001",
             "e_page0000",
         ]
+
+
+def test_save_inputs_does_not_undo_concurrent_metadata_or_blueprint(
+    repo: EventRepository,
+) -> None:
+    ev = _make_event(name="Original Name", date=dt.date(2027, 1, 24), revision=0)
+    repo.create("user-a", ev)
+
+    # Setup/guests reads a copy BEFORE attach/rename
+    stale_read = repo.get(ev.id)
+    assert stale_read is not None
+
+    # Concurrent rename + date clear + blueprint attach (none bump revision)
+    t1 = dt.datetime(2026, 12, 24, 10, 0, 0, tzinfo=dt.UTC)
+    bp = Blueprint(key=f"blueprints/{ev.id}/hall.png", filename="hall.png", contentType="image/png")
+    repo.update_metadata(ev.id, name="Concurrent Rename", date=None, updated_at=t1)
+    repo.set_blueprint(ev.id, bp, updated_at=t1)
+
+    # Setup/guests saves from the stale copy (revision is still 0)
+    t2 = dt.datetime(2026, 12, 24, 10, 5, 0, tzinfo=dt.UTC)
+    updated_inputs = stale_read.event.model_copy(
+        update={
+            "tables": [Table(id="t_999999", label="New Table", seats=12, tags=["warm"])],
+            "updated_at": t2,
+        }
+    )
+    saved = repo.save_inputs(updated_inputs, expected_revision=0)
+
+    assert saved.revision == 1
+    assert len(saved.tables) == 1 and saved.tables[0].id == "t_999999"
+    assert saved.name == "Concurrent Rename"
+    assert saved.date is None
+    assert saved.blueprint == bp
+
+    summaries = repo.list_by_user("user-a")
+    assert summaries[0].name == "Concurrent Rename"
+    assert summaries[0].date is None
+    assert summaries[0].table_count == 1
+
+
+def test_metadata_and_blueprint_do_not_overwrite_concurrent_save_inputs(
+    repo: EventRepository,
+) -> None:
+    ev = _make_event(name="Initial Name", revision=0)
+    repo.create("user-a", ev)
+
+    # Concurrent setup/guests save bumps revision 0 -> 1 and changes tables
+    t1 = dt.datetime(2026, 12, 24, 11, 0, 0, tzinfo=dt.UTC)
+    modified = ev.model_copy(
+        update={
+            "tables": [Table(id="t_888888", label="Updated Table", seats=6, tags=[])],
+            "updated_at": t1,
+        }
+    )
+    repo.save_inputs(modified, expected_revision=0)
+
+    # Metadata/blueprint updates only touch their own attributes
+    t2 = dt.datetime(2026, 12, 24, 11, 5, 0, tzinfo=dt.UTC)
+    bp = Blueprint(key=f"blueprints/{ev.id}/hall.png", filename="hall.png", contentType="image/png")
+    repo.update_metadata(ev.id, name="Renamed Later", updated_at=t2)
+    after = repo.set_blueprint(ev.id, bp, updated_at=t2)
+
+    assert after.revision == 1
+    assert len(after.tables) == 1 and after.tables[0].id == "t_888888"
+    assert after.name == "Renamed Later"
+    assert after.blueprint == bp
+
+    # Detach also preserves tables and revision
+    after_detach = repo.set_blueprint(ev.id, None, updated_at=t2)
+    assert after_detach.revision == 1
+    assert len(after_detach.tables) == 1 and after_detach.tables[0].id == "t_888888"
+    assert after_detach.blueprint is None

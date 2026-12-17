@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.blueprint import router as blueprint_router
 from app.api.events import router as events_router
 from app.api.guests import router as guests_router
 from app.api.health import router as health_router
@@ -14,6 +15,8 @@ from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
 from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
+from app.storage.memory import InMemoryBlueprintStorage
+from app.storage.s3 import S3BlueprintStorage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,6 +32,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         DynamoDBEventRepository(resolved_settings.table_name)
         if resolved_settings.table_name
         else InMemoryEventRepository()
+    )
+    application.state.blueprint_storage = (
+        S3BlueprintStorage(resolved_settings.blueprints_bucket)
+        if resolved_settings.blueprints_bucket
+        else InMemoryBlueprintStorage()
     )
     application.state.jwt_verifier = (
         CognitoJwtVerifier(
@@ -53,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(events_router, prefix="/api/v1")
     application.include_router(setup_router, prefix="/api/v1")
     application.include_router(guests_router, prefix="/api/v1")
+    application.include_router(blueprint_router, prefix="/api/v1")
 
     return application
 

@@ -71,7 +71,16 @@ class InMemoryEventRepository:
         if current_revision != expected_revision:
             raise RevisionConflictError(current_revision=current_revision)
 
-        updated_event = copy.deepcopy(event).model_copy(update={"revision": expected_revision + 1})
+        updated_event = copy.deepcopy(existing.event).model_copy(
+            update={
+                "settings": copy.deepcopy(event.settings),
+                "tables": copy.deepcopy(event.tables),
+                "families": copy.deepcopy(event.families),
+                "constraints": copy.deepcopy(event.constraints),
+                "updated_at": event.updated_at,
+                "revision": expected_revision + 1,
+            }
+        )
         item_bytes = estimate_dynamodb_item_bytes(
             _build_inputs_item(existing.owner_id, updated_event)
         )

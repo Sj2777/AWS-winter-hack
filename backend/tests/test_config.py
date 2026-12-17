@@ -17,6 +17,7 @@ def test_defaults_when_cognito_and_table_vars_present(monkeypatch: pytest.Monkey
     )
     monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
     monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
+    monkeypatch.setenv("BLUEPRINTS_BUCKET", "shaadi-dev-blueprints")
 
     settings = get_settings()
 
@@ -26,6 +27,7 @@ def test_defaults_when_cognito_and_table_vars_present(monkeypatch: pytest.Monkey
     assert settings.low_buffer_pct == 5
     assert settings.debug_routes is False
     assert settings.table_name == "shaadi-dev-events"
+    assert settings.blueprints_bucket == "shaadi-dev-blueprints"
 
 
 def test_prod_fails_when_table_name_missing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -36,8 +38,23 @@ def test_prod_fails_when_table_name_missing(monkeypatch: pytest.MonkeyPatch) -> 
     )
     monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
     monkeypatch.delenv("TABLE_NAME", raising=False)
+    monkeypatch.setenv("BLUEPRINTS_BUCKET", "shaadi-dev-blueprints")
 
     with pytest.raises(RuntimeError, match="TABLE_NAME"):
+        create_app()
+
+
+def test_prod_fails_when_blueprints_bucket_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "prod")
+    monkeypatch.setenv("AUTH_MODE", "cognito")
+    monkeypatch.setenv(
+        "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
+    )
+    monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
+    monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
+    monkeypatch.delenv("BLUEPRINTS_BUCKET", raising=False)
+
+    with pytest.raises(RuntimeError, match="BLUEPRINTS_BUCKET"):
         create_app()
 
 
@@ -58,6 +75,7 @@ def test_cognito_mode_fails_when_issuer_missing(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("ENV", "prod")
     monkeypatch.setenv("AUTH_MODE", "cognito")
     monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
+    monkeypatch.setenv("BLUEPRINTS_BUCKET", "shaadi-dev-blueprints")
     monkeypatch.delenv("COGNITO_ISSUER", raising=False)
     monkeypatch.setenv("COGNITO_CLIENT_ID", "client-123")
 
@@ -69,6 +87,7 @@ def test_cognito_mode_fails_when_client_id_missing(monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv("ENV", "prod")
     monkeypatch.setenv("AUTH_MODE", "cognito")
     monkeypatch.setenv("TABLE_NAME", "shaadi-dev-events")
+    monkeypatch.setenv("BLUEPRINTS_BUCKET", "shaadi-dev-blueprints")
     monkeypatch.setenv(
         "COGNITO_ISSUER", "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_x"
     )

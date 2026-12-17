@@ -96,12 +96,12 @@ def delete_event(
     user_id: str,
     event_id: str,
     *,
-    on_delete_blueprint: Callable[[Blueprint], None] | None = None,
+    on_delete_blueprint: Callable[[Blueprint | None], None] | None = None,
 ) -> None:
-    """Delete an event owned by user_id, invoking the blueprint cleanup hook if present."""
+    """Delete an event owned by user_id, invoking the blueprint cleanup hook."""
     event = get_event_for_user(repo, user_id, event_id)
-    # BE-9 hook: remove the S3 blueprint object before deleting the event records.
-    if event.blueprint is not None and on_delete_blueprint is not None:
+    # BE-9 hook: remove all S3 blueprint objects under this event's prefix even if unattached.
+    if on_delete_blueprint is not None:
         on_delete_blueprint(event.blueprint)
     if not repo.delete(event_id):
         raise NotFoundError("Event not found.")

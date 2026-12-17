@@ -42,6 +42,37 @@ Resources:
         - AttributeName: SK
           KeyType: RANGE
 
+  BlueprintsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: !If
+              - HasCloudFrontOrigin
+              - - http://localhost:5173
+                - !Ref CloudFrontOrigin
+              - - http://localhost:5173
+            AllowedMethods:
+              - GET
+              - POST
+              - PUT
+              - HEAD
+            AllowedHeaders:
+              - "*"
+            ExposedHeaders:
+              - ETag
+              - x-amz-request-id
+            MaxAge: 3600
+
   UserPool:
     Type: AWS::Cognito::UserPool
     Properties:
@@ -116,12 +147,15 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref EventsTable
+        - S3CrudPolicy:
+            BucketName: !Ref BlueprintsBucket
       Environment:
         Variables:
           ENV: prod
           AUTH_MODE: cognito
           DEBUG_ROUTES: "false"
           TABLE_NAME: !Ref EventsTable
+          BLUEPRINTS_BUCKET: !Ref BlueprintsBucket
           COGNITO_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
           COGNITO_CLIENT_ID: !Ref UserPoolClient
       FunctionUrlConfig:
@@ -151,6 +185,9 @@ Outputs:
   TableName:
     Description: DynamoDB single-table name
     Value: !Ref EventsTable
+  BlueprintsBucketName:
+    Description: Private S3 bucket name for hall blueprints
+    Value: !Ref BlueprintsBucket
   UserPoolId:
     Description: Cognito User Pool ID
     Value: !Ref UserPool

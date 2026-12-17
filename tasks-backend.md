@@ -62,7 +62,7 @@ Read `phase1.md` first (especially §6 design rules, §7 domain, §8 backend beh
 
 ## M3 — Step 2 completion, blueprint, readiness, hosting
 
-- [ ] **BE-9 · Blueprint storage (M)**
+- [x] **BE-9 · Blueprint storage (M)**
   - SAM: private S3 bucket (CORS for browser POST from localhost/CloudFront, block public access). Endpoints: presigned **POST** with `content-length-range` ≤ 5 MB and image content types; attach (key must match `blueprints/<eventId>/`); signed GET (short-lived); delete (removes the object). Local fake storage for dev/tests.
   - Acceptance: a browser upload succeeds; an oversize or non-image upload is rejected by S3; a foreign key is rejected by the API.
 

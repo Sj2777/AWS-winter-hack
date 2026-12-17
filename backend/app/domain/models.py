@@ -28,6 +28,7 @@ MAX_TABLES_PER_EVENT = 300
 MAX_MEMBERS_PER_EVENT = 1000
 MAX_MEMBERS_PER_FAMILY = 30
 MAX_EVENTS_PER_USER = 25
+MAX_BLUEPRINT_BYTES = 5 * 1024 * 1024
 
 
 class ContractModel(BaseModel):
@@ -263,3 +264,25 @@ class ImportPreviewResponse(ContractModel):
     families: list[Family]
     errors: list[ImportIssue]
     warnings: list[ImportIssue]
+
+
+class BlueprintUploadRequest(ContractModel):
+    """Payload for POST /events/{id}/blueprint/upload."""
+
+    filename: str = Field(min_length=1)
+    content_type: BlueprintContentType = Field(alias="contentType")
+    size_bytes: int = Field(alias="sizeBytes", ge=1)
+
+
+class BlueprintUploadResponse(ContractModel):
+    """Response for POST /events/{id}/blueprint/upload."""
+
+    url: str = Field(min_length=1)
+    fields: dict[str, str]
+    key: str = Field(min_length=1)
+
+
+class BlueprintUrlResponse(ContractModel):
+    """Response for GET /events/{id}/blueprint."""
+
+    url: str = Field(min_length=1)

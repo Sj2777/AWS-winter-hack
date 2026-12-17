@@ -41,6 +41,7 @@ class Settings:
     cognito_issuer: str = ""
     cognito_client_id: str = ""
     table_name: str = ""
+    blueprints_bucket: str = ""
 
     def __post_init__(self) -> None:
         if self.auth_mode not in ("cognito", "dev"):
@@ -53,6 +54,11 @@ class Settings:
         if self.env != "local" and not self.table_name.strip():
             raise RuntimeError(
                 "Refusing to start: TABLE_NAME is required when ENV != local "
+                f"(got ENV={self.env!r})."
+            )
+        if self.env != "local" and not self.blueprints_bucket.strip():
+            raise RuntimeError(
+                "Refusing to start: BLUEPRINTS_BUCKET is required when ENV != local "
                 f"(got ENV={self.env!r})."
             )
         if self.auth_mode == "cognito" and (
@@ -81,6 +87,7 @@ class Settings:
         cognito_issuer = os.environ.get("COGNITO_ISSUER", "").strip()
         cognito_client_id = os.environ.get("COGNITO_CLIENT_ID", "").strip()
         table_name = os.environ.get("TABLE_NAME", "").strip()
+        blueprints_bucket = os.environ.get("BLUEPRINTS_BUCKET", "").strip()
         return cls(
             env=env,
             auth_mode=auth_mode,
@@ -90,6 +97,7 @@ class Settings:
             cognito_issuer=cognito_issuer,
             cognito_client_id=cognito_client_id,
             table_name=table_name,
+            blueprints_bucket=blueprints_bucket,
         )
 
 

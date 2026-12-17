@@ -71,7 +71,14 @@ def delete_event(
     event_id: EventIdPath,
     user_id: CurrentUser,
     repo: EventRepoDep,
+    request: Request,
 ) -> Response:
-    """Delete an event owned by the authenticated user."""
-    event_service.delete_event(repo, user_id, event_id)
+    """Delete an event owned by the authenticated user and all its blueprint objects."""
+    storage = request.app.state.blueprint_storage
+    event_service.delete_event(
+        repo,
+        user_id,
+        event_id,
+        on_delete_blueprint=lambda _bp: storage.delete_prefix(f"blueprints/{event_id}/"),
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
