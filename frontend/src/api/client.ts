@@ -271,6 +271,18 @@ export function uploadToPresignedPost(
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress?.(100);
         resolve();
+      } else if (xhr.status === 400) {
+        reject(
+          new Error(
+            'Upload rejected by storage (file exceeds 5 MB or upload link expired). Please try again.',
+          ),
+        );
+      } else if (xhr.status === 403) {
+        reject(
+          new Error(
+            'Upload rejected by storage (unsupported file type or expired upload signature).',
+          ),
+        );
       } else {
         reject(new Error(`Upload failed with status ${xhr.status}`));
       }

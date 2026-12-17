@@ -9,12 +9,14 @@ import {
   CheckCircle2,
   ClipboardList,
   Loader2,
+  QrCode,
   RotateCcw,
   Save,
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
+import { EventQrModal } from '../../components/plan/EventQrModal';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/toastContext';
@@ -27,6 +29,7 @@ export function EventWorkspaceLayout() {
   const { showToast } = useToast();
 
   const [saveBar, setSaveBar] = useState<SaveBarConfig | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
   const [conflictState, setConflictState] = useState<{
     open: boolean;
     currentRevision?: number;
@@ -207,6 +210,15 @@ export function EventWorkspaceLayout() {
               </p>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setQrOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-burgundy-200 bg-burgundy-50 px-3.5 py-2 text-xs font-semibold text-burgundy-800 transition hover:bg-burgundy-100"
+          >
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+            <span>Guest QR &amp; Live View</span>
+          </button>
         </div>
 
         {/* 3-Step Stepper */}
@@ -368,6 +380,13 @@ export function EventWorkspaceLayout() {
           </button>
         </div>
       </Modal>
+      {/* Guest QR Check-In Modal */}
+      <EventQrModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        eventId={event.id}
+        eventName={event.name}
+      />
     </WorkspaceContext.Provider>
   );
 }
