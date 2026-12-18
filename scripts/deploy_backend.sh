@@ -11,6 +11,17 @@ sam build \
   --template-file "${REPO_ROOT}/infra/template.yaml" \
   --build-dir "${REPO_ROOT}/.aws-sam/build"
 
+PARAM_OVERRIDES=("ReservedConcurrency=${RESERVED_CONCURRENCY}")
+if [[ -n "${ALLOWED_ORIGINS:-}" ]]; then
+  PARAM_OVERRIDES+=("AllowedOrigins=${ALLOWED_ORIGINS}")
+fi
+if [[ -n "${COGNITO_CALLBACK_URLS:-}" ]]; then
+  PARAM_OVERRIDES+=("CognitoCallbackUrls=${COGNITO_CALLBACK_URLS}")
+fi
+if [[ -n "${COGNITO_LOGOUT_URLS:-}" ]]; then
+  PARAM_OVERRIDES+=("CognitoLogoutUrls=${COGNITO_LOGOUT_URLS}")
+fi
+
 echo "Deploying stack '${STACK_NAME}' to region '${REGION}' (ReservedConcurrency=${RESERVED_CONCURRENCY})..."
 sam deploy \
   --template-file "${REPO_ROOT}/.aws-sam/build/template.yaml" \
@@ -19,6 +30,6 @@ sam deploy \
   --capabilities CAPABILITY_IAM \
   --resolve-s3 \
   --resolve-image-repos \
-  --parameter-overrides "ReservedConcurrency=${RESERVED_CONCURRENCY}" \
+  --parameter-overrides "${PARAM_OVERRIDES[@]}" \
   --no-confirm-changeset \
   --no-fail-on-empty-changeset

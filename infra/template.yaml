@@ -3,10 +3,10 @@ Transform: AWS::Serverless-2016-10-31
 Description: Shaadi Seating Solver — Backend API (Phase 1)
 
 Parameters:
-  CloudFrontOrigin:
-    Type: String
-    Default: ""
-    Description: Optional CloudFront origin URL (e.g. https://d12345.cloudfront.net) for CORS.
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: "http://localhost:5173"
+    Description: Comma-separated allowed CORS origins for S3 and Lambda Function URL.
   ReservedConcurrency:
     Type: Number
     Default: 0
@@ -22,7 +22,6 @@ Parameters:
     Description: Allowed OAuth logout URLs for the Cognito app client.
 
 Conditions:
-  HasCloudFrontOrigin: !Not [!Equals [!Ref CloudFrontOrigin, ""]]
   HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
 
 Resources:
@@ -56,11 +55,7 @@ Resources:
               SSEAlgorithm: AES256
       CorsConfiguration:
         CorsRules:
-          - AllowedOrigins: !If
-              - HasCloudFrontOrigin
-              - - http://localhost:5173
-                - !Ref CloudFrontOrigin
-              - - http://localhost:5173
+          - AllowedOrigins: !Ref AllowedOrigins
             AllowedMethods:
               - GET
               - POST
@@ -161,11 +156,7 @@ Resources:
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
-          AllowOrigins: !If
-            - HasCloudFrontOrigin
-            - - http://localhost:5173
-              - !Ref CloudFrontOrigin
-            - - http://localhost:5173
+          AllowOrigins: !Ref AllowedOrigins
           AllowMethods:
             - GET
             - POST
