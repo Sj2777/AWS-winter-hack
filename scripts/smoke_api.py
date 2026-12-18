@@ -452,13 +452,27 @@ def main() -> int:
             headers=headers,
             timeout=30.0,
         )
-        if (
-            r_gen_plan.status_code != 501
-            or r_gen_plan.json().get("error", {}).get("code") != "plan_generation_unavailable"
-        ):
+        if r_gen_plan.status_code != 200 or r_gen_plan.json().get("eventId") != created_id:
             print(f"FAILURE: POST /plans returned {r_gen_plan.status_code}: {r_gen_plan.text}")
             return 1
-        print("PLANS_GENERATE_501_OK: plan_generation_unavailable")
+        plan_id = r_gen_plan.json().get("id")
+        print(f"PLANS_GENERATE_OK: id={plan_id} status={r_gen_plan.json().get('stats', {}).get('status')}")
+
+        r_latest_after = httpx.get(
+            f"{base}/events/{created_id}/plans/latest",
+            headers=headers,
+            timeout=30.0,
+        )
+        if (
+            r_latest_after.status_code != 200
+            or (r_latest_after.json().get("plan") or {}).get("id") != plan_id
+        ):
+            print(
+                f"FAILURE: GET /plans/latest after generate returned "
+                f"{r_latest_after.status_code}: {r_latest_after.text}"
+            )
+            return 1
+        print("PLANS_LATEST_AFTER_OK")
     finally:
         if created_id is not None:
             r_del = httpx.delete(f"{base}/events/{created_id}", headers=headers, timeout=30.0)
