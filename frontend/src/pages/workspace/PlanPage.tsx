@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Accessibility,
   AlertCircle,
@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api, ApiError, type Readiness } from '../../api/client';
+import { SeatingMap } from '../../components/plan/SeatingMap';
 import { StalePlanBanner } from '../../components/plan/StalePlanBanner';
 import { useToast } from '../../components/ui/toastContext';
 import { TAG_LABELS } from '../../config/env';
@@ -52,6 +53,7 @@ const SEVERITY_META: Record<
 
 export function PlanPage() {
   const { event, setSaveBar } = useWorkspace();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [phaseNotice, setPhaseNotice] = useState<string | null>(null);
 
@@ -71,6 +73,16 @@ export function PlanPage() {
 
   const generateMutation = useMutation({
     mutationFn: () => api.generatePlan(event.id),
+    onSuccess: (plan) => {
+      setPhaseNotice(null);
+      queryClient.setQueryData(['latestPlan', event.id, event.revision], { plan });
+      void queryClient.invalidateQueries({ queryKey: ['latestPlan', event.id] });
+      showToast({
+        title: `Seating plan v${plan.version} generated`,
+        description: plan.stats.notes,
+        variant: 'success',
+      });
+    },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'plan_generation_unavailable') {
         setPhaseNotice('Plan generation arrives in the next phase.');
@@ -188,6 +200,10 @@ export function PlanPage() {
           </div>
         )}
       </section>
+
+      {latestPlanQuery.data?.plan && (
+        <SeatingMap event={event} plan={latestPlanQuery.data.plan} />
+      )}
 
       {/* Count Cards */}
       <section aria-label="Guest and capacity counts" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

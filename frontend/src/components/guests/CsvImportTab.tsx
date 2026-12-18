@@ -14,6 +14,7 @@ import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/toastContext';
 import { LIMITS } from '../../config/env';
 import { downloadGuestsCsvTemplate } from '../../utils/csv';
+import { readSpreadsheetFileAsCsv } from '../../utils/excelGuests';
 
 interface CsvImportTabProps {
   eventId: string;
@@ -55,12 +56,26 @@ export function CsvImportTab({
     e.target.value = '';
     if (!file) return;
 
-    if (file.size > LIMITS.MAX_CSV_BYTES) {
-      setClientError('CSV file exceeds the 1 MB limit.');
+    if (file.size > LIMITS.MAX_CSV_BYTES * 5) {
+      setClientError('File exceeds the 5 MB limit.');
       return;
     }
 
-    const text = await file.text();
+    let text: string;
+    try {
+      text = await readSpreadsheetFileAsCsv(file);
+    } catch (err) {
+      setClientError(
+        err instanceof Error ? err.message : 'Could not read Excel file. Please check the file format.',
+      );
+      return;
+    }
+
+    if (new Blob([text]).size > LIMITS.MAX_CSV_BYTES) {
+      setClientError('Converted guest sheet exceeds the 1 MB limit.');
+      return;
+    }
+
     setCsvText(text);
     setClientError(null);
     previewMutation.mutate(text);
@@ -115,13 +130,17 @@ export function CsvImportTab({
       <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-stone-900">Import guests from CSV</h2>
+            <h2 className="text-base font-semibold text-stone-900">Import guests from CSV / Excel</h2>
             <p className="mt-1 text-sm text-stone-600">
-              Required header:{' '}
+              Supports{' '}
               <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">
                 family,name,age,uncertain,wheelchair
+              </code>{' '}
+              or Excel guest sheets (
+              <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">
+                Full Name, Family Side, Age Group, RSVP Status, Mobility Need
               </code>
-              . Preview checks every row before updating your draft.
+              ).
             </p>
           </div>
           <button
@@ -138,9 +157,9 @@ export function CsvImportTab({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             className="sr-only"
-            aria-label="Upload guests CSV file"
+            aria-label="Upload guests CSV or Excel file"
             onChange={(e) => void handleFileChange(e)}
           />
           <button
@@ -149,7 +168,7 @@ export function CsvImportTab({
             className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            <span>Upload CSV file</span>
+            <span>Upload CSV / Excel</span>
           </button>
           <span className="text-xs text-stone-500">or paste CSV rows below (max 1 MB)</span>
         </div>
