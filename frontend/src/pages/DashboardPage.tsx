@@ -10,6 +10,7 @@ import {
   Plus,
   RotateCcw,
   Trash2,
+  Upload,
   Users,
   Armchair,
 } from 'lucide-react';
@@ -17,6 +18,8 @@ import { api, ApiError, type EventSummary } from '../api/client';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/toastContext';
 import { LIMITS } from '../config/env';
+import { parseGuestsCsvForPreview } from '../mocks/csvParser';
+import { readSpreadsheetFileAsCsv } from '../utils/excelGuests';
 
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'Date not set';
@@ -48,6 +51,8 @@ export function DashboardPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDate, setNewDate] = useState('');
+  const [newGuestCsv, setNewGuestCsv] = useState<string | null>(null);
+  const [newGuestSummary, setNewGuestSummary] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [renameTarget, setRenameTarget] = useState<EventSummary | null>(null);
@@ -63,19 +68,37 @@ export function DashboardPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: { name: string; date: string | null }) => api.createEvent(payload),
+    mutationFn: async (payload: { name: string; date: string | null; guestCsv: string | null }) => {
+      const created = await api.createEvent({ name: payload.name, date: payload.date });
+      if (!payload.guestCsv) return created;
+
+      const preview = await api.previewGuestImport(created.id, payload.guestCsv);
+      if (preview.errors.length > 0) {
+        throw new Error(preview.errors[0]?.message ?? 'Guest sheet has validation errors.');
+      }
+      if (preview.families.length > 0) {
+        return api.saveGuests(created.id, created.revision, {
+          families: preview.families,
+          constraints: [],
+        });
+      }
+      return created;
+    },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.setQueryData(['event', created.id], created);
       setCreateOpen(false);
       setNewName('');
       setNewDate('');
+      setNewGuestCsv(null);
+      setNewGuestSummary(null);
       setCreateError(null);
       showToast({ title: 'Event created', description: created.name, variant: 'success' });
       navigate(`/events/${created.id}/setup`);
     },
     onError: (err) => {
-      const msg = err instanceof ApiError ? err.message : 'Could not create event.';
+      const msg =
+        err instanceof ApiError || err instanceof Error ? err.message : 'Could not create event.';
       setCreateError(msg);
       showToast({ title: 'Could not create event', description: msg, variant: 'error' });
     },
@@ -127,7 +150,32 @@ export function DashboardPage() {
     createMutation.mutate({
       name: trimmed,
       date: newDate ? newDate : null,
+      guestCsv: newGuestCsv,
     });
+  };
+
+  const handleCreateFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const csv = await readSpreadsheetFileAsCsv(file);
+      const preview = parseGuestsCsvForPreview(csv);
+      if (preview.errors.length > 0) {
+        setCreateError(preview.errors[0]?.message ?? 'Invalid guest file.');
+        setNewGuestCsv(null);
+        setNewGuestSummary(null);
+        return;
+      }
+      const memberCount = preview.families.reduce((sum, f) => sum + f.members.length, 0);
+      setCreateError(null);
+      setNewGuestCsv(csv);
+      setNewGuestSummary(`${file.name} (${memberCount} guests, ${preview.families.length} families)`);
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Could not read Excel/CSV file.');
+      setNewGuestCsv(null);
+      setNewGuestSummary(null);
+    }
   };
 
   const openRename = (ev: EventSummary) => {
@@ -353,6 +401,34 @@ export function DashboardPage() {
               onChange={(e) => setNewDate(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-burgundy-700"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="create-event-excel"
+              className="block text-sm font-medium text-stone-800"
+            >
+              Guest Excel / CSV <span className="font-normal text-stone-500">(optional)</span>
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="create-event-excel"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Upload Excel / CSV</span>
+              </label>
+              <input
+                id="create-event-excel"
+                type="file"
+                accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                className="sr-only"
+                onChange={(e) => void handleCreateFileChange(e)}
+              />
+              {newGuestSummary && (
+                <span className="text-xs font-medium text-emerald-800">{newGuestSummary}</span>
+              )}
+            </div>
           </div>
 
           {createError && (

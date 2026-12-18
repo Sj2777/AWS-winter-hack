@@ -98,7 +98,12 @@ describe('Event workspace end-to-end flows', () => {
     expect(await screen.findByRole('region', { name: /seating map/i })).toBeInTheDocument();
     expect(screen.getByText(/3 seated/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/search guest, family, or table on map/i), 'Sharma');
-    expect(screen.getAllByText('Ramesh Sharma').length).toBeGreaterThan(0);
+    const rameshButtons = screen.getAllByRole('button', { name: /ramesh sharma/i });
+    expect(rameshButtons.length).toBeGreaterThan(0);
+    await user.click(rameshButtons[0]!);
+    expect(
+      screen.getByRole('region', { name: /mini profile for ramesh sharma/i }),
+    ).toBeInTheDocument();
   }, 15000);
 
   it('guards unsaved changes when switching steps', async () => {

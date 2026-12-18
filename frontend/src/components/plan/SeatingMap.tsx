@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  HeartHandshake,
   MapPin,
   Search,
+  User,
   Users,
+  X,
 } from 'lucide-react';
-import type { Event, Member, Plan } from '../../api/client';
+import type { Event, Family, Member, Plan } from '../../api/client';
 
 interface SeatingMapProps {
   event: Event;
@@ -19,17 +22,69 @@ interface SeatedGuestInfo {
   tentative: boolean;
 }
 
+function inferBrideGroomRelation(name: string, familyName: string): string {
+  const lowerName = name.toLowerCase();
+  const lowerFam = familyName.toLowerCase();
+  if (lowerName.includes('(bride)')) return 'Bride';
+  if (lowerName.includes('(groom)')) return 'Groom';
+  if (lowerName.includes('bride mom')) return "Bride's Mother";
+  if (lowerName.includes('bride dad')) return "Bride's Father";
+  if (lowerName.includes('groom mom')) return "Groom's Mother";
+  if (lowerName.includes('groom dad')) return "Groom's Father";
+  if (lowerName.includes('chacha')) return "Groom's Paternal Uncle";
+  if (lowerName.includes('mama')) return "Bride's Maternal Uncle / Family";
+  if (lowerName.includes('dadi')) return "Groom's Paternal Grandmother";
+  if (lowerName.includes('nana')) return "Bride's Maternal Grandfather";
+  if (lowerName.includes('cousin')) return 'Cousin / Extended Family';
+  if (lowerFam.startsWith('bride')) return `Bride's Side (${familyName.replace(/^bride\s*·\s*/i, '')})`;
+  if (lowerFam.startsWith('groom')) return `Groom's Side (${familyName.replace(/^groom\s*·\s*/i, '')})`;
+  return `Wedding Guest (${familyName})`;
+}
+
+function inferSide(familyName: string): 'bride' | 'groom' | null {
+  const lower = familyName.toLowerCase();
+  if (lower.startsWith('bride')) return 'bride';
+  if (lower.startsWith('groom')) return 'groom';
+  return null;
+}
+
+function inferPeerRelationship(
+  selfMember: Member,
+  selfFamily: string,
+  peerMember: Member,
+  peerFamily: string,
+): string {
+  if (selfFamily === peerFamily) {
+    const s = selfMember.name.toLowerCase();
+    const p = peerMember.name.toLowerCase();
+    if ((s.includes('(bride)') && p.includes('(groom)')) || (s.includes('(groom)') && p.includes('(bride)'))) {
+      return 'Bride & Groom';
+    }
+    if (p.includes('mom') || p.includes('dad')) return 'Immediate family (Parent)';
+    if (p.includes('dadi') || p.includes('nana')) return 'Elder / Grandparent';
+    if (p.includes('toddler')) return 'Child in family';
+    return 'Same family';
+  }
+  const sideA = inferSide(selfFamily);
+  const sideB = inferSide(peerFamily);
+  if (sideA && sideB) {
+    return sideA === sideB ? `Same side (${sideA === 'bride' ? "Bride's" : "Groom's"})` : 'Bride & Groom sides';
+  }
+  return `Other family (${peerFamily})`;
+}
+
 export function SeatingMap({ event, plan }: SeatingMapProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTableId, setSelectedTableId] = useState<string>(
     () => event.tables[0]?.id ?? '',
   );
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
 
   const memberLookup = useMemo(() => {
-    const map = new Map<string, { member: Member; familyName: string }>();
+    const map = new Map<string, { member: Member; family: Family; familyName: string }>();
     for (const fam of event.families) {
       for (const m of fam.members) {
-        map.set(m.id, { member: m, familyName: fam.name });
+        map.set(m.id, { member: m, family: fam, familyName: fam.name });
       }
     }
     return map;
@@ -337,7 +392,15 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-semibold text-stone-900 truncate">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedMemberId((prev) =>
+                                  prev === member.id ? null : member.id,
+                                )
+                              }
+                              className="text-left font-semibold text-stone-900 truncate hover:text-burgundy-700 hover:underline"
+                            >
                               {member.name}
                               {isSearchMatch && (
                                 <CheckCircle2
@@ -345,7 +408,7 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
                                   aria-hidden="true"
                                 />
                               )}
-                            </p>
+                            </button>
                             <p className="text-[11px] text-stone-500 truncate">
                               {familyName} · Age {member.age}
                             </p>
@@ -369,6 +432,102 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
                         <p className="text-[11px] font-medium text-burgundy-800">
                           Why here: {reasons.join(' · ')}
                         </p>
+
+                        {selectedMemberId === member.id && (() => {
+                          const lookup = memberLookup.get(member.id);
+                          const famMembers = lookup?.family.members ?? [];
+                          const tablemates = activeGuests.filter(
+                            (g) => g.member.id !== member.id,
+                          );
+                          const relation = inferBrideGroomRelation(member.name, familyName);
+
+                          return (
+                            <div
+                              role="region"
+                              aria-label={`Mini profile for ${member.name}`}
+                              className="mt-2 rounded-lg border border-burgundy-200 bg-ivory/70 p-2.5 text-[11px] space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2 border-b border-stone-200/80 pb-1.5">
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-stone-900">
+                                  <User className="h-3 w-3 text-burgundy-700" aria-hidden="true" />
+                                  Mini Profile
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMemberId(null)}
+                                  aria-label="Close mini profile"
+                                  className="rounded p-0.5 text-stone-400 hover:bg-stone-200/60 hover:text-stone-700"
+                                >
+                                  <X className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                              </div>
+
+                              <p className="flex items-center gap-1.5 text-stone-700">
+                                <HeartHandshake className="h-3 w-3 shrink-0 text-burgundy-700" aria-hidden="true" />
+                                <span>
+                                  <strong className="text-stone-900">Bride/Groom:</strong> {relation}
+                                </span>
+                              </p>
+
+                              <p className="text-stone-700">
+                                <strong className="text-stone-900">Family ({famMembers.length}):</strong>{' '}
+                                {famMembers.slice(0, 6).map((fm) => fm.name).join(', ')}
+                                {famMembers.length > 6 ? ` +${famMembers.length - 6} more` : ''}
+                              </p>
+
+                              <div className="text-stone-700">
+                                <strong className="text-stone-900">
+                                  Relationships at {activeTable.label} ({tablemates.length}):
+                                </strong>
+                                {tablemates.length > 0 ? (
+                                  <ul className="mt-1 space-y-1 max-h-24 overflow-y-auto pr-1">
+                                    {tablemates.map((tm) => (
+                                      <li
+                                        key={tm.member.id}
+                                        className="flex items-center justify-between gap-2 rounded bg-white px-2 py-0.5 text-[10px]"
+                                      >
+                                        <span className="font-medium text-stone-800 truncate">
+                                          {tm.member.name}
+                                        </span>
+                                        <span className="shrink-0 rounded-full bg-burgundy-50 px-1.5 py-0.5 font-medium text-burgundy-800">
+                                          {inferPeerRelationship(
+                                            member,
+                                            familyName,
+                                            tm.member,
+                                            tm.familyName,
+                                          )}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span> Seated alone</span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-stone-700 border border-stone-200">
+                                  RSVP: {tentative ? 'Uncertain' : 'Confirmed'}
+                                </span>
+                                {member.wheelchair && (
+                                  <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-900">
+                                    Wheelchair / Step-free
+                                  </span>
+                                )}
+                                {member.age >= 60 && (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-900">
+                                    Senior (60+) · Warmth preferred
+                                  </span>
+                                )}
+                                {keptApartFrom.length > 0 && (
+                                  <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-900">
+                                    Kept apart: {keptApartFrom.join(', ')}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </li>
                     );
                   })}

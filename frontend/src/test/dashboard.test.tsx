@@ -33,6 +33,35 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/hall & table settings/i)).toBeInTheDocument();
   });
 
+  it('creates an event with an attached extended-format guest CSV', async () => {
+    mockDb.reset(true);
+    const user = userEvent.setup();
+    renderApp(['/events']);
+
+    await user.click(await screen.findByRole('button', { name: /create first event/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/event name/i), 'Excel Wedding');
+
+    const csvContent = [
+      'Guest_ID,Full_Name,Family_Side,Age_Group,Gender,RSVP_Status,Languages,Community,VIP_Tier,Mobility_Need',
+      'G_1,Ananya (Bride),bride,young_adult,female,confirmed,"Hindi, English",,5,none',
+      'G_2,Dadi Savitri,groom,senior_elder,female,confirmed,Hindi,,0,wheelchair',
+    ].join('\n');
+    const file = new File([csvContent], 'guests.csv', { type: 'text/csv' });
+    const fileInput = within(dialog).getByLabelText(/guest excel \/ csv/i);
+    await user.upload(fileInput, file);
+
+    expect(
+      await within(dialog).findByText(/guests\.csv \(2 guests, 2 families\)/i),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /^create event$/i }));
+    expect(await screen.findByRole('heading', { name: 'Excel Wedding' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /2\. guests/i }));
+    expect(await screen.findByText('2 total')).toBeInTheDocument();
+  });
+
   it('renames and deletes an existing event with confirmation', async () => {
     const user = userEvent.setup();
     renderApp(['/events']);

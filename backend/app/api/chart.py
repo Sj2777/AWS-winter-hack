@@ -174,6 +174,7 @@ def _render_chart_html(event: Event | None, plan: Plan | None) -> str:
   <script>
     const TABLES = {tables_json};
     let selectedId = TABLES[0] ? TABLES[0].id : null;
+    let selectedMemberId = null;
     let query = '';
     const grid = document.getElementById('grid');
     const search = document.getElementById('search');
@@ -181,10 +182,36 @@ def _render_chart_html(event: Event | None, plan: Plan | None) -> str:
     const tSub = document.getElementById('t-sub');
     const tGuests = document.getElementById('t-guests');
 
+    function inferRelation(name, fam) {{
+      const ln = name.toLowerCase();
+      if (ln.includes('(bride)')) return 'Bride';
+      if (ln.includes('(groom)')) return 'Groom';
+      if (ln.includes('bride mom')) return "Bride's Mother";
+      if (ln.includes('bride dad')) return "Bride's Father";
+      if (ln.includes('groom mom')) return "Groom's Mother";
+      if (ln.includes('groom dad')) return "Groom's Father";
+      if (fam.toLowerCase().startsWith('bride')) return "Bride's Side (" + fam + ")";
+      if (fam.toLowerCase().startsWith('groom')) return "Groom's Side (" + fam + ")";
+      return 'Wedding Guest (' + fam + ')';
+    }}
+
     function isMatch(t) {{
       if (!query) return false;
       if (t.label.toLowerCase().includes(query)) return true;
       return t.guests.some(g => g.name.toLowerCase().includes(query) || g.family.toLowerCase().includes(query));
+    }}
+
+    function inferPeerRel(selfG, peerG) {{
+      if (selfG.family === peerG.family) {{
+        const p = peerG.name.toLowerCase();
+        if (p.includes('mom') || p.includes('dad')) return 'Immediate family (Parent)';
+        if (p.includes('dadi') || p.includes('nana')) return 'Elder / Grandparent';
+        return 'Same family';
+      }}
+      const sA = selfG.family.toLowerCase().startsWith('bride') ? 'bride' : (selfG.family.toLowerCase().startsWith('groom') ? 'groom' : null);
+      const sB = peerG.family.toLowerCase().startsWith('bride') ? 'bride' : (peerG.family.toLowerCase().startsWith('groom') ? 'groom' : null);
+      if (sA && sB) return sA === sB ? ('Same side (' + (sA === 'bride' ? "Bride's" : "Groom's") + ')') : 'Bride & Groom sides';
+      return 'Other family (' + peerG.family + ')';
     }}
 
     function render() {{
@@ -203,6 +230,7 @@ def _render_chart_html(event: Event | None, plan: Plan | None) -> str:
       if (!active) return;
       tTitle.textContent = active.label;
       tSub.textContent = active.guests.length + ' of ' + active.seats + ' seats filled';
+      const allGuests = TABLES.flatMap(t => t.guests);
       tGuests.innerHTML = active.guests.length === 0
         ? '<p style="font-size:13px;color:#78716c;">No guests assigned to this table.</p>'
         : active.guests.map(g => {{
@@ -216,13 +244,43 @@ def _render_chart_html(event: Event | None, plan: Plan | None) -> str:
             const rel = famPeers.length > 0
               ? 'Shares table with ' + famPeers.length + ' family member(s)' + (otherPeers > 0 ? ' & ' + otherPeers + ' other(s)' : '')
               : (otherPeers > 0 ? 'Shares table with ' + otherPeers + ' guest(s) from other families' : 'Seated alone');
+
+            let inlineProfile = '';
+            if (g.id === selectedMemberId) {{
+              const famMembers = allGuests.filter(p => p.family === g.family);
+              const tablemates = active.guests.filter(p => p.id !== g.id);
+              inlineProfile =
+                '<div style="margin-top:6px;border:1px solid #fecdd3;background:#fff1f2;border-radius:10px;padding:8px 10px;font-size:11px;">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+                    '<strong>Mini Profile</strong>' +
+                    '<button onclick="selectedMemberId=null;render();" style="border:none;background:none;cursor:pointer;font-weight:700;">×</button>' +
+                  '</div>' +
+                  '<div><strong>Bride/Groom:</strong> ' + inferRelation(g.name, g.family) + '</div>' +
+                  '<div><strong>Family (' + famMembers.length + '):</strong> ' + famMembers.slice(0, 5).map(m => m.name).join(', ') + (famMembers.length > 5 ? ' +' + (famMembers.length - 5) + ' more' : '') + '</div>' +
+                  '<div><strong>Relationships at ' + active.label + ' (' + tablemates.length + '):</strong>' +
+                    (tablemates.length
+                      ? '<div style="margin-top:4px;max-height:96px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;">' +
+                          tablemates.map(m =>
+                            '<div style="display:flex;justify-content:space-between;background:#fff;padding:2px 6px;border-radius:6px;font-size:10px;">' +
+                              '<span>' + m.name + '</span>' +
+                              '<span style="color:#781931;font-weight:600;">' + inferPeerRel(g, m) + '</span>' +
+                            '</div>'
+                          ).join('') +
+                        '</div>'
+                      : ' Seated alone') +
+                  '</div>' +
+                  '<div style="margin-top:4px;color:#57534e;">RSVP: ' + (g.uncertain ? 'Uncertain' : 'Confirmed') + (g.wheelchair ? ' · Wheelchair' : '') + (g.age >= 60 ? ' · Senior (60+)' : '') + '</div>' +
+                '</div>';
+            }}
+
             return '<div class="guest" style="flex-direction:column;align-items:stretch;gap:4px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-                '<div><strong>' + g.name + '</strong><div style="font-size:11px;color:#78716c;">' + g.family + ' · Age ' + g.age + '</div></div>' +
+                '<div><button onclick="selectedMemberId=selectedMemberId===\\'' + g.id + '\\'?null:\\'' + g.id + '\\';render();" style="border:none;background:none;padding:0;font-weight:700;cursor:pointer;text-align:left;color:#1c1917;">' + g.name + '</button><div style="font-size:11px;color:#78716c;">' + g.family + ' · Age ' + g.age + '</div></div>' +
                 '<div>' + (g.wheelchair ? '<span class="tag tag-wc">Wheelchair</span>' : '') + (g.uncertain ? '<span class="tag tag-unc">Uncertain</span>' : '') + '</div>' +
               '</div>' +
               '<div style="font-size:11px;color:#57534e;">' + rel + '</div>' +
               '<div style="font-size:11px;font-weight:600;color:#781931;">Why here: ' + reasons.join(' · ') + '</div>' +
+              inlineProfile +
             '</div>';
           }}).join('');
     }}

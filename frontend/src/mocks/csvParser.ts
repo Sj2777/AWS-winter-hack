@@ -1,5 +1,6 @@
 import type { Family, ImportIssue, ImportPreviewResponse } from '../api/client';
 import { LIMITS } from '../config/env';
+import { AGE_GROUP_TO_AGE, normalizeHeaderName } from '../utils/excelGuests';
 import { generateId } from '../utils/ids';
 
 const TRUE_VALUES = new Set(['yes', 'true', 'y', '1']);
@@ -63,19 +64,6 @@ function parseBool(raw: string): boolean | null {
   return null;
 }
 
-const AGE_GROUP_MAP: Record<string, number> = {
-  infant_toddler: 3,
-  infant: 2,
-  toddler: 3,
-  child: 10,
-  teen: 16,
-  young_adult: 26,
-  adult: 40,
-  elder: 65,
-  senior_elder: 75,
-  senior: 70,
-};
-
 function parseAgeOrGroup(ageStr: string, ageGroupStr: string): number | null {
   if (ageStr) {
     const parsed = /^-?\d+$/.test(ageStr) ? Number(ageStr) : NaN;
@@ -86,7 +74,7 @@ function parseAgeOrGroup(ageStr: string, ageGroupStr: string): number | null {
   }
   const normalized = ageGroupStr.trim().toLowerCase().replace(/[\s-]+/g, '_');
   if (!normalized) return 35;
-  if (normalized in AGE_GROUP_MAP) return AGE_GROUP_MAP[normalized]!;
+  if (normalized in AGE_GROUP_TO_AGE) return AGE_GROUP_TO_AGE[normalized]!;
   if (/^-?\d+$/.test(normalized)) {
     const n = Number(normalized);
     if (n >= LIMITS.MIN_AGE && n <= LIMITS.MAX_AGE) return n;
@@ -124,7 +112,7 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
     };
   }
 
-  const header = rows[0]!.map((h) => h.trim().toLowerCase());
+  const header = rows[0]!.map((h) => normalizeHeaderName(h));
   const isClassicFormat =
     header.includes('family') &&
     header.includes('name') &&

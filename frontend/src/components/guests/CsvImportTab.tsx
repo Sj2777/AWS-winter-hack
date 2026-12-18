@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import * as XLSX from 'xlsx';
 import {
   AlertCircle,
   AlertTriangle,
@@ -15,6 +14,7 @@ import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/toastContext';
 import { LIMITS } from '../../config/env';
 import { downloadGuestsCsvTemplate } from '../../utils/csv';
+import { readSpreadsheetFileAsCsv } from '../../utils/excelGuests';
 
 interface CsvImportTabProps {
   eventId: string;
@@ -61,29 +61,19 @@ export function CsvImportTab({
       return;
     }
 
-    const lowerName = file.name.toLowerCase();
     let text: string;
-    if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
-      try {
-        const buffer = await file.arrayBuffer();
-        const workbook = XLSX.read(buffer, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        if (!firstSheetName) {
-          setClientError('Excel workbook has no sheets.');
-          return;
-        }
-        const sheet = workbook.Sheets[firstSheetName]!;
-        text = XLSX.utils.sheet_to_csv(sheet);
-      } catch {
-        setClientError('Could not read Excel file. Please check the file format.');
-        return;
-      }
-    } else {
-      if (file.size > LIMITS.MAX_CSV_BYTES) {
-        setClientError('CSV file exceeds the 1 MB limit.');
-        return;
-      }
-      text = await file.text();
+    try {
+      text = await readSpreadsheetFileAsCsv(file);
+    } catch (err) {
+      setClientError(
+        err instanceof Error ? err.message : 'Could not read Excel file. Please check the file format.',
+      );
+      return;
+    }
+
+    if (new Blob([text]).size > LIMITS.MAX_CSV_BYTES) {
+      setClientError('Converted guest sheet exceeds the 1 MB limit.');
+      return;
     }
 
     setCsvText(text);

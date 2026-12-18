@@ -78,7 +78,7 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
 
     header_map: dict[str, int] = {}
     for idx, col in enumerate(header):
-        key = col.strip().lower()
+        key = re.sub(r"[\s_-]+", " ", col.strip().lower())
         if key and key not in header_map:
             header_map[key] = idx
 
