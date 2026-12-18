@@ -1,0 +1,4 @@
+{
+    "name": "aws-winter-hack",
+    "spa_fallback": "/index.html"
+}
