@@ -7,7 +7,7 @@ import datetime as dt
 from pathlib import Path
 
 from app.config import Settings
-from app.domain.models import Event, Plan, Settings as EventSettings, Table
+from app.domain.models import Constraint, Event, Plan, Settings as EventSettings, Table
 from app.domain.services.csv_import import parse_guests_csv
 from app.domain.services.problem_builder import build_problem
 from app.plans.generator import PlanGenerator
@@ -56,6 +56,26 @@ def seed_sample_event_4(
             )
         )
 
+    uncle_a_id: str | None = None
+    uncle_b_id: str | None = None
+    for fam in parsed.families:
+        for m in fam.members:
+            lower_name = m.name.lower()
+            if "chacha harish" in lower_name:
+                uncle_a_id = m.id
+            elif "mama suresh" in lower_name:
+                uncle_b_id = m.id
+
+    constraints: list[Constraint] = []
+    if uncle_a_id and uncle_b_id and uncle_a_id != uncle_b_id:
+        constraints.append(
+            Constraint(
+                id="c_s4dispute",
+                type="keep_apart",
+                memberIds=[uncle_a_id, uncle_b_id],
+            )
+        )
+
     now = dt.datetime.now(dt.UTC)
     ev = Event(
         id="e_sample4",
@@ -68,7 +88,7 @@ def seed_sample_event_4(
         tables=tables,
         blueprint=None,
         families=parsed.families,
-        constraints=[],
+        constraints=constraints,
     )
     repo.create(_DEFAULT_USER, ev)
 

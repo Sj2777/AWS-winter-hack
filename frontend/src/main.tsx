@@ -5,8 +5,8 @@ import { getAppConfig } from './config/env';
 import './index.css';
 
 async function enableMockingIfNeeded() {
-  const { authMode } = getAppConfig();
-  if (authMode !== 'mock') return;
+  const { authMode, useLocalApi } = getAppConfig();
+  if (authMode !== 'mock' || useLocalApi) return;
 
   const { worker } = await import('./mocks/browser');
   await worker.start({

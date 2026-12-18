@@ -23,12 +23,31 @@ ConstraintId = Annotated[str, Field(pattern=r"^c_[A-Za-z0-9]{6,32}$")]
 
 TableTag = Literal["warm", "accessible"]
 BlueprintContentType = Literal["image/png", "image/jpeg", "image/webp"]
+Gender = Literal["male", "female", "other"]
+WeddingSide = Literal["bride", "groom"]
+ConstraintType = Literal["keep_apart", "dispute"]
 
 MAX_TABLES_PER_EVENT = 300
 MAX_MEMBERS_PER_EVENT = 1000
 MAX_MEMBERS_PER_FAMILY = 30
 MAX_EVENTS_PER_USER = 25
 MAX_BLUEPRINT_BYTES = 5 * 1024 * 1024
+
+
+def _normalize_str_list(value: list[str] | None) -> list[str] | None:
+    if value is None:
+        return None
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        trimmed = item.strip()
+        if not trimmed:
+            continue
+        key = trimmed.lower()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(trimmed[:40])
+    return cleaned or None
 
 
 class ContractModel(BaseModel):
@@ -54,6 +73,68 @@ class Member(ContractModel):
     age: int = Field(ge=0, le=120)
     uncertain: bool
     wheelchair: bool
+    gender: Gender | None = None
+    community: str | None = Field(default=None, min_length=1, max_length=80)
+    languages: list[str] | None = Field(default=None, max_length=20)
+    relation: str | None = Field(default=None, min_length=1, max_length=80)
+    family_side: WeddingSide | None = Field(default=None, alias="familySide")
+    traits: list[str] | None = Field(default=None, max_length=20)
+
+    @field_validator("gender", mode="before")
+    @classmethod
+    def _normalize_gender(cls, value: Any) -> Any:
+        if value is None or not isinstance(value, str):
+            return value
+        norm = value.strip().lower()
+        if not norm:
+            return None
+        if norm in {"m", "male", "man", "boy"}:
+            return "male"
+        if norm in {"f", "female", "woman", "girl"}:
+            return "female"
+        if norm in {"other", "non-binary", "nonbinary", "nb"}:
+            return "other"
+        return value
+
+    @field_validator("family_side", mode="before")
+    @classmethod
+    def _normalize_family_side(cls, value: Any) -> Any:
+        if value is None or not isinstance(value, str):
+            return value
+        norm = value.strip().lower()
+        if not norm:
+            return None
+        if norm == "bridegroom":
+            return "groom"
+        return norm
+
+    @field_validator("community", "relation", mode="before")
+    @classmethod
+    def _normalize_optional_text(cls, value: Any) -> Any:
+        if value is None or not isinstance(value, str):
+            return value
+        trimmed = value.strip()
+        return trimmed or None
+
+    @field_validator("languages", "traits", mode="before")
+    @classmethod
+    def _normalize_optional_list(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        if isinstance(value, list):
+            return _normalize_str_list([str(v) for v in value])
+        return value
+
+    @model_serializer(mode="wrap")
+    def _serialize_without_null_metadata(
+        self,
+        handler: SerializerFunctionWrapHandler,
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        for key in ("gender", "community", "languages", "relation", "familySide", "traits"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
 
 class Family(ContractModel):
@@ -68,7 +149,7 @@ class Constraint(ContractModel):
     """A seating constraint between members."""
 
     id: ConstraintId
-    type: Literal["keep_apart"]
+    type: ConstraintType
     member_ids: list[MemberId] = Field(alias="memberIds", min_length=2, max_length=2)
 
     @field_validator("member_ids")

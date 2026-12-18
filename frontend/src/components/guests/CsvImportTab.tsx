@@ -142,6 +142,9 @@ export function CsvImportTab({
               </code>
               ).
             </p>
+            <p className="mt-1 text-xs text-stone-600">
+              Include a Family column to group relatives and cousins. Optional columns include Community, Languages, Gender, Relation and Womenizer (yes/no).
+            </p>
           </div>
           <button
             type="button"

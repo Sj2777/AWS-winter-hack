@@ -3,6 +3,7 @@ export type AuthMode = 'mock' | 'cognito';
 export interface AppConfig {
   apiBaseUrl: string;
   authMode: AuthMode;
+  useLocalApi: boolean;
   cognitoAuthority: string;
   cognitoClientId: string;
   cognitoDomain: string;
@@ -18,6 +19,7 @@ export function getAppConfig(): AppConfig {
       '',
     ),
     authMode,
+    useLocalApi: authMode === 'mock' && import.meta.env.VITE_USE_LOCAL_API === 'true',
     cognitoAuthority: import.meta.env.VITE_COGNITO_AUTHORITY || '',
     cognitoClientId: import.meta.env.VITE_COGNITO_CLIENT_ID || '',
     cognitoDomain: import.meta.env.VITE_COGNITO_DOMAIN || '',

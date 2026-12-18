@@ -271,6 +271,14 @@ export interface components {
             age: number;
             uncertain: boolean;
             wheelchair: boolean;
+            /** @enum {string} */
+            gender?: "male" | "female" | "other";
+            community?: string;
+            languages?: string[];
+            relation?: string;
+            /** @enum {string} */
+            familySide?: "bride" | "groom";
+            traits?: string[];
         };
         Family: {
             id: components["schemas"]["FamilyId"];
@@ -280,7 +288,7 @@ export interface components {
         Constraint: {
             id: components["schemas"]["ConstraintId"];
             /** @enum {string} */
-            type: "keep_apart";
+            type: "keep_apart" | "dispute";
             memberIds: components["schemas"]["MemberId"][];
         };
         Position: {

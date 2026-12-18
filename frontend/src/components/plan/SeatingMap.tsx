@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { TableArtwork, VenueFloorPlan, weddingTablePosition, WEDDING_HALL_IMAGE } from './VenueFloorPlan';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,7 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { Event, Family, Member, Plan } from '../../api/client';
+import { api, type Event, type Family, type Member, type Plan } from '../../api/client';
 
 interface SeatingMapProps {
   event: Event;
@@ -157,6 +159,12 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
     return map;
   }, [event.constraints, memberLookup]);
 
+  const blueprint = useQuery({
+    queryKey: ['blueprintUrl', event.id, event.blueprint?.key],
+    queryFn: () => api.getBlueprintUrl(event.id),
+    enabled: Boolean(event.blueprint),
+  });
+
   const activeTable = event.tables.find((t) => t.id === activeTableId);
   const activeGuests = activeTable ? guestsByTable.get(activeTable.id) ?? [] : [];
 
@@ -206,7 +214,7 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
           <div>
             <p className="font-semibold">
-              {plan.unseated.length} guest(s) could not be seated due to table capacity
+              {plan.unseated.length} guest(s) could not be seated under the current seating rules
             </p>
             <p className="mt-0.5 text-amber-900">
               {plan.unseated
@@ -218,100 +226,53 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <div className="relative rounded-2xl border border-stone-200 bg-ivory p-5 sm:p-6">
-            {/* Top Landmark: MANDAP / STAGE */}
-            <div className="flex justify-center">
-              <span className="rounded-full bg-burgundy-800 px-5 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-xs">
-                Mandap / Stage
-              </span>
-            </div>
-
-            {/* Middle Area with Side Landmarks + Circular Table Grid */}
-            <div className="relative mt-6 flex items-center justify-center">
-              <span className="hidden sm:inline-flex -ml-2 mr-3 shrink-0 rounded-lg bg-amber-600 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
-                Buffet
-              </span>
-
-              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+        <div className="lg:col-span-9">
+          <div className="rounded-2xl border border-stone-200 bg-ivory p-3 sm:p-4">
+            {event.blueprint ? (
+              <div className="relative overflow-hidden rounded-xl">
+                <img src={blueprint.data?.url ?? WEDDING_HALL_IMAGE} alt="Hall floor plan" className="block h-auto w-full" />
                 {event.tables.map((table, index) => {
-                  const seated = guestsByTable.get(table.id) ?? [];
-                  const isSelected = table.id === activeTableId;
-                  const isMatch = matchingTableIds.has(table.id);
-                  const isWarm = table.tags.includes('warm');
-                  const isAcc = table.tags.includes('accessible');
-
-                  const shortLabel =
-                    table.label.length <= 6
-                      ? table.label
-                      : `T${String(index + 1).padStart(2, '0')}`;
-
-                  const colorClass = isSelected
-                    ? 'bg-rose-700 text-white ring-4 ring-rose-200 scale-105'
-                    : isMatch
-                      ? 'bg-emerald-600 text-white ring-4 ring-emerald-200 scale-105'
-                      : isWarm
-                        ? 'bg-amber-600 text-white hover:scale-105'
-                        : isAcc
-                          ? 'bg-blue-700 text-white hover:scale-105'
-                          : 'bg-emerald-800 text-white hover:scale-105';
-
+                  const pos = table.position ?? weddingTablePosition(index, event.tables.length);
                   return (
-                    <button
-                      key={table.id}
-                      type="button"
-                      onClick={() => setSelectedTableId(table.id)}
-                      title={`${table.label} (${seated.length}/${table.seats} seated)`}
-                      aria-label={`${table.label} (${seated.length}/${table.seats})`}
-                      className={`mx-auto flex h-14 w-14 flex-col items-center justify-center rounded-full border-2 border-stone-800 shadow-sm transition ${colorClass}`}
-                    >
-                      <span className="text-[11px] font-bold leading-tight">{shortLabel}</span>
-                      <span className="text-[10px] font-medium leading-tight opacity-95 tabular-nums">
-                        {seated.length}/{table.seats}
-                      </span>
+                    <button key={table.id} type="button" onClick={() => setSelectedTableId(table.id)}
+                      aria-label={table.label} title={table.label}
+                      style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-xs font-bold text-white shadow ${table.id === activeTableId ? 'bg-rose-700 ring-2 ring-rose-200' : 'bg-emerald-800'}`}>
+                      {index + 1}
                     </button>
                   );
                 })}
               </div>
-
-              <span className="hidden sm:inline-flex ml-3 -mr-2 shrink-0 rounded-lg bg-blue-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
-                Step-Free
-              </span>
-            </div>
-
-            {/* Bottom Landmarks + Legend */}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/80 pt-3">
-              <span className="rounded-md bg-emerald-800 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                Exit
-              </span>
-
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-600">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-600 border border-stone-800" />
-                  Warm
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-blue-700 border border-stone-800" />
-                  Accessible
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-800 border border-stone-800" />
-                  Standard
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-700 border border-stone-800" />
-                  Selected
-                </span>
-              </div>
-
-              <span className="rounded-md bg-emerald-800 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                Exit
-              </span>
+            ) : (
+              <VenueFloorPlan>
+                {event.tables.map((table, index) => {
+                  const pos = table.position ?? weddingTablePosition(index, event.tables.length);
+                  const selected = table.id === activeTableId;
+                  const match = matchingTableIds.has(table.id);
+                  const seated = guestsByTable.get(table.id) ?? [];
+                  return (
+                    <button key={table.id} type="button" onClick={() => setSelectedTableId(table.id)}
+                      aria-label={`${table.label} (${seated.length}/${table.seats})`}
+                      title={`${table.label} (${seated.length}/${table.seats} seated)`}
+                      style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${Math.min(6, 24 / Math.max(4, Math.ceil(event.tables.length / 6)))}%` }}
+                      className={`absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy-700 ${match && !selected ? 'ring-2 ring-emerald-600' : ''}`}>
+                      <TableArtwork label={String(index + 1)} selected={selected} tags={table.tags} />
+                    </button>
+                  );
+                })}
+              </VenueFloorPlan>
+            )}
+            <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-stone-600">
+              <span>● <span className="text-rose-700">Selected</span></span>
+              <span>● Table</span>
+              <span className="text-amber-700">● Warm</span>
+              <span className="text-sky-700">● Accessible</span>
+              <span>Select a table to view its guests</span>
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-3">
           {activeTable ? (
             <div className="rounded-2xl border border-stone-200 bg-ivory p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">

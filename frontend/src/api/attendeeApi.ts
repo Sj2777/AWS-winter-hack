@@ -21,6 +21,7 @@ export const attendeeApi = {
         throw new Error('Event not found.');
       }
     } catch (err) {
+      if (getAppConfig().useLocalApi) throw err;
       if (getAppConfig().authMode === 'mock' && err instanceof Error && err.message === 'Event not found.') {
         throw err;
       }
@@ -51,6 +52,7 @@ export const attendeeApi = {
         return null;
       }
     } catch {
+      if (getAppConfig().useLocalApi) return null;
       // fall back below when public backend route is not yet deployed
     }
 
