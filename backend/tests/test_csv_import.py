@@ -293,3 +293,45 @@ def test_data_files_and_save_400_through_put_guests(caplog: pytest.LogCaptureFix
     ]
     bhatia = next(f for f in d_err["families"] if f["name"] == "Bhatia")
     assert len(bhatia["members"]) == 30
+
+
+def test_import_preview_sample_event_4_and_extended_with_title_rows() -> None:
+    client, event_id, headers = _make_client_and_event()
+
+    # 1. sample_event_4_guests.csv through the preview endpoint
+    csv_s4 = (DATA_DIR / "sample_event_4_guests.csv").read_text(encoding="utf-8")
+    r_s4 = client.post(
+        f"/api/v1/events/{event_id}/guests/import-preview",
+        headers=headers,
+        json={"csv": csv_s4},
+    )
+    assert r_s4.status_code == 200
+    d_s4 = r_s4.json()
+    _validate_openapi_schema("ImportPreviewResponse", d_s4)
+    assert d_s4["errors"] == []
+    assert len(d_s4["families"]) == 13
+    assert sum(len(f["members"]) for f in d_s4["families"]) == 250
+    assert all(len(f["members"]) <= 30 for f in d_s4["families"])
+
+    # 2. Extended Excel-style CSV with 2 title rows above the header
+    extended_with_titles = (
+        "Shaadi Guest List,,,,\n"
+        "Exported from Excel,,,,\n"
+        "Full Name,Family Side,Age Group,RSVP Status,Mobility Need\n"
+        "Ramesh Sharma,bride,senior,confirmed,none\n"
+        "Anita Sharma,bride,adult,uncertain,wheelchair\n"
+    )
+    r_ext = client.post(
+        f"/api/v1/events/{event_id}/guests/import-preview",
+        headers=headers,
+        json={"csv": extended_with_titles},
+    )
+    assert r_ext.status_code == 200
+    d_ext = r_ext.json()
+    _validate_openapi_schema("ImportPreviewResponse", d_ext)
+    assert d_ext["errors"] == []
+    assert len(d_ext["families"]) == 1
+    assert d_ext["families"][0]["name"] == "Bride · Core"
+    assert [m["age"] for m in d_ext["families"][0]["members"]] == [70, 40]
+    assert [m["uncertain"] for m in d_ext["families"][0]["members"]] == [False, True]
+    assert [m["wheelchair"] for m in d_ext["families"][0]["members"]] == [False, True]

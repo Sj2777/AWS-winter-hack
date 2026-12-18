@@ -68,19 +68,43 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
         csv_text = csv_text[1:]
 
     reader = csv.reader(io.StringIO(csv_text, newline=""), strict=True)
+    scanned_rows: list[tuple[int, list[str]]] = []
+    header: list[str] | None = None
+    header_map: dict[str, int] = {}
+    first_non_empty_row: list[str] | None = None
+    first_non_empty_map: dict[str, int] = {}
+    start_row_num = 1
+
     try:
-        header = next(reader, None)
+        for raw_row_num, candidate in enumerate(reader, start=1):
+            if not any(col.strip() for col in candidate):
+                continue
+            cand_map: dict[str, int] = {}
+            for idx, col in enumerate(candidate):
+                key = re.sub(r"[\s_-]+", " ", col.strip().lower())
+                if key and key not in cand_map:
+                    cand_map[key] = idx
+            if first_non_empty_row is None:
+                first_non_empty_row = candidate
+                first_non_empty_map = cand_map
+            scanned_rows.append((raw_row_num, candidate))
+            cand_classic = all(col in cand_map for col in _REQUIRED_COLUMNS)
+            cand_extended = "full name" in cand_map or "guest id" in cand_map
+            if cand_classic or cand_extended:
+                header = candidate
+                header_map = cand_map
+                start_row_num = raw_row_num + 1
+                break
+            if len(scanned_rows) >= 10:
+                break
     except csv.Error as exc:
         raise RequestFieldValidationError("csv", "Malformed CSV quoting.") from exc
 
-    if header is None or not any(col.strip() for col in header):
-        raise RequestFieldValidationError("csv", "CSV header is required.")
-
-    header_map: dict[str, int] = {}
-    for idx, col in enumerate(header):
-        key = re.sub(r"[\s_-]+", " ", col.strip().lower())
-        if key and key not in header_map:
-            header_map[key] = idx
+    if header is None:
+        if first_non_empty_row is None:
+            raise RequestFieldValidationError("csv", "CSV header is required.")
+        header = first_non_empty_row
+        header_map = first_non_empty_map
 
     is_classic = all(col in header_map for col in _REQUIRED_COLUMNS)
     is_extended = "full name" in header_map or "guest id" in header_map
@@ -109,7 +133,7 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
     total_members = 0
 
     try:
-        for row_num, row in enumerate(reader, start=2):
+        for row_num, row in enumerate(reader, start=start_row_num):
             if not any(cell.strip() for cell in row):
                 continue
 
