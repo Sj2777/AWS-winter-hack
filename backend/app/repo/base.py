@@ -6,7 +6,7 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.domain.models import Blueprint, Event, EventSummary
+from app.domain.models import Blueprint, Event, EventSummary, Plan
 
 
 class _UnsetType:
@@ -71,4 +71,12 @@ class EventRepository(Protocol):
 
     def delete(self, event_id: str) -> bool:
         """Delete an event by event_id. Returns True if deleted, False if absent."""
+        ...
+
+    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+        """Persist the latest generated seating plan for event_id."""
+        ...
+
+    def get_latest_plan(self, event_id: str) -> Plan | None:
+        """Return the latest persisted seating plan for event_id, or None."""
         ...

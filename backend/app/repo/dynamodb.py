@@ -10,12 +10,13 @@ import boto3
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from app.domain.models import Blueprint, Event, EventSummary
+from app.domain.models import Blueprint, Event, EventSummary, Plan
 from app.errors import LimitExceededError, NotFoundError, RevisionConflictError
 from app.repo.base import UNSET, StoredEvent, _UnsetType
 
 DYNAMODB_MAX_ITEM_BYTES = 400 * 1024
 _INPUTS_SK = "INPUTS"
+_PLAN_LATEST_SK = "PLAN#LATEST"
 
 _serializer = TypeSerializer()
 _deserializer = TypeDeserializer()
@@ -462,6 +463,14 @@ class DynamoDBEventRepository:
                             "ConditionExpression": "attribute_exists(PK)",
                         }
                     },
+                    {
+                        "Delete": {
+                            "TableName": self._table_name,
+                            "Key": _serialize_item(
+                                {"PK": _event_pk(event_id), "SK": _PLAN_LATEST_SK}
+                            ),
+                        }
+                    },
                 ]
             )
         except ClientError as exc:
@@ -469,3 +478,43 @@ class DynamoDBEventRepository:
                 return False
             raise
         return True
+
+    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+        owner_id = self._get_owner_id(event_id)
+        if owner_id is None:
+            raise NotFoundError("Event not found.")
+        payload = plan.model_dump(mode="json", by_alias=True)
+        item: dict[str, Any] = {
+            "PK": _event_pk(event_id),
+            "SK": _PLAN_LATEST_SK,
+            "ownerId": owner_id,
+            **payload,
+        }
+        item_bytes = estimate_dynamodb_item_bytes(item)
+        if item_bytes > DYNAMODB_MAX_ITEM_BYTES:
+            raise LimitExceededError(
+                limit="plan_item_bytes",
+                max_value=DYNAMODB_MAX_ITEM_BYTES,
+                actual=item_bytes,
+                message="Plan data exceeds the maximum item size.",
+            )
+        self._client.put_item(
+            TableName=self._table_name,
+            Item=_serialize_item(item),
+        )
+        return plan
+
+    def get_latest_plan(self, event_id: str) -> Plan | None:
+        resp = self._client.get_item(
+            TableName=self._table_name,
+            Key=_serialize_item({"PK": _event_pk(event_id), "SK": _PLAN_LATEST_SK}),
+            ConsistentRead=True,
+        )
+        raw_item = resp.get("Item")
+        if raw_item is None:
+            return None
+        data = _deserialize_item(raw_item)
+        data.pop("PK", None)
+        data.pop("SK", None)
+        data.pop("ownerId", None)
+        return Plan.model_validate(data)

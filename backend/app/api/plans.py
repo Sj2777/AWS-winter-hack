@@ -1,4 +1,4 @@
-"""Plan generation and latest-plan endpoints (Phase 1 stubs)."""
+"""Plan generation and latest-plan endpoints."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.events import EventIdPath, EventRepoDep
 from app.auth import CurrentUser
+from app.config import Settings, get_settings
 from app.domain.models import LatestPlanResponse, Plan, is_plan_stale
 from app.domain.services.events import get_event_for_user
+from app.domain.services.problem_builder import get_event_problem
 from app.plans.generator import PlanGenerator
 
 router = APIRouter(prefix="/events/{event_id}/plans", tags=["plans"])
@@ -18,6 +20,10 @@ router = APIRouter(prefix="/events/{event_id}/plans", tags=["plans"])
 def get_plan_generator(request: Request) -> PlanGenerator:
     """Resolve the configured PlanGenerator from application state."""
     return request.app.state.plan_generator
+
+
+def _get_app_settings(request: Request) -> Settings:
+    return getattr(request.app.state, "settings", None) or get_settings()
 
 
 PlanGeneratorDep = Annotated[PlanGenerator, Depends(get_plan_generator)]
@@ -29,10 +35,22 @@ def generate_plan(
     user_id: CurrentUser,
     repo: EventRepoDep,
     generator: PlanGeneratorDep,
+    request: Request,
 ) -> Plan:
-    """Generate a seating plan (returns 501 plan_generation_unavailable in Phase 1)."""
+    """Build the solver problem, run the configured PlanGenerator, and persist the plan."""
     event = get_event_for_user(repo, user_id, event_id)
-    return generator.generate({"eventId": event.id, "revision": event.revision})
+    settings = _get_app_settings(request)
+    problem = get_event_problem(repo, user_id, event_id, settings)
+
+    previous = repo.get_latest_plan(event_id)
+    next_version = (previous.version + 1) if previous is not None else 1
+
+    problem["eventId"] = event.id
+    problem["revision"] = event.revision
+    problem["version"] = next_version
+
+    plan = generator.generate(problem)
+    return repo.save_plan(event_id, plan)
 
 
 @router.get("/latest", response_model=LatestPlanResponse)
@@ -40,11 +58,10 @@ def get_latest_plan(
     event_id: EventIdPath,
     user_id: CurrentUser,
     repo: EventRepoDep,
-    request: Request,
 ) -> LatestPlanResponse:
-    """Return the latest plan for the event (always {plan: null} in Phase 1)."""
+    """Return the latest persisted plan for the event, computing staleness against revision."""
     event = get_event_for_user(repo, user_id, event_id)
-    plan: Plan | None = getattr(request.app.state, "latest_plan", None)
+    plan = repo.get_latest_plan(event_id)
     if plan is not None:
         plan = plan.model_copy(update={"stale": is_plan_stale(plan, event)})
     return LatestPlanResponse(plan=plan)
