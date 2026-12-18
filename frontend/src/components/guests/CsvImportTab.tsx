@@ -83,7 +83,7 @@ export function CsvImportTab({
 
   const handlePreviewClick = () => {
     if (!csvText.trim()) {
-      setClientError('Paste CSV text or upload a .csv file first.');
+      setClientError('Paste CSV text or upload a CSV / Excel file first.');
       return;
     }
     const byteSize = new Blob([csvText]).size;
@@ -132,13 +132,13 @@ export function CsvImportTab({
           <div>
             <h2 className="text-base font-semibold text-stone-900">Import guests from CSV / Excel</h2>
             <p className="mt-1 text-sm text-stone-600">
-              Supports{' '}
-              <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">
-                family,name,age,uncertain,wheelchair
-              </code>{' '}
-              or Excel guest sheets (
+              Primary format:{' '}
               <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">
                 Full Name, Family Side, Age Group, RSVP Status, Mobility Need
+              </code>{' '}
+              (or classic CSV:{' '}
+              <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">
+                family,name,age,uncertain,wheelchair
               </code>
               ).
             </p>
@@ -182,7 +182,7 @@ export function CsvImportTab({
             rows={7}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            placeholder={`family,name,age,uncertain,wheelchair\nSharma,Ramesh Sharma,72,yes,no\nSharma,Anita Sharma,68,no,no`}
+            placeholder={`Full Name,Family Side,Age Group,RSVP Status,Mobility Need\nRamesh Sharma,bride,senior,confirmed,none\nAnita Sharma,bride,adult,uncertain,none`}
             className="mt-1.5 w-full rounded-xl border border-stone-300 bg-ivory/40 p-3 font-mono text-xs text-stone-900 focus:border-burgundy-700 focus:bg-white"
           />
         </div>

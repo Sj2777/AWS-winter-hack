@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import * as XLSX from 'xlsx';
 import fullEventJson from '../../../contracts/examples/event-full.json';
 import readinessJson from '../../../contracts/examples/readiness.json';
 import { parseGuestsCsvForPreview } from '../mocks/csvParser';
+import { readSpreadsheetFileAsCsv } from '../utils/excelGuests';
 import { generateId } from '../utils/ids';
 import { computeReadiness, type EventLikeForReadiness } from '../utils/readiness';
 
@@ -75,5 +77,48 @@ describe('parseGuestsCsvForPreview', () => {
     expect(result.families[0]?.members).toHaveLength(2);
     expect(result.families[1]?.name).toBe('Solo Guest');
     expect(result.families[1]?.members[0]?.wheelchair).toBe(false);
+  });
+
+  it('supports extended Excel format and up to 10 leading title rows', () => {
+    const csv =
+      'Shaadi Guest List,,,,\n' +
+      'Generated 2026-12-18,,,,\n' +
+      'Full Name,Family Side,Age Group,RSVP Status,Mobility Need\n' +
+      'Ramesh Sharma,bride,senior,confirmed,none\n' +
+      'Anita Sharma,bride,adult,uncertain,wheelchair\n';
+
+    const result = parseGuestsCsvForPreview(csv);
+    expect(result.errors).toEqual([]);
+    expect(result.families).toHaveLength(1);
+    expect(result.families[0]?.name).toBe('Bride · Core');
+    expect(result.families[0]?.members.map((m) => m.age)).toEqual([70, 40]);
+    expect(result.families[0]?.members.map((m) => m.uncertain)).toEqual([false, true]);
+    expect(result.families[0]?.members.map((m) => m.wheelchair)).toEqual([false, true]);
+  });
+});
+
+describe('readSpreadsheetFileAsCsv', () => {
+  it('selects the guest sheet even when 2 title rows precede headers', async () => {
+    const wb = XLSX.utils.book_new();
+    const summarySheet = XLSX.utils.aoa_to_sheet([['Summary'], ['Total Guests', 2]]);
+    const guestsSheet = XLSX.utils.aoa_to_sheet([
+      ['Shaadi Guest List'],
+      ['Exported Today'],
+      ['Full Name', 'Family Side', 'Age Group', 'RSVP Status', 'Mobility Need'],
+      ['Ramesh Sharma', 'bride', 'senior', 'confirmed', 'none'],
+    ]);
+    XLSX.utils.book_append_sheet(wb, summarySheet, 'Summary');
+    XLSX.utils.book_append_sheet(wb, guestsSheet, 'Guests');
+    const bytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const file = new File([bytes], 'guests.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+    const csv = await readSpreadsheetFileAsCsv(file);
+    const parsed = parseGuestsCsvForPreview(csv);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.families).toHaveLength(1);
+    expect(parsed.families[0]?.members[0]?.name).toBe('Ramesh Sharma');
+    expect(parsed.families[0]?.members[0]?.age).toBe(70);
   });
 });

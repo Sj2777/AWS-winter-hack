@@ -32,14 +32,15 @@ export function normalizeHeaderName(raw: string): string {
 
 function sheetHasGuestHeaders(sheet: XLSX.WorkSheet): boolean {
   const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, blankrows: false });
-  const firstRow = rows[0];
-  if (!Array.isArray(firstRow)) return false;
-  const headers = firstRow.map((cell) => normalizeHeaderName(String(cell ?? '')));
-  return (
-    headers.includes('full name') ||
-    headers.includes('guest id') ||
-    (headers.includes('family') && headers.includes('name'))
-  );
+  return rows.slice(0, 10).some((row) => {
+    if (!Array.isArray(row)) return false;
+    const headers = row.map((cell) => normalizeHeaderName(String(cell ?? '')));
+    return (
+      headers.includes('full name') ||
+      headers.includes('guest id') ||
+      (headers.includes('family') && headers.includes('name'))
+    );
+  });
 }
 
 async function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {

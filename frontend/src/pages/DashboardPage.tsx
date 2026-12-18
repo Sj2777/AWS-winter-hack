@@ -17,7 +17,7 @@ import {
 import { api, ApiError, type EventSummary } from '../api/client';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/toastContext';
-import { LIMITS } from '../config/env';
+import { getAppConfig, LIMITS } from '../config/env';
 import { parseGuestsCsvForPreview } from '../mocks/csvParser';
 import { readSpreadsheetFileAsCsv } from '../utils/excelGuests';
 
@@ -160,17 +160,23 @@ export function DashboardPage() {
     if (!file) return;
     try {
       const csv = await readSpreadsheetFileAsCsv(file);
-      const preview = parseGuestsCsvForPreview(csv);
-      if (preview.errors.length > 0) {
-        setCreateError(preview.errors[0]?.message ?? 'Invalid guest file.');
-        setNewGuestCsv(null);
-        setNewGuestSummary(null);
-        return;
+      if (getAppConfig().authMode === 'mock') {
+        const preview = parseGuestsCsvForPreview(csv);
+        if (preview.errors.length > 0) {
+          setCreateError(preview.errors[0]?.message ?? 'Invalid guest file.');
+          setNewGuestCsv(null);
+          setNewGuestSummary(null);
+          return;
+        }
+        const memberCount = preview.families.reduce((sum, f) => sum + f.members.length, 0);
+        setNewGuestSummary(
+          `${file.name} (${memberCount} guests, ${preview.families.length} families)`,
+        );
+      } else {
+        setNewGuestSummary(`${file.name} (ready to import on create)`);
       }
-      const memberCount = preview.families.reduce((sum, f) => sum + f.members.length, 0);
       setCreateError(null);
       setNewGuestCsv(csv);
-      setNewGuestSummary(`${file.name} (${memberCount} guests, ${preview.families.length} families)`);
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : 'Could not read Excel/CSV file.');
       setNewGuestCsv(null);
