@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+import pytest
+from app.errors import SeatingConstraintsError
 from app.plans.generator import OrToolsCpSatPlanGenerator
 
 
@@ -81,8 +83,8 @@ def test_senior_is_not_isolated_from_family_for_warm_table() -> None:
             }
         ],
         "tables": [
-            _table(t_warm, seats=1, tags=["warm"]),
-            _table(t_reg, seats=4, tags=[]),
+            _table(t_warm, seats=1, tags=["warm"], position={"x": 0.95, "y": 0.95}),
+            _table(t_reg, seats=4, tags=[], position={"x": 0.05, "y": 0.05}),
         ],
         "constraints": [],
         "settings": {"seniorAge": 60},
@@ -157,10 +159,8 @@ def test_keep_apart_clique_exceeding_tables_unseats_one() -> None:
         "tables": [_table(_tid(1), seats=10), _table(_tid(2), seats=10), _table(_tid(3), seats=10)],
         "constraints": constraints,
     }
-    plan = gen.generate(problem)
-    assert len(plan.assignments) == 3
-    assert len(plan.unseated) == 1
-    assert plan.stats.status == "infeasible"
+    with pytest.raises(SeatingConstraintsError):
+        gen.generate(problem)
 
 
 def test_overflow_wheelchair_and_senior_still_seated() -> None:

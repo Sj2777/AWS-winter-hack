@@ -22,6 +22,8 @@ interface FamilyCardProps {
   onAddMember: (familyId: string, member: Member) => void;
   onUpdateMember: (familyId: string, member: Member) => void;
   onDeleteMember: (familyId: string, memberId: string) => void;
+  familyOptions: { id: string; name: string }[];
+  onMoveMember: (familyId: string, memberId: string, targetId: string) => void;
 }
 
 export const FamilyCard = React.memo(function FamilyCard({
@@ -34,6 +36,8 @@ export const FamilyCard = React.memo(function FamilyCard({
   onAddMember,
   onUpdateMember,
   onDeleteMember,
+  familyOptions,
+  onMoveMember,
 }: FamilyCardProps) {
   const [newName, setNewName] = useState('');
   const [newAge, setNewAge] = useState('35');
@@ -265,6 +269,61 @@ export const FamilyCard = React.memo(function FamilyCard({
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
+                    </div>
+                    <div className="grid w-full gap-2 border-t border-stone-100 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+                      <label className="text-xs text-stone-600">
+                        Community
+                        <input value={member.community ?? ''} maxLength={80}
+                          onChange={(e) => onUpdateMember(family.id, { ...member, community: e.target.value || undefined })}
+                          className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm text-stone-900" />
+                      </label>
+                      <label className="text-xs text-stone-600">
+                        Languages (comma separated)
+                        <input defaultValue={(member.languages ?? []).join(', ')}
+                          onBlur={(e) => onUpdateMember(family.id, { ...member, languages: e.target.value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 20) })}
+                          className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm text-stone-900" />
+                      </label>
+                      <label className="text-xs text-stone-600">
+                        Relationship
+                        <input value={member.relation ?? ''} maxLength={80} placeholder="e.g. cousin"
+                          onChange={(e) => onUpdateMember(family.id, { ...member, relation: e.target.value || undefined })}
+                          className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm text-stone-900" />
+                      </label>
+                      <label className="text-xs text-stone-600">
+                        Gender (optional)
+                        <select value={member.gender ?? ''}
+                          onChange={(e) => onUpdateMember(family.id, { ...member, gender: (e.target.value || undefined) as Member['gender'] })}
+                          className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm text-stone-900">
+                          <option value="">Unspecified</option><option value="female">Female</option>
+                          <option value="male">Male</option><option value="other">Other</option>
+                        </select>
+                      </label>
+                      <label className="text-xs text-stone-600">
+                        Wedding side
+                        <select value={member.familySide ?? ''}
+                          onChange={(e) => onUpdateMember(family.id, { ...member, familySide: (e.target.value || undefined) as Member['familySide'] })}
+                          className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm">
+                          <option value="">Unspecified</option><option value="bride">Bride</option><option value="groom">Groom</option>
+                        </select>
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 sm:col-span-2">
+                        <input type="checkbox" checked={(member.traits ?? []).includes('keep_away_from_women') || (member.traits ?? []).includes('womenizer')}
+                          onChange={(e) => {
+                            const traits = (member.traits ?? []).filter((t) => !['keep_away_from_women', 'womenizer', 'womanizer'].includes(t.toLowerCase()));
+                            onUpdateMember(family.id, { ...member, traits: e.target.checked ? [...traits, 'keep_away_from_women'] : traits });
+                          }} />
+                        Keep away from women at this and neighboring tables
+                      </label>
+                      {familyOptions.length > 1 && (
+                        <label className="text-xs text-stone-600">
+                          Move to family
+                          <select value="" onChange={(e) => onMoveMember(family.id, member.id, e.target.value)}
+                            className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm">
+                            <option value="">Select family</option>
+                            {familyOptions.filter((f) => f.id !== family.id).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                          </select>
+                        </label>
+                      )}
                     </div>
                   </div>
                 );

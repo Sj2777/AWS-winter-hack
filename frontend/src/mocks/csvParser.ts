@@ -162,6 +162,12 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
     mobilityNeed: header.indexOf('mobility need'),
     familySide: header.indexOf('family side'),
     community: header.indexOf('community'),
+    gender: header.indexOf('gender'),
+    languages: header.indexOf('languages') >= 0 ? header.indexOf('languages') : header.indexOf('language'),
+    relation: header.indexOf('relation') >= 0 ? header.indexOf('relation') : header.indexOf('relationship'),
+    traits: header.indexOf('traits') >= 0 ? header.indexOf('traits') : header.indexOf('tags'),
+    womenizer: header.indexOf('womenizer') >= 0 ? header.indexOf('womenizer') : header.indexOf('womanizer'),
+    cousin: header.indexOf('cousin'),
   };
 
   const familiesMap = new Map<string, Family>();
@@ -228,10 +234,7 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       rowHasError = true;
     }
 
-    const derivedExtendedFamily = familySide
-      ? `${familySide.charAt(0).toUpperCase()}${familySide.slice(1)} · ${community || 'Core'}`
-      : community || name;
-    const baseFamilyName = rawFamily || (isClassicFormat ? name : derivedExtendedFamily);
+    const baseFamilyName = rawFamily || name;
     if (baseFamilyName.length > LIMITS.MAX_NAME_LENGTH) {
       errors.push({
         row: rowNumber,
@@ -252,26 +255,10 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       continue;
     }
 
-    let familyKey = rawFamily
+    const familyKey = rawFamily
       ? rawFamily.toLowerCase()
-      : isClassicFormat
-        ? `solo:${rowNumber}:${name.toLowerCase()}`
-        : `ext:${baseFamilyName.toLowerCase()}`;
-    let familyDisplayName = baseFamilyName;
-
-    if (!rawFamily && !isClassicFormat) {
-      let chunk = 1;
-      while (true) {
-        const candidateKey = chunk === 1 ? familyKey : `${familyKey}#${chunk}`;
-        const existing = familiesMap.get(candidateKey);
-        if (!existing || existing.members.length < LIMITS.MEMBERS_PER_FAMILY) {
-          familyKey = candidateKey;
-          familyDisplayName = chunk === 1 ? baseFamilyName : `${baseFamilyName} (${chunk})`;
-          break;
-        }
-        chunk += 1;
-      }
-    }
+      : `solo:${rowNumber}:${name.toLowerCase()}`;
+    const familyDisplayName = baseFamilyName;
 
     let family = familiesMap.get(familyKey);
     if (!family) {
@@ -311,6 +298,18 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       age: parsedAge!,
       uncertain: uncertain!,
       wheelchair: wheelchair!,
+      ...(community ? { community } : {}),
+      ...(['bride', 'groom'].includes(familySide.toLowerCase()) ? { familySide: familySide.toLowerCase() as 'bride' | 'groom' } : {}),
+      ...(['female', 'f', 'woman', 'girl'].includes(cell(idx.gender).toLowerCase()) ? { gender: 'female' as const }
+        : ['male', 'm', 'man', 'boy'].includes(cell(idx.gender).toLowerCase()) ? { gender: 'male' as const }
+          : ['other', 'nonbinary', 'non-binary', 'nb'].includes(cell(idx.gender).toLowerCase()) ? { gender: 'other' as const } : {}),
+      ...(cell(idx.languages) ? { languages: cell(idx.languages).split(/[,;/|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 20) } : {}),
+      ...(cell(idx.relation) || ['true', 'yes', '1'].includes(cell(idx.cousin).toLowerCase())
+        ? { relation: cell(idx.relation) || 'cousin' } : {}),
+      traits: [
+        ...cell(idx.traits).split(/[,;/|]+/).map((s) => s.trim().toLowerCase()).filter(Boolean),
+        ...(['true', 'yes', '1'].includes(cell(idx.womenizer).toLowerCase()) ? ['womenizer'] : []),
+      ].slice(0, 20),
     });
     totalMembers++;
   }

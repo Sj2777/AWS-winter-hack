@@ -89,6 +89,9 @@ export function createApiClient(baseUrl = getAppConfig().apiBaseUrl) {
 
   const authMiddleware: Middleware = {
     async onRequest({ request }) {
+      if (getAppConfig().useLocalApi) {
+        request.headers.set('X-Dev-User', 'planner@shaadiseating.test');
+      }
       const token = await deps.getAccessToken();
       if (token) {
         request.headers.set('Authorization', `Bearer ${token}`);

@@ -126,6 +126,18 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
     mobility_idx = header_map.get("mobility need")
     side_idx = header_map.get("family side")
     community_idx = header_map.get("community")
+    gender_idx = header_map.get("gender")
+    lang_idx = header_map.get("languages") if "languages" in header_map else header_map.get("language")
+    relation_idx = (
+        header_map.get("relation")
+        if "relation" in header_map
+        else header_map.get("relationship")
+    )
+    traits_idx = header_map.get("traits") if "traits" in header_map else header_map.get("tags")
+    womenizer_idx = (
+        header_map.get("womenizer") if "womenizer" in header_map else header_map.get("womanizer")
+    )
+    cousin_idx = header_map.get("cousin")
 
     buckets: dict[tuple[str, str | int], _FamilyBucket] = {}
     errors: list[ImportIssue] = []
@@ -150,6 +162,12 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
             mobility_raw = _cell(mobility_idx).strip().lower() if mobility_idx is not None else ""
             side_raw = _cell(side_idx).strip() if side_idx is not None else ""
             community_raw = _cell(community_idx).strip() if community_idx is not None else ""
+            gender_raw = _cell(gender_idx).strip().lower() if gender_idx is not None else ""
+            lang_raw = _cell(lang_idx).strip() if lang_idx is not None else ""
+            relation_raw = _cell(relation_idx).strip() if relation_idx is not None else ""
+            traits_raw = _cell(traits_idx).strip() if traits_idx is not None else ""
+            womenizer_raw = _cell(womenizer_idx) if womenizer_idx is not None else ""
+            cousin_raw = _cell(cousin_idx) if cousin_idx is not None else ""
 
             row_has_error = False
 
@@ -257,20 +275,9 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
                 bucket_key = ("named", family_raw.lower())
                 display_family = family_raw
             else:
-                base_fam = (
-                    f"{side_raw.capitalize()} · {community_raw or 'Core'}"
-                    if side_raw
-                    else (community_raw or name_raw)
-                )[:80]
-                chunk = 1
-                while True:
-                    cand_key: tuple[str, str | int] = ("ext", f"{base_fam.lower()}#{chunk}")
-                    existing_bucket = buckets.get(cand_key)
-                    if existing_bucket is None or len(existing_bucket.members) < MAX_MEMBERS_PER_FAMILY:
-                        bucket_key = cand_key
-                        display_family = base_fam if chunk == 1 else f"{base_fam} ({chunk})"[:80]
-                        break
-                    chunk += 1
+                # Side and community do not establish a household relationship.
+                bucket_key = ("guest", row_num)
+                display_family = name_raw
 
             bucket = buckets.get(bucket_key)
             if bucket is None:
@@ -308,6 +315,47 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
             else:
                 bucket.seen_members.add(dup_key)
 
+            gender_val: str | None = None
+            if gender_raw in {"male", "m", "man", "boy"}:
+                gender_val = "male"
+            elif gender_raw in {"female", "f", "woman", "girl"}:
+                gender_val = "female"
+            elif gender_raw in {"other", "non-binary", "nonbinary", "nb"}:
+                gender_val = "other"
+
+            side_lower = side_raw.lower()
+            family_side_val: str | None = (
+                "bride"
+                if side_lower == "bride"
+                else ("groom" if side_lower in {"groom", "bridegroom"} else None)
+            )
+            community_val = community_raw[:80] if community_raw else None
+
+            languages_val: list[str] | None = None
+            if lang_raw:
+                parsed_langs = [
+                    part.strip()[:40]
+                    for part in re.split(r"[,;/|]+", lang_raw)
+                    if part.strip()
+                ]
+                if parsed_langs:
+                    languages_val = parsed_langs[:20]
+
+            relation_val = relation_raw[:80] if relation_raw else None
+            if relation_val is None and _parse_csv_bool(cousin_raw) is True:
+                relation_val = "cousin"
+
+            traits_list: list[str] = []
+            if traits_raw:
+                traits_list.extend(
+                    part.strip().lower()[:40]
+                    for part in re.split(r"[,;/|]+", traits_raw)
+                    if part.strip()
+                )
+            if _parse_csv_bool(womenizer_raw) is True:
+                traits_list.append("womenizer")
+            traits_val = traits_list[:20] if traits_list else None
+
             bucket.members.append(
                 Member(
                     id=f"m_{secrets.token_hex(6)}",
@@ -315,6 +363,12 @@ def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
                     age=age_val,
                     uncertain=uncertain_val,
                     wheelchair=wheelchair_val,
+                    gender=gender_val,  # type: ignore[arg-type]
+                    community=community_val,
+                    languages=languages_val,
+                    relation=relation_val,
+                    familySide=family_side_val,  # type: ignore[arg-type]
+                    traits=traits_val,
                 )
             )
             total_members += 1

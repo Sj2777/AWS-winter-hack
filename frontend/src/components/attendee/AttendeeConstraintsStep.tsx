@@ -7,6 +7,8 @@ interface AttendeeConstraintsStepProps {
   rsvpDraft: Omit<AttendeeRsvpSubmission, 'specialNote'>;
   onBack: () => void;
   onSubmitRsvp: (submission: AttendeeRsvpSubmission) => void;
+  saving?: boolean;
+  saveError?: string | null;
 }
 
 export function AttendeeConstraintsStep({
@@ -14,6 +16,8 @@ export function AttendeeConstraintsStep({
   rsvpDraft,
   onBack,
   onSubmitRsvp,
+  saving = false,
+  saveError,
 }: AttendeeConstraintsStepProps) {
   const [members, setMembers] = useState<RsvpMemberDraft[]>(rsvpDraft.members);
   const [specialNote, setSpecialNote] = useState('');
@@ -122,6 +126,7 @@ export function AttendeeConstraintsStep({
             />
           </div>
 
+          {saveError && <p role="alert" className="text-sm text-red-700">{saveError}</p>}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <button
               type="button"
@@ -134,10 +139,11 @@ export function AttendeeConstraintsStep({
 
             <button
               type="submit"
+              disabled={saving}
               className="inline-flex items-center gap-2 rounded-xl bg-burgundy-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-burgundy-800"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>Confirm RSVP &amp; view seating</span>
+              <span>{saving ? 'Saving RSVP…' : 'Confirm RSVP'}</span>
             </button>
           </div>
         </form>
