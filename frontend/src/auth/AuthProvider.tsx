@@ -3,7 +3,12 @@ import { AuthProvider as OidcAuthProvider, useAuth as useOidcAuth } from 'react-
 import { WebStorageStateStore } from 'oidc-client-ts';
 import { configureApiClient } from '../api/client';
 import { getAppConfig } from '../config/env';
-import { AppAuthContext, storeReturnTo, type AppAuthState } from './authContext';
+import {
+  AppAuthContext,
+  clearStoredReturnTo,
+  storeReturnTo,
+  type AppAuthState,
+} from './authContext';
 
 const MOCK_AUTH_KEY = 'sss_mock_signed_in';
 const MOCK_USER_EMAIL = 'planner@shaadiseating.test';
@@ -53,6 +58,7 @@ function MockAuthBridge({ children }: { children: React.ReactNode }) {
     () => ({
       mode: 'mock',
       isLoading: false,
+      isSigningOut: false,
       isAuthenticated: signedIn,
       userEmail: signedIn ? MOCK_USER_EMAIL : null,
       accessToken: signedIn ? 'mock-access-token' : null,
@@ -69,11 +75,14 @@ function MockAuthBridge({ children }: { children: React.ReactNode }) {
 function CognitoAuthBridge({ children }: { children: React.ReactNode }) {
   const oidc = useOidcAuth();
   const config = getAppConfig();
+  const isSigningOutRef = useRef(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const tokenRef = useRef<string | null>(oidc.user?.access_token ?? null);
   tokenRef.current = oidc.user?.access_token ?? null;
 
   const signIn = useCallback(
     async (returnTo?: string) => {
+      if (isSigningOutRef.current) return;
       storeReturnTo(returnTo);
       await oidc.signinRedirect({
         state: returnTo ? { returnTo } : undefined,
@@ -83,22 +92,29 @@ function CognitoAuthBridge({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    isSigningOutRef.current = true;
+    setIsSigningOut(true);
+    clearStoredReturnTo();
     await oidc.removeUser();
     if (config.cognitoDomain && config.cognitoClientId) {
       const domain = config.cognitoDomain.replace(/\/+$/, '');
       const logoutUri = encodeURIComponent(window.location.origin);
-      window.location.assign(
+      window.location.replace(
         `${domain}/logout?client_id=${encodeURIComponent(config.cognitoClientId)}&logout_uri=${logoutUri}`,
       );
       return;
     }
-    await oidc.signoutRedirect();
+    const message =
+      'Cognito sign-out failed: missing VITE_COGNITO_DOMAIN or VITE_COGNITO_CLIENT_ID.';
+    console.error(message);
+    throw new Error(message);
   }, [oidc, config.cognitoClientId, config.cognitoDomain]);
 
   useEffect(() => {
     configureApiClient({
       getAccessToken: () => tokenRef.current,
       onUnauthorized: () => {
+        if (isSigningOutRef.current) return;
         void oidc.signinRedirect();
       },
     });
@@ -115,6 +131,7 @@ function CognitoAuthBridge({ children }: { children: React.ReactNode }) {
     () => ({
       mode: 'cognito',
       isLoading: oidc.isLoading,
+      isSigningOut,
       isAuthenticated: oidc.isAuthenticated,
       userEmail: emailFromProfile,
       accessToken: oidc.user?.access_token ?? null,
@@ -124,6 +141,7 @@ function CognitoAuthBridge({ children }: { children: React.ReactNode }) {
     }),
     [
       oidc.isLoading,
+      isSigningOut,
       oidc.isAuthenticated,
       oidc.user?.access_token,
       oidc.error?.message,
