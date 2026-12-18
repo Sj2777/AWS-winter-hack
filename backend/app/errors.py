@@ -128,6 +128,20 @@ class PlanGenerationUnavailableError(AppError):
         super().__init__(message)
 
 
+class SeatingConstraintsError(AppError):
+    """The available chairs cannot satisfy mandatory seating rules."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "validation_error"
+
+
+class SeatingSearchTimeoutError(AppError):
+    """The solver could not find a complete valid plan within its time limit."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "plan_generation_unavailable"
+
+
 def _format_loc(loc: tuple[Any, ...]) -> str:
     parts = [p for p in loc if p not in ("body", "query", "path", "header")]
     if not parts:

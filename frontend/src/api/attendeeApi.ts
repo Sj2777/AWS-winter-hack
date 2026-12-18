@@ -5,11 +5,30 @@ import {
   resolveGuestSeatAssignment,
 } from '../mocks/attendeeDb';
 import type { Event } from './client';
-import type { AttendeeSeatAssignment, PublicEventOverview } from '../types/attendee';
+import type {
+  AttendeeRsvpSubmission,
+  AttendeeSeatAssignment,
+  PublicEventOverview,
+} from '../types/attendee';
 
 const FALLBACK_EVENT = fullEventJson as Event;
 
 export const attendeeApi = {
+  async submitRsvp(eventId: string, submission: AttendeeRsvpSubmission): Promise<string> {
+    const response = await fetch(
+      `${getAppConfig().apiBaseUrl}/public/events/${encodeURIComponent(eventId)}/rsvp`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(submission),
+      },
+    );
+    if (!response.ok) {
+      throw new Error('Your RSVP could not be saved. Please try again.');
+    }
+    const result = (await response.json()) as { memberId: string };
+    return result.memberId;
+  },
   async getPublicEventOverview(eventId: string): Promise<PublicEventOverview> {
     const baseUrl = getAppConfig().apiBaseUrl;
     try {

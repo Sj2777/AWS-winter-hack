@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -20,7 +20,6 @@ import { BuildingHallsDirectory } from '../components/attendee/BuildingHallsDire
 import { EventCodeForm } from '../components/attendee/EventCodeForm';
 import { EventTimetable } from '../components/attendee/EventTimetable';
 import { HallSeatNavigator } from '../components/attendee/HallSeatNavigator';
-import { resolveRsvpSeatAssignment } from '../mocks/attendeeDb';
 import type { AttendeeRsvpSubmission } from '../types/attendee';
 
 export function AttendeeDashboardPage() {
@@ -33,6 +32,9 @@ export function AttendeeDashboardPage() {
     null,
   );
   const [rsvpSubmission, setRsvpSubmission] = useState<AttendeeRsvpSubmission | null>(null);
+  const [savingRsvp, setSavingRsvp] = useState(false);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [liveScheduleOverrideId, setLiveScheduleOverrideId] = useState<string | null>(null);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
@@ -140,10 +142,23 @@ export function AttendeeDashboardPage() {
         <AttendeeConstraintsStep
           eventName={overview.eventName}
           rsvpDraft={rsvpDraft}
+          saving={savingRsvp}
+          saveError={rsvpError}
           onBack={() => setRsvpDraft(null)}
-          onSubmitRsvp={(submission) => {
-            setRsvpSubmission(submission);
-            setRsvpDraft(null);
+          onSubmitRsvp={async (submission) => {
+            if (savingRsvp) return;
+            setSavingRsvp(true);
+            setRsvpError(null);
+            try {
+              await attendeeApi.submitRsvp(eventId, submission);
+              await queryClient.invalidateQueries({ queryKey: ['publicEventOverview', eventId] });
+              setRsvpSubmission(submission);
+              setRsvpDraft(null);
+            } catch {
+              setRsvpError('Your RSVP could not be saved. Please try again.');
+            } finally {
+              setSavingRsvp(false);
+            }
           }}
         />
       );
@@ -170,14 +185,17 @@ export function AttendeeDashboardPage() {
 
   const activeHall =
     overview.halls.find((h) => h.id === activeHallId) ?? overview.halls[0];
-  const assignment = rsvpSubmission
-    ? resolveRsvpSeatAssignment(overview, rsvpSubmission, activeHallId)
-    : (seatQuery.data ?? null);
+  const assignment = rsvpSubmission ? null : (seatQuery.data ?? null);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       {/* Guest Welcome & Dynamic Phase Switcher */}
       <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
+        {rsvpSubmission && (
+          <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+            Your RSVP has been saved to the guest list. Your host can generate your seating plan.
+          </p>
+        )}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">

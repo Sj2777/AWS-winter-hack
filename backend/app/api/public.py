@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from app.config import Settings
 from app.domain.public_models import AttendeeSeatAssignment, PublicEventOverview
 from app.domain.services import public_attendee as public_service
+from app.domain.services.rsvp import RsvpSubmission, save_rsvp
 from app.repo.base import EventRepository
 from app.storage.base import BlueprintStorage
 
@@ -35,6 +36,12 @@ def get_settings(request: Request) -> Settings:
 EventRepoDep = Annotated[EventRepository, Depends(get_event_repo)]
 StorageDep = Annotated[BlueprintStorage, Depends(get_blueprint_storage)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+@router.post("/events/{event_id}/rsvp")
+def submit_rsvp(event_id: EventIdPath, repo: EventRepoDep, body: RsvpSubmission) -> dict[str, str]:
+    """Save an RSVP family to the event guest list."""
+    return {"memberId": save_rsvp(repo, event_id, body)}
 
 
 @router.get("/events/{event_id}", response_model=PublicEventOverview)

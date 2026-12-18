@@ -7,7 +7,7 @@ interface StalePlanBannerProps {
 }
 
 export function StalePlanBanner({ plan, currentRevision }: StalePlanBannerProps) {
-  if (!plan || !plan.stale) {
+  if (!plan || (!plan.stale && (currentRevision === undefined || plan.basedOnRevision === currentRevision))) {
     return null;
   }
 

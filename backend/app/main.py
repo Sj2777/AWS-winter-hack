@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -23,6 +25,7 @@ from app.middleware import RequestSizeLimitMiddleware
 from app.plans import OrToolsCpSatPlanGenerator
 from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
+from app.repo.local_csv import LocalCsvEventRepository
 from app.storage.memory import InMemoryBlueprintStorage
 from app.storage.s3 import S3BlueprintStorage
 
@@ -39,6 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.event_repo = (
         DynamoDBEventRepository(resolved_settings.table_name)
         if resolved_settings.table_name
+        else LocalCsvEventRepository(Path(__file__).resolve().parents[2] / "data" / "local_events")
+        if resolved_settings.env == "local" and resolved_settings.auth_mode == "dev"
         else InMemoryEventRepository()
     )
     application.state.blueprint_storage = (

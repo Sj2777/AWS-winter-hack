@@ -431,6 +431,7 @@ export interface components {
                 tentative: boolean;
             }[];
             unseated: components["schemas"]["MemberId"][];
+            unseatedReasons?: Record<string, string>;
             stats: {
                 /** @enum {string} */
                 status: "optimal" | "feasible" | "infeasible" | "timeout";

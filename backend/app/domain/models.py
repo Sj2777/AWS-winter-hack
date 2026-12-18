@@ -79,6 +79,7 @@ class Member(ContractModel):
     relation: str | None = Field(default=None, min_length=1, max_length=80)
     family_side: WeddingSide | None = Field(default=None, alias="familySide")
     traits: list[str] | None = Field(default=None, max_length=20)
+    rsvp_note: str | None = Field(default=None, alias="rsvpNote", max_length=1000)
 
     @field_validator("gender", mode="before")
     @classmethod
@@ -131,7 +132,7 @@ class Member(ContractModel):
         handler: SerializerFunctionWrapHandler,
     ) -> dict[str, Any]:
         data: dict[str, Any] = handler(self)
-        for key in ("gender", "community", "languages", "relation", "familySide", "traits"):
+        for key in ("gender", "community", "languages", "relation", "familySide", "traits", "rsvpNote"):
             if data.get(key) is None:
                 data.pop(key, None)
         return data
@@ -452,6 +453,7 @@ class Plan(ContractModel):
     stale: bool
     assignments: list[PlanAssignment]
     unseated: list[MemberId]
+    unseated_reasons: dict[str, str] = Field(default_factory=dict, alias="unseatedReasons")
     stats: PlanStats
 
 

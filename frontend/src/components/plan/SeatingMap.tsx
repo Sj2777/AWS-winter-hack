@@ -216,11 +216,14 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
             <p className="font-semibold">
               {plan.unseated.length} guest(s) could not be seated under the current seating rules
             </p>
-            <p className="mt-0.5 text-amber-900">
-              {plan.unseated
-                .map((id) => memberLookup.get(id)?.member.name ?? id)
-                .join(', ')}
-            </p>
+            <ul className="mt-1 list-disc pl-4 text-amber-900">
+              {plan.unseated.map((id) => (
+                <li key={id}>
+                  {memberLookup.get(id)?.member.name ?? id} —{' '}
+                  {plan.unseatedReasons?.[id] ?? 'Reason unavailable for this older plan. Regenerate to review.'}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
@@ -304,18 +307,28 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
                     const keptApartFrom = keepApartMap.get(member.id) ?? [];
 
                     const reasons: string[] = [];
+                    if (member.age < 10) {
+                      const familyId = memberLookup.get(member.id)?.family.id;
+                      const accompanying = activeGuests.find((g) =>
+                        g.member.gender === 'female' && g.member.age > 20 &&
+                        memberLookup.get(g.member.id)?.family.id === familyId,
+                      );
+                      reasons.push(accompanying ? `With ${accompanying.member.name} from the same family` : 'Child accompaniment needs review');
+                    }
                     if (member.wheelchair) {
                       reasons.push(
                         activeTable.tags.includes('accessible')
                           ? 'Wheelchair → Accessible table'
-                          : 'Wheelchair (no accessible table free)',
+                          : 'Wheelchair · accessible table required',
                       );
                     }
                     if (member.age >= 60) {
                       reasons.push(
                         activeTable.tags.includes('warm')
                           ? 'Senior (60+) → Warm table'
-                          : 'Senior (60+) · standard fit',
+                          : member.wheelchair && activeTable.tags.includes('accessible')
+                            ? 'Senior (60+) · accessible table, warmth unavailable'
+                            : 'Senior (60+) · warm table required',
                       );
                     }
                     if (sameFamilyPeers.length > 0) {

@@ -39,10 +39,26 @@ def seed_sample_event_4(
     csv_text = _DATA_CSV_PATH.read_text(encoding="utf-8")
     parsed = parse_guests_csv(csv_text)
 
+    # The sample CSV has no household IDs. Give its fictional toddler and
+    # accompanying adult an explicit shared family for the child seating rule.
+    toddler_family = next((f for f in parsed.families if any(
+        m.name == "Aarav (Toddler)" for m in f.members
+    )), None)
+    adult_family = next((f for f in parsed.families if any(
+        m.name == "Priya (Cousin Mom)" for m in f.members
+    )), None)
+    if toddler_family and adult_family and toddler_family is not adult_family:
+        toddler = next(m for m in toddler_family.members if m.name == "Aarav (Toddler)")
+        toddler_family.members.remove(toddler)
+        adult_family.members.append(toddler)
+        parsed.families = [f for f in parsed.families if f.members]
+
     tables: list[Table] = []
     for idx in range(1, 29):
         tags: list[str] = []
-        if 1 <= idx <= 8:
+        if 1 <= idx <= 2:
+            tags = ["warm", "accessible"]
+        elif 3 <= idx <= 8:
             tags = ["warm"]
         elif 9 <= idx <= 12:
             tags = ["accessible"]

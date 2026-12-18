@@ -39,6 +39,7 @@ export function EventWorkspaceLayout() {
     queryKey: ['event', eventId],
     queryFn: () => api.getEvent(eventId),
     enabled: Boolean(eventId),
+    refetchOnWindowFocus: !saveBar?.isDirty,
     retry: (failureCount, err) => {
       if (err instanceof ApiError && err.status === 404) return false;
       return failureCount < 2;
