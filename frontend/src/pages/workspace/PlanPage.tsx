@@ -88,7 +88,10 @@ export function PlanPage() {
         setPhaseNotice('Plan generation arrives in the next phase.');
         return;
       }
-      const msg = err instanceof ApiError ? err.message : 'Could not request plan generation.';
+      const msg =
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : 'Could not request plan generation.';
       showToast({ title: 'Request failed', description: msg, variant: 'error' });
     },
   });
@@ -181,7 +184,7 @@ export function PlanPage() {
             ) : (
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             )}
-            <span>Generate plan</span>
+            <span>{generateMutation.isPending ? 'Generating plan…' : 'Generate plan'}</span>
           </button>
         </div>
 

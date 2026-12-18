@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import secrets
 import time
 from dataclasses import dataclass
@@ -44,6 +45,26 @@ class _SolverTable:
     tags: frozenset[str]
 
 
+_DEFAULT_TIME_LIMIT_SEC = 15.0
+_MAX_TIME_LIMIT_SEC = 20.0
+
+
+def _resolve_time_limit_sec(params: dict[str, Any]) -> float:
+    """Resolve solver time limit from SOLVER_TIME_LIMIT_SEC env var (default 15s, max 20s)."""
+    env_raw = os.environ.get("SOLVER_TIME_LIMIT_SEC")
+    env_limit = _DEFAULT_TIME_LIMIT_SEC
+    if env_raw:
+        try:
+            env_limit = float(env_raw)
+        except ValueError:
+            env_limit = _DEFAULT_TIME_LIMIT_SEC
+    env_limit = min(max(1.0, env_limit), _MAX_TIME_LIMIT_SEC)
+    requested = params.get("timeLimitSec")
+    if requested is not None:
+        return min(max(1.0, float(requested)), env_limit)
+    return env_limit
+
+
 class OrToolsCpSatPlanGenerator:
     """Google OR-Tools CP-SAT seating solver adapting ProblemInput to Plan."""
 
@@ -56,7 +77,7 @@ class OrToolsCpSatPlanGenerator:
         settings = problem.get("settings") or {}
         params = problem.get("params") or {}
         senior_age = int(settings.get("seniorAge") or 60)
-        time_limit_sec = float(params.get("timeLimitSec") or 15)
+        time_limit_sec = _resolve_time_limit_sec(params)
         seed = int(params.get("seed") or 42)
 
         # Adapt families/members -> solver guests
@@ -203,6 +224,11 @@ class OrToolsCpSatPlanGenerator:
         solve_ms = max(1, int((time.perf_counter() - started) * 1000))
         notes = (
             f"CP-SAT ({status_str}): seated {len(assignments)} guest(s) across {num_tables} table(s)."
+            + (
+                " Stopped at time limit with best feasible plan."
+                if solve_status == cp_model.FEASIBLE
+                else ""
+            )
             + (f" {len(unseated)} unseated." if unseated else "")
         )
 
