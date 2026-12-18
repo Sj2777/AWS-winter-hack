@@ -9,7 +9,6 @@ import {
   Flame,
   Info,
   Loader2,
-  RotateCcw,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import { SeatingMap } from '../../components/plan/SeatingMap';
 import { StalePlanBanner } from '../../components/plan/StalePlanBanner';
 import { useToast } from '../../components/ui/toastContext';
 import { TAG_LABELS } from '../../config/env';
+import { computeReadiness } from '../../utils/readiness';
 import { useWorkspace } from './WorkspaceContext';
 
 type Severity = Readiness['issues'][number]['severity'];
@@ -32,7 +32,7 @@ const SEVERITY_META: Record<
   }
 > = {
   error: {
-    label: 'Blocking issues',
+    label: 'Setup notices',
     containerClass: 'border-red-200 bg-red-50 text-red-950',
     badgeClass: 'bg-red-100 text-red-800',
     Icon: AlertCircle,
@@ -69,6 +69,10 @@ export function PlanPage() {
   const latestPlanQuery = useQuery({
     queryKey: ['latestPlan', event.id, event.revision],
     queryFn: () => api.getLatestPlan(event.id),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 15000,
   });
 
   const generateMutation = useMutation({
@@ -77,6 +81,7 @@ export function PlanPage() {
       setPhaseNotice(null);
       queryClient.setQueryData(['latestPlan', event.id, event.revision], { plan });
       void queryClient.invalidateQueries({ queryKey: ['latestPlan', event.id] });
+      void queryClient.invalidateQueries({ queryKey: ['readiness', event.id] });
       showToast({
         title: `Seating plan v${plan.version} generated`,
         description: plan.stats.notes,
@@ -96,40 +101,7 @@ export function PlanPage() {
     },
   });
 
-  if (readinessQuery.isLoading) {
-    return (
-      <div className="space-y-4" aria-busy="true">
-        <div className="h-32 animate-pulse rounded-2xl bg-white" />
-        <div className="h-56 animate-pulse rounded-2xl bg-white" />
-      </div>
-    );
-  }
-
-  if (readinessQuery.isError || !readinessQuery.data) {
-    return (
-      <div className="rounded-2xl border border-red-200 bg-white p-8 text-center">
-        <AlertCircle className="mx-auto h-8 w-8 text-red-600" aria-hidden="true" />
-        <h2 className="mt-3 text-base font-semibold text-stone-900">
-          Could not load readiness summary
-        </h2>
-        <p className="mt-1 text-sm text-stone-600">
-          {readinessQuery.error instanceof Error
-            ? readinessQuery.error.message
-            : 'Please try again.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => void readinessQuery.refetch()}
-          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
-        >
-          <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          <span>Retry</span>
-        </button>
-      </div>
-    );
-  }
-
-  const readiness = readinessQuery.data;
+  const readiness = readinessQuery.data ?? computeReadiness(event);
   const { counts, capacity, issues, ready } = readiness;
 
   const occupancyPct =
@@ -157,18 +129,16 @@ export function PlanPage() {
               />
             ) : (
               <AlertCircle
-                className="mt-0.5 h-6 w-6 shrink-0 text-red-600"
+                className="mt-0.5 h-6 w-6 shrink-0 text-amber-600"
                 aria-hidden="true"
               />
             )}
             <div>
               <h2 className="text-lg font-semibold text-stone-900">
-                {ready ? 'Event is ready for seating' : 'Attention needed before seating'}
+                {ready ? 'Event is ready for seating' : 'Review seating suggestions'}
               </h2>
               <p className="mt-0.5 text-sm text-stone-600">
-                {ready
-                  ? 'All required table and guest inputs are valid.'
-                  : 'Resolve the blocking issues below in Setup or Guests.'}
+                Readiness checks are advisory. You can generate a plan with the current guest list and tables.
               </p>
             </div>
           </div>

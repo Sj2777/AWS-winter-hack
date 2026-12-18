@@ -35,3 +35,6 @@ Thumbs.db
 .agents/
 .antigravity/
 *.scratch
+
+# Local event snapshots and guest CSVs contain personal data
+data/local_events/

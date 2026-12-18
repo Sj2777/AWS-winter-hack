@@ -48,15 +48,30 @@ def _make_hall_svg_data_url(title: str, subtitle: str, accent: str, landmark: st
     return f"data:image/svg+xml;utf8,{quote(svg)}"
 
 
-def _with_default_positions(tables: list[Table]) -> list[PublicHallTable]:
+def _wedding_table_position(index: int, count: int) -> PublicPosition:
+    columns = [405, 519, 634, 907, 1022, 1134]
+    rows = max(4, math.ceil(count / len(columns)))
+    return PublicPosition(
+        x=columns[index % len(columns)] / 1536,
+        y=(369 + (index // len(columns)) * (322 / (rows - 1))) / 1024,
+    )
+
+
+def _with_default_positions(
+    tables: list[Table], *, wedding_layout: bool = False
+) -> list[PublicHallTable]:
     cols = max(2, min(4, math.ceil(math.sqrt(max(len(tables), 1)))))
     result: list[PublicHallTable] = []
     for index, table in enumerate(tables):
         row = index // cols
         col = index % cols
-        default_pos = PublicPosition(
-            x=min(0.82, max(0.18, 0.22 + (col / max(cols - 1, 1)) * 0.56)),
-            y=min(0.75, max(0.25, 0.28 + row * 0.22)),
+        default_pos = (
+            _wedding_table_position(index, len(tables))
+            if wedding_layout
+            else PublicPosition(
+                x=min(0.82, max(0.18, 0.22 + (col / max(cols - 1, 1)) * 0.56)),
+                y=min(0.75, max(0.25, 0.28 + row * 0.22)),
+            )
         )
         pos = (
             PublicPosition(x=table.position.x, y=table.position.y)
@@ -75,7 +90,9 @@ def _with_default_positions(tables: list[Table]) -> list[PublicHallTable]:
     return result
 
 
-def _build_default_tables_for_hall(prefix: str, count: int) -> list[PublicHallTable]:
+def _build_default_tables_for_hall(
+    prefix: str, count: int, *, wedding_layout: bool = False
+) -> list[PublicHallTable]:
     coords = [
         PublicPosition(x=0.28, y=0.34),
         PublicPosition(x=0.50, y=0.34),
@@ -93,7 +110,9 @@ def _build_default_tables_for_hall(prefix: str, count: int) -> list[PublicHallTa
                 label=f"Table {i + 1}",
                 seats=10,
                 tags=tags,
-                position=coords[i % len(coords)],
+                position=(
+                    _wedding_table_position(i, count) if wedding_layout else coords[i % len(coords)]
+                ),
             )
         )
     return tables
@@ -105,20 +124,15 @@ def build_venue_halls(
 ) -> list[VenueHall]:
     """Build the 3 venue halls for an event, using its saved tables and blueprint if present."""
     wedding_tables = (
-        _with_default_positions(event.tables)
+        _with_default_positions(event.tables, wedding_layout=event.blueprint is None)
         if event.tables
-        else _build_default_tables_for_hall("wed", 6)
+        else _build_default_tables_for_hall("wed", 6, wedding_layout=event.blueprint is None)
     )
 
     wedding_blueprint_url = (
         blueprint_storage.create_signed_get(event.blueprint.key)
         if event.blueprint is not None
-        else _make_hall_svg_data_url(
-            "Grand Mandap Hall",
-            "Main Wedding Ceremony",
-            "#781931",
-            "ROYAL MANDAP STAGE",
-        )
+        else "/wedding-hall.svg"
     )
 
     return [

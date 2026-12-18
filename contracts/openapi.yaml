@@ -482,6 +482,34 @@ components:
           type: boolean
         wheelchair:
           type: boolean
+        gender:
+          type: string
+          enum: [male, female, other]
+        community:
+          type: string
+          minLength: 1
+          maxLength: 80
+        languages:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+        relation:
+          type: string
+          minLength: 1
+          maxLength: 80
+        familySide:
+          type: string
+          enum: [bride, groom]
+        traits:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
     Family:
       type: object
       additionalProperties: false
@@ -507,7 +535,7 @@ components:
           $ref: "#/components/schemas/ConstraintId"
         type:
           type: string
-          enum: [keep_apart]
+          enum: [keep_apart, dispute]
         memberIds:
           type: array
           minItems: 2

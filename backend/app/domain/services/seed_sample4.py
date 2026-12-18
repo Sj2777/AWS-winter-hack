@@ -7,7 +7,7 @@ import datetime as dt
 from pathlib import Path
 
 from app.config import Settings
-from app.domain.models import Event, Plan, Settings as EventSettings, Table
+from app.domain.models import Constraint, Event, Plan, Settings as EventSettings, Table
 from app.domain.services.csv_import import parse_guests_csv
 from app.domain.services.problem_builder import build_problem
 from app.plans.generator import PlanGenerator
@@ -39,10 +39,26 @@ def seed_sample_event_4(
     csv_text = _DATA_CSV_PATH.read_text(encoding="utf-8")
     parsed = parse_guests_csv(csv_text)
 
+    # The sample CSV has no household IDs. Give its fictional toddler and
+    # accompanying adult an explicit shared family for the child seating rule.
+    toddler_family = next((f for f in parsed.families if any(
+        m.name == "Aarav (Toddler)" for m in f.members
+    )), None)
+    adult_family = next((f for f in parsed.families if any(
+        m.name == "Priya (Cousin Mom)" for m in f.members
+    )), None)
+    if toddler_family and adult_family and toddler_family is not adult_family:
+        toddler = next(m for m in toddler_family.members if m.name == "Aarav (Toddler)")
+        toddler_family.members.remove(toddler)
+        adult_family.members.append(toddler)
+        parsed.families = [f for f in parsed.families if f.members]
+
     tables: list[Table] = []
     for idx in range(1, 29):
         tags: list[str] = []
-        if 1 <= idx <= 8:
+        if 1 <= idx <= 2:
+            tags = ["warm", "accessible"]
+        elif 3 <= idx <= 8:
             tags = ["warm"]
         elif 9 <= idx <= 12:
             tags = ["accessible"]
@@ -53,6 +69,26 @@ def seed_sample_event_4(
                 seats=10,
                 tags=tags,  # type: ignore[arg-type]
                 position=None,
+            )
+        )
+
+    uncle_a_id: str | None = None
+    uncle_b_id: str | None = None
+    for fam in parsed.families:
+        for m in fam.members:
+            lower_name = m.name.lower()
+            if "chacha harish" in lower_name:
+                uncle_a_id = m.id
+            elif "mama suresh" in lower_name:
+                uncle_b_id = m.id
+
+    constraints: list[Constraint] = []
+    if uncle_a_id and uncle_b_id and uncle_a_id != uncle_b_id:
+        constraints.append(
+            Constraint(
+                id="c_s4dispute",
+                type="keep_apart",
+                memberIds=[uncle_a_id, uncle_b_id],
             )
         )
 
@@ -68,7 +104,7 @@ def seed_sample_event_4(
         tables=tables,
         blueprint=None,
         families=parsed.families,
-        constraints=[],
+        constraints=constraints,
     )
     repo.create(_DEFAULT_USER, ev)
 

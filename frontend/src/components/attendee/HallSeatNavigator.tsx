@@ -1,6 +1,7 @@
 import { Accessibility, Compass, Flame, Navigation, Users } from 'lucide-react';
 import { TAG_LABELS } from '../../config/env';
 import type { AttendeeSeatAssignment, VenueHall } from '../../types/attendee';
+import { TableArtwork, WEDDING_HALL_IMAGE } from '../plan/VenueFloorPlan';
 
 interface HallSeatNavigatorProps {
   hall: VenueHall;
@@ -12,6 +13,7 @@ export function HallSeatNavigator({ hall, assignment }: HallSeatNavigatorProps) 
   const assignedTable = isGuestInThisHall
     ? hall.tables.find((t) => t.id === assignment?.tableId)
     : undefined;
+  const isWeddingLayout = hall.blueprintUrl === WEDDING_HALL_IMAGE;
 
   return (
     <section
@@ -72,7 +74,7 @@ export function HallSeatNavigator({ hall, assignment }: HallSeatNavigatorProps) 
             )}
 
             {/* Hall Entrance Marker */}
-            <div
+            {!isWeddingLayout && <div
               style={{
                 left: `${hall.entrancePoint.x * 100}%`,
                 top: `${hall.entrancePoint.y * 100}%`,
@@ -82,13 +84,24 @@ export function HallSeatNavigator({ hall, assignment }: HallSeatNavigatorProps) 
               <span className="inline-flex items-center gap-1 rounded-full border border-stone-700 bg-stone-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-md">
                 Entrance
               </span>
-            </div>
+            </div>}
 
             {/* Table Markers */}
             {hall.tables.map((table, index) => {
               const isAssigned = assignedTable?.id === table.id;
               const isWarm = table.tags.includes('warm');
               const isAcc = table.tags.includes('accessible');
+
+              if (isWeddingLayout) {
+                return (
+                  <div key={table.id} title={table.label}
+                    aria-label={`${table.label}${isAssigned ? ' — Your assigned table' : ''}`}
+                    style={{ left: `${table.position.x * 100}%`, top: `${table.position.y * 100}%`, width: `${Math.min(6, 24 / Math.max(4, Math.ceil(hall.tables.length / 6)))}%` }}
+                    className="absolute aspect-square -translate-x-1/2 -translate-y-1/2">
+                    <TableArtwork label={String(index + 1)} selected={isAssigned} tags={table.tags} />
+                  </div>
+                );
+              }
 
               return (
                 <div

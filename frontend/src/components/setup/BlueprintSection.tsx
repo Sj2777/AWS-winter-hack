@@ -20,6 +20,7 @@ import {
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/toastContext';
 import { LIMITS, TAG_LABELS } from '../../config/env';
+import { TableArtwork, weddingTablePosition, WEDDING_HALL_IMAGE } from '../plan/VenueFloorPlan';
 
 interface BlueprintSectionProps {
   eventId: string;
@@ -431,6 +432,38 @@ export function BlueprintSection({
               })}
             </div>
           ) : null}
+        </div>
+      )}
+
+      {!blueprint && (
+        <div className="mt-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-stone-900">Wedding hall layout</h3>
+              <p className="text-xs text-stone-600">Stage, side rooms and a central entrance. Drag tables to adjust their positions.</p>
+            </div>
+            <button type="button" disabled={tables.length === 0}
+              onClick={() => tables.forEach((table, index) => onChangeTablePosition(table.id, weddingTablePosition(index, tables.length)))}
+              className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50 disabled:opacity-50">
+              Arrange tables in hall
+            </button>
+          </div>
+          <div ref={canvasRef} className="relative overflow-hidden rounded-xl border border-stone-300">
+            <img src={WEDDING_HALL_IMAGE} alt="Wedding hall floor plan" className="block h-auto w-full" />
+            {tables.map((table, index) => {
+              const pos = table.position ?? weddingTablePosition(index, tables.length);
+              return (
+                <button key={table.id} type="button" title={`${table.label} — drag to move`}
+                  aria-label={`${table.label} marker`}
+                  onPointerDown={() => { didDragMoveRef.current = false; setDraggingTableId(table.id); }}
+                  style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${Math.min(6, 24 / Math.max(4, Math.ceil(tables.length / 6)))}%`, touchAction: 'none' }}
+                  className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full active:cursor-grabbing">
+                  <TableArtwork label={String(index + 1)} selected={draggingTableId === table.id} tags={table.tags} />
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-stone-600">Save setup to keep table positions. Arrange tables in hall resets all positions to the reference layout.</p>
         </div>
       )}
 

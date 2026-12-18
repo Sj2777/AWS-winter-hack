@@ -7,6 +7,7 @@ import type {
   VenueHall,
 } from '../types/attendee';
 import { mockDb } from './db';
+import { weddingTablePosition, WEDDING_HALL_IMAGE } from '../components/plan/VenueFloorPlan';
 
 function makeHallSvg(title: string, subtitle: string, accent: string, landmark: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -24,7 +25,7 @@ function makeHallSvg(title: string, subtitle: string, accent: string, landmark: 
   )}`;
 }
 
-function withDefaultPositions(tables: Table[]): VenueHall['tables'] {
+function withDefaultPositions(tables: Table[], weddingLayout = false): VenueHall['tables'] {
   const cols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(Math.max(tables.length, 1)))));
   return tables.map((t, index) => {
     const row = Math.floor(index / cols);
@@ -38,12 +39,12 @@ function withDefaultPositions(tables: Table[]): VenueHall['tables'] {
       label: t.label,
       seats: t.seats,
       tags: t.tags,
-      position: t.position ?? defaultPos,
+      position: t.position ?? (weddingLayout ? weddingTablePosition(index, tables.length) : defaultPos),
     };
   });
 }
 
-function buildDefaultTablesForHall(prefix: string, count: number): VenueHall['tables'] {
+function buildDefaultTablesForHall(prefix: string, count: number, weddingLayout = false): VenueHall['tables'] {
   const coords = [
     { x: 0.28, y: 0.34 },
     { x: 0.5, y: 0.34 },
@@ -57,15 +58,15 @@ function buildDefaultTablesForHall(prefix: string, count: number): VenueHall['ta
     label: `Table ${i + 1}`,
     seats: 10,
     tags: i === 0 ? ['warm'] : i === 1 ? ['accessible'] : [],
-    position: coords[i % coords.length]!,
+    position: weddingLayout ? weddingTablePosition(i, count) : coords[i % coords.length]!,
   }));
 }
 
 export function buildVenueHalls(event: Event): VenueHall[] {
   const weddingTables =
     event.tables.length > 0
-      ? withDefaultPositions(event.tables)
-      : buildDefaultTablesForHall('wed', 6);
+      ? withDefaultPositions(event.tables, !event.blueprint)
+      : buildDefaultTablesForHall('wed', 6, !event.blueprint);
 
   const customWeddingBlueprint = event.blueprint
     ? mockDb.blueprintUrls.get(event.blueprint.key)
@@ -98,12 +99,7 @@ export function buildVenueHalls(event: Event): VenueHall[] {
       entrancePoint: { x: 0.5, y: 0.9 },
       blueprintUrl:
         customWeddingBlueprint ??
-        makeHallSvg(
-          'Grand Mandap Hall',
-          'Main Wedding Ceremony',
-          '#781931',
-          'ROYAL MANDAP STAGE',
-        ),
+        WEDDING_HALL_IMAGE,
       tables: weddingTables,
     },
     {

@@ -120,24 +120,29 @@ export function computeReadiness(event: EventLikeForReadiness): ReadinessResult 
     issues.push({
       severity: 'warning',
       code: 'no_accessible_tables',
-      message: `${wheelchair} guest(s) require wheelchair access, but no tables are marked Wheelchair accessible.`,
+      message: `${wheelchair} guest(s) require wheelchair access, but no tables are marked accessible. They can still be seated. Confirm access arrangements.`,
     });
   }
 
   if (seniors > 0 && warmTables === 0) {
     issues.push({
-      severity: 'warning',
+      severity: 'info',
       code: 'no_warm_tables',
-      message: `${seniors} senior guest(s) (age ${LIMITS.SENIOR_AGE}+) are listed, but no tables are marked Warm table (away from draught).`,
+      message: `${seniors} senior guest(s) prefer warm tables, but none are marked warm.`,
     });
   }
 
-  if (seniors > 0 && warmTables > 0 && seniors > warmSeats) {
+  if (seniors > warmSeats && warmTables > 0) {
     issues.push({
       severity: 'info',
       code: 'few_warm_seats',
-      message: `${seniors} senior guests exceed the ${warmSeats} seats at warm tables.`,
+      message: `${seniors} seniors exceed the ${warmSeats} warm seats. Some may use other tables.`,
     });
+  }
+
+  if (wheelchair > accessibleSeats && accessibleTables > 0) {
+    issues.push({ severity: 'warning', code: 'no_accessible_tables',
+      message: `${wheelchair} guests require access, but accessible tables have only ${accessibleSeats} seats. Other tables may be used.` });
   }
 
   if (tablesCount > 0 && seats >= members.length && seats > 0) {

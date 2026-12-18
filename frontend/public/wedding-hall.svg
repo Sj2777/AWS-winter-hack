@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" width="1536" height="1024">
+  <defs>
+    <pattern id="tile" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#c9b6a2" stroke-width="1"/></pattern>
+  </defs>
+  <rect width="1536" height="1024" fill="#faf9f7"/>
+  <g fill="none" stroke="#463b32" stroke-width="2"><path d="M141 27v28m1254-28v28M141 40h1254M55 92h34m-34 731h34M68 92v731"/></g>
+  <g font-family="Georgia,serif" fill="#30261e" text-anchor="middle">
+    <text x="768" y="31" font-size="28">30.0 m</text><text x="55" y="460" font-size="27" transform="rotate(-90 55 460)">20.0 m</text>
+  </g>
+  <rect x="132" y="83" width="1272" height="738" fill="#f5e8dc" stroke="#493e35" stroke-width="12"/>
+  <g fill="#f0e3d6" stroke="#493e35" stroke-width="8">
+    <path d="M138 89h173v186H138z M311 89h166v186H311z M1060 89h166v186h-166z M1226 89h172v186h-172z"/>
+    <path d="M138 332h139v131H138z M138 463h139v132H138z M138 595h139v220H138z"/>
+    <path d="M1264 340h134v128h-134z M1264 468h134v347h-134z"/>
+  </g>
+  <g fill="#e9c4a7" stroke="#795842" stroke-width="4"><rect x="538" y="88" width="461" height="170"/><rect x="581" y="118" width="374" height="115" fill="#efceb5"/><path d="M708 244h122v30H708z"/></g>
+  <g fill="#f0d8c2" stroke="#9b755b" stroke-width="2"><path d="M539 89h459v19H539z M539 108h24v135h-24z M975 108h24v135h-24z"/></g>
+  <g fill="none" stroke="#6c5543" stroke-width="2"><path d="M255 275v-42a42 42 0 0 1 42 42 M401 275v-42a42 42 0 0 1 42 42 M1087 275v-42a42 42 0 0 1 42 42 M1240 275v-42a42 42 0 0 1 42 42 M277 367h-32a32 32 0 0 0 32 32 M277 496h-32a32 32 0 0 0 32 32 M1264 378h32a32 32 0 0 1-32 32"/></g>
+  <g font-family="Georgia,serif" fill="#30261e" text-anchor="middle" font-size="23">
+    <text x="224" y="159">Bridal<tspan x="224" dy="25">Room</tspan><tspan x="224" dy="24" font-size="18">(3.0 × 3.0 m)</tspan></text>
+    <text x="394" y="159">Groom<tspan x="394" dy="25">Room</tspan><tspan x="394" dy="24" font-size="18">(3.0 × 3.0 m)</tspan></text>
+    <text x="768" y="166" font-size="30">Stage<tspan x="768" dy="30" font-size="22">(8.0 × 3.0 m)</tspan></text>
+    <text x="1143" y="166">Storage<tspan x="1143" dy="25" font-size="18">(3.0 × 3.0 m)</tspan></text>
+    <text x="1312" y="166">Utility<tspan x="1312" dy="25" font-size="18">(3.0 × 3.0 m)</tspan></text>
+    <text x="207" y="389" font-size="19">Ladies<tspan x="207" dy="21">Washroom</tspan><tspan x="207" dy="20" font-size="15">(2.0 × 3.0 m)</tspan></text>
+    <text x="207" y="519" font-size="19">Gents<tspan x="207" dy="21">Washroom</tspan><tspan x="207" dy="20" font-size="15">(2.0 × 3.0 m)</tspan></text>
+    <text x="211" y="692" font-size="20">Kitchen /<tspan x="211" dy="23">Catering</tspan><tspan x="211" dy="22" font-size="17">(4.0 × 4.0 m)</tspan></text>
+    <text x="1331" y="395" font-size="19">DJ /<tspan x="1331" dy="21">Sound</tspan><tspan x="1331" dy="20" font-size="15">(2.0 × 3.0 m)</tspan></text>
+    <text x="1331" y="584" font-size="20">Buffet<tspan x="1331" dy="23">Area</tspan><tspan x="1331" dy="22" font-size="16">(4.0 × 4.0 m)</tspan></text>
+    <text x="768" y="485" font-size="24">Main Hall<tspan x="768" dy="25" font-size="17">(24.0 × 14.0 m)</tspan></text>
+  </g>
+  <path d="M716 820v-65q48 0 52 55 4-55 52-55v65" fill="#f5e8dc" stroke="#493e35" stroke-width="3"/>
+  <path d="M568 824h400v130H568z" fill="#e9d8c7" stroke="#493e35" stroke-width="8"/>
+  <path d="M574 829h388v119H574z" fill="url(#tile)"/>
+  <rect x="725" y="812" width="86" height="61" fill="#bd614b"/>
+  <g font-family="Georgia,serif" fill="#30261e" text-anchor="middle"><text x="768" y="900" font-size="23">Entrance<tspan x="768" dy="24" font-size="17">(7.0 m wide)</tspan></text><text x="1478" y="867" font-size="22">N</text></g>
+  <path d="m1478 878-17 42 17-13 17 13z" fill="#493e35"/>
+</svg>

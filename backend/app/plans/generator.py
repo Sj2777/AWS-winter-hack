@@ -4,16 +4,22 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import secrets
 import time
 from collections import defaultdict
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any, Protocol
 
 from ortools.sat.python import cp_model
 
 from app.domain.models import Plan, PlanAssignment, PlanStats
-from app.errors import PlanGenerationUnavailableError
+from app.errors import (
+    PlanGenerationUnavailableError,
+    SeatingConstraintsError,
+    SeatingSearchTimeoutError,
+)
 
 
 class PlanGenerator(Protocol):
@@ -36,8 +42,15 @@ class _SolverGuest:
     member_id: str
     family_idx: int
     age: int
+    is_senior: bool
     uncertain: bool
     wheelchair: bool
+    gender: str | None
+    community: str | None
+    languages: frozenset[str]
+    is_cousin: bool
+    is_womenizer: bool
+    family_side: str | None
 
 
 @dataclass(frozen=True)
@@ -45,23 +58,57 @@ class _SolverTable:
     table_id: str
     seats: int
     tags: frozenset[str]
-    position: tuple[float, float] | None
+    pos_x: float | None
+    pos_y: float | None
 
 
 _DEFAULT_TIME_LIMIT_SEC = 15.0
 _MAX_TIME_LIMIT_SEC = 20.0
 
-# Objective weights (lower is better)
-_UNSEATED_PENALTY = 10_000
-_WHEELCHAIR_CONFIRMED_PENALTY = 500
-_WHEELCHAIR_UNCERTAIN_PENALTY = 350
-_FAMILY_TABLE_SPLIT_PENALTY = 150
-_FAMILY_SINGLETON_PENALTY = 120
-_SENIOR_CONFIRMED_PENALTY = 100
-_SENIOR_UNCERTAIN_PENALTY = 60
-_TABLE_USED_PENALTY = 5
-_PROXIMITY_WEIGHT = 40
-_MAX_TABLES_FOR_PAIRWISE_PROXIMITY = 45
+_SPLIT_RE = re.compile(r"[,;/|]+")
+
+_W_UNSEATED = 1_000_000
+_W_DISPUTE_NEIGHBOR = 1_500
+_W_DISPUTE_DIST = 25
+_W_LANG_ISOLATED = 80
+_W_FAMILY_SPLIT = 3000
+_W_FAMILY_SINGLETON = 5000
+_W_COMMUNITY_SPREAD = 35
+_W_LANG_SPREAD = 15
+_W_TABLE_USED = 8
+_W_ONE_EMPTY_SEAT = 3
+_W_SENIOR_COLD = 50_000
+_W_ACCESS_MISSING = 100_000
+
+
+def _table_eligible(guest: _SolverGuest, table: _SolverTable) -> bool:
+    """Every chair can be assigned; accessibility is a strong preference."""
+    return True
+
+
+def _access_cost(guest: _SolverGuest, table: _SolverTable) -> int:
+    if not guest.wheelchair or "accessible" in table.tags:
+        return 0
+    return (_W_ACCESS_MISSING * 7 // 10) if guest.uncertain else _W_ACCESS_MISSING
+
+
+def _warmth_cost(guest: _SolverGuest, table: _SolverTable) -> int:
+    if not guest.is_senior or "warm" in table.tags:
+        return 0
+    return (_W_SENIOR_COLD * 7 // 10) if guest.uncertain else _W_SENIOR_COLD
+
+
+def _child_mothers(guests: list[_SolverGuest]) -> dict[int, list[int]]:
+    """Find eligible women where a child's recorded family includes one."""
+    women: dict[int, list[int]] = defaultdict(list)
+    for g, guest in enumerate(guests):
+        if guest.gender == "female" and guest.age > 20:
+            women[guest.family_idx].append(g)
+    return {
+        g: women[guest.family_idx]
+        for g, guest in enumerate(guests)
+        if guest.age < 10 and women[guest.family_idx]
+    }
 
 
 def _resolve_time_limit_sec(params: dict[str, Any]) -> float:
@@ -80,104 +127,392 @@ def _resolve_time_limit_sec(params: dict[str, Any]) -> float:
     return env_limit
 
 
-def _parse_position(raw: Any) -> tuple[float, float] | None:
-    if not isinstance(raw, dict):
-        return None
-    x_val = raw.get("x")
-    y_val = raw.get("y")
-    if isinstance(x_val, (int, float)) and isinstance(y_val, (int, float)):
-        return (float(x_val), float(y_val))
+def _normalize_gender(raw: Any) -> str | None:
+    if isinstance(raw, str):
+        norm = raw.strip().lower()
+        if norm in {"f", "female", "woman", "girl"}:
+            return "female"
+        if norm in {"m", "male", "man", "boy"}:
+            return "male"
+        if norm in {"other", "non-binary", "nonbinary", "nb"}:
+            return "other"
+
+    # Gender is optional. Names and family titles are not reliable indicators.
     return None
 
 
-def _table_distance(a: _SolverTable, b: _SolverTable) -> float:
-    if a.position is None or b.position is None:
-        return 0.0
-    return math.hypot(a.position[0] - b.position[0], a.position[1] - b.position[1])
+def _extract_languages(member: dict[str, Any]) -> frozenset[str]:
+    raw = member.get("languages")
+    if raw is None:
+        raw = member.get("language")
+    if raw is None:
+        return frozenset()
+    parts: list[str] = []
+    if isinstance(raw, str):
+        parts = _SPLIT_RE.split(raw)
+    elif isinstance(raw, (list, tuple, set)):
+        for item in raw:
+            if isinstance(item, str):
+                parts.extend(_SPLIT_RE.split(item))
+    return frozenset(p.strip().lower() for p in parts if p.strip())
 
 
-def _greedy_warm_start(
+def _extract_traits(member: dict[str, Any]) -> set[str]:
+    traits: set[str] = set()
+    for key in ("traits", "tags"):
+        raw = member.get(key)
+        if isinstance(raw, str):
+            traits.update(p.strip().lower() for p in _SPLIT_RE.split(raw) if p.strip())
+        elif isinstance(raw, (list, tuple, set)):
+            for item in raw:
+                if isinstance(item, str) and item.strip():
+                    traits.add(item.strip().lower())
+    return traits
+
+
+def _extract_community(member: dict[str, Any], family_name: str) -> str | None:
+    raw = member.get("community")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip().lower()
+    return None
+
+
+def _extract_family_side(member: dict[str, Any], family_name: str) -> str | None:
+    raw = member.get("familySide") or member.get("family_side")
+    if isinstance(raw, str) and raw.strip():
+        norm = raw.strip().lower()
+        if norm in {"bride", "groom", "bridegroom"}:
+            return "groom" if norm == "bridegroom" else norm
+    fam_lower = family_name.strip().lower()
+    if fam_lower.startswith("bride"):
+        return "bride"
+    if fam_lower.startswith("groom"):
+        return "groom"
+    return None
+
+
+def _compute_table_layout(
+    tables: list[_SolverTable],
+) -> tuple[list[tuple[int, int]], list[set[int]], int]:
+    """Use saved positions or the default wedding hall layout for distance rules."""
+    columns = [405, 519, 634, 907, 1022, 1134]
+    rows = max(4, math.ceil(len(tables) / len(columns)))
+    points: list[tuple[float, float]] = []
+    for i, table in enumerate(tables):
+        if table.pos_x is not None and table.pos_y is not None:
+            points.append((table.pos_x, table.pos_y))
+        else:
+            points.append((
+                columns[i % len(columns)] / 1536,
+                (369 + (i // len(columns)) * (322 / (rows - 1))) / 1024,
+            ))
+
+    coords = [(round(x * 100), round(y * 100)) for x, y in points]
+    neighbors: list[set[int]] = [set() for _ in tables]
+    max_manhattan = 0
+    for i in range(len(tables)):
+        for j in range(i + 1, len(tables)):
+            # The reference hall is 30 m wide and 20 m deep. Treat tables
+            # within roughly 3.2 m as neighbors, including diagonal seats.
+            distance = math.hypot((points[i][0] - points[j][0]) * 1.5, points[i][1] - points[j][1])
+            if distance <= 0.16:
+                neighbors[i].add(j)
+                neighbors[j].add(i)
+            max_manhattan = max(
+                max_manhattan,
+                abs(coords[i][0] - coords[j][0]) + abs(coords[i][1] - coords[j][1]),
+            )
+    return coords, neighbors, max_manhattan
+
+
+def _build_greedy_assignment(
     guests: list[_SolverGuest],
     tables: list[_SolverTable],
-    family_member_indices: list[list[int]],
-    keep_apart_adj: dict[int, set[int]],
-    senior_age: int,
-) -> tuple[dict[int, int], set[int]]:
-    """Build a fast feasible greedy assignment respecting keep_apart and table capacity."""
-    remaining_seats = [t.seats for t in tables]
-    table_occupants: list[set[int]] = [set() for _ in tables]
-    assigned: dict[int, int] = {}
-    unseated: set[int] = set()
+    coords: list[tuple[int, int]],
+    neighbors: list[set[int]],
+    dispute_adj: dict[int, set[int]],
+    near_adj: dict[int, set[int]],
+    strict_groups: list[list[int]],
+    child_mothers: dict[int, list[int]],
+) -> list[int | None]:
+    """Build a deterministic assignment satisfying the model's hard seating rules."""
+    assigned: list[int | None] = [None] * len(guests)
+    occupants: list[list[int]] = [[] for _ in tables]
+    family_tables: dict[int, set[int]] = defaultdict(set)
+    group_members = {g for group in strict_groups for g in group}
+    blocks = strict_groups + [[g] for g in range(len(guests)) if g not in group_members]
 
-    def _can_sit(g_idx: int, t_idx: int) -> bool:
-        if remaining_seats[t_idx] <= 0:
-            return False
-        blocked = keep_apart_adj.get(g_idx)
-        if blocked and not blocked.isdisjoint(table_occupants[t_idx]):
-            return False
-        return True
+    mothers = {m for candidates in child_mothers.values() for m in candidates}
 
-    def _guest_penalty(guest: _SolverGuest, table: _SolverTable) -> int:
-        cost = 0
-        if guest.wheelchair and "accessible" not in table.tags:
-            cost += _WHEELCHAIR_UNCERTAIN_PENALTY if guest.uncertain else _WHEELCHAIR_CONFIRMED_PENALTY
-        if guest.age >= senior_age and "warm" not in table.tags:
-            cost += _SENIOR_UNCERTAIN_PENALTY if guest.uncertain else _SENIOR_CONFIRMED_PENALTY
-        return cost
+    def guest_priority(g: int) -> tuple[int, int, int, int, int]:
+        guest = guests[g]
+        role = 0 if g in mothers else 1 if g in child_mothers else 2
+        return (role, not guest.wheelchair, not guest.is_senior, guest.uncertain, g)
 
-    # Process larger families and families with accessibility/senior needs first
-    ordered_families = sorted(
-        family_member_indices,
-        key=lambda members: (
-            -sum(1 for g in members if guests[g].wheelchair),
-            -len(members),
-            -sum(1 for g in members if guests[g].age >= senior_age),
-        ),
-    )
+    blocks.sort(key=lambda group: (
+        min(guest_priority(g) for g in group), -len(group), min(group)
+    ))
+    # Revisit members who did not fit with their family on the first pass.
+    blocks.extend([g] for g in sorted(range(len(guests)), key=guest_priority))
 
-    for fam_members in ordered_families:
-        # Sort members within family so wheelchair & confirmed seniors get prime seats first
-        sorted_members = sorted(
-            fam_members,
-            key=lambda g: (
-                0 if guests[g].wheelchair else 1,
-                0 if not guests[g].uncertain else 1,
-                0 if guests[g].age >= senior_age else 1,
-            ),
-        )
-        fam_used_tables: list[int] = []
-
-        for g_idx in sorted_members:
-            guest = guests[g_idx]
-            best_t: int | None = None
-            best_score: tuple[int, float, int, int] | None = None
-
-            for t_idx, table in enumerate(tables):
-                if not _can_sit(g_idx, t_idx):
+    for group in blocks:
+        members = sorted((g for g in group if assigned[g] is None), key=guest_priority)
+        if not members:
+            continue
+        warm_free = sum(t.seats - len(occupants[i]) for i, t in enumerate(tables) if "warm" in t.tags)
+        access_free = sum(t.seats - len(occupants[i]) for i, t in enumerate(tables) if "accessible" in t.tags)
+        warm_needed = sum(g.is_senior and not g.wheelchair and assigned[i] is None for i, g in enumerate(guests))
+        access_needed = sum(g.wheelchair and assigned[i] is None for i, g in enumerate(guests))
+        best: list[int] = []
+        best_table: int | None = None
+        best_score: tuple[float, ...] | None = None
+        for t, table in enumerate(tables):
+            room = table.seats - len(occupants[t])
+            if room <= 0:
+                continue
+            nearby = {t} | neighbors[t]
+            nearby_guests = [g for j in nearby for g in occupants[j]]
+            staged: list[int] = []
+            for g in members:
+                guest = guests[g]
+                if len(staged) >= room:
+                    break
+                if not _table_eligible(guest, table):
                     continue
-                same_fam_bonus = 0 if t_idx in fam_used_tables else 1
-                dist_penalty = 0.0
-                if same_fam_bonus and fam_used_tables:
-                    dist_penalty = min(
-                        _table_distance(table, tables[prev_t]) for prev_t in fam_used_tables
-                    )
-                trait_cost = _guest_penalty(guest, table)
-                # Prefer already-used family table, then low trait penalty, then nearby table, then tighter fit
-                score = (same_fam_bonus, dist_penalty, trait_cost, remaining_seats[t_idx])
-                if best_score is None or score < best_score:
-                    best_score = score
-                    best_t = t_idx
+                if g in child_mothers and not any(
+                    assigned[m] == t or m in staged for m in child_mothers[g]
+                ):
+                    continue
+                if any(assigned[o] == t for o in dispute_adj.get(g, ())):
+                    continue
+                if any(assigned[o] is not None and assigned[o] not in nearby
+                       for o in near_adj.get(g, ())):
+                    continue
+                if guest.is_womenizer and any(
+                    not guests[o].is_womenizer and guests[o].gender in {"female", None}
+                    for o in nearby_guests + staged
+                ):
+                    continue
+                if not guest.is_womenizer and guest.gender in {"female", None} and any(
+                    guests[o].is_womenizer for o in nearby_guests + staged
+                ):
+                    continue
+                if any(o in dispute_adj.get(g, ()) for o in staged):
+                    continue
+                staged.append(g)
 
-            if best_t is not None:
-                assigned[g_idx] = best_t
-                table_occupants[best_t].add(g_idx)
-                remaining_seats[best_t] -= 1
-                if best_t not in fam_used_tables:
-                    fam_used_tables.append(best_t)
-            else:
-                unseated.add(g_idx)
+            if not staged:
+                continue
+            existing = occupants[t]
+            shared = sum(
+                4 * (guests[g].family_idx == guests[o].family_idx)
+                + 2 * bool(guests[g].community and guests[g].community == guests[o].community)
+                + bool(guests[g].languages & guests[o].languages)
+                for g in staged for o in existing
+            )
+            family_distance = sum(
+                abs(coords[t][0] - coords[j][0]) + abs(coords[t][1] - coords[j][1])
+                for g in staged for j in family_tables[guests[g].family_idx]
+            )
+            waste = sum(
+                int(guests[g].wheelchair is False and "accessible" in table.tags)
+                + int(guests[g].is_senior is False and "warm" in table.tags)
+                for g in staged
+            )
+            score = (
+                -len(staged),
+                -sum(not guests[g].uncertain for g in staged),
+                sum(_access_cost(guests[g], table) for g in staged),
+                max(0, warm_needed - sum(guests[g].is_senior and not guests[g].wheelchair for g in staged)
+                    - warm_free + (len(staged) if "warm" in table.tags else 0))
+                + max(0, access_needed - sum(guests[g].wheelchair for g in staged if "accessible" in table.tags)
+                      - access_free + (len(staged) if "accessible" in table.tags else 0)),
+                sum(_warmth_cost(guests[g], table) for g in staged),
+                family_distance,
+                -shared,
+                waste,
+                int(not existing),
+                room - len(staged),
+                t,
+            )
+            if best_score is None or score < best_score:
+                best_score, best_table, best = score, t, staged
+        if best_table is not None:
+            for g in best:
+                assigned[g] = best_table
+                occupants[best_table].append(g)
+                family_tables[guests[g].family_idx].add(best_table)
 
-    return assigned, unseated
+    return assigned
+
+
+def _valid_assignment(
+    assigned: list[int | None],
+    guests: list[_SolverGuest],
+    tables: list[_SolverTable],
+    neighbors: list[set[int]],
+    disputes: set[tuple[int, int]],
+    near_pairs: set[tuple[int, int]],
+    child_mothers: dict[int, list[int]],
+) -> bool:
+    """Check every hard rule before using the greedy plan as a hint or fallback."""
+    loads = [0] * len(tables)
+    protected_tables: set[int] = set()
+    separated_tables: set[int] = set()
+    for g, t in enumerate(assigned):
+        if t is None:
+            continue
+        guest, table = guests[g], tables[t]
+        loads[t] += 1
+        if loads[t] > table.seats or not _table_eligible(guest, table):
+            return False
+        if guest.is_womenizer:
+            separated_tables.add(t)
+        elif guest.gender in {"female", None}:
+            protected_tables.add(t)
+    for a, b in disputes:
+        if assigned[a] is not None and assigned[a] == assigned[b]:
+            return False
+    for a, b in near_pairs:
+        ta, tb = assigned[a], assigned[b]
+        if ta is not None and tb is not None and ta != tb and tb not in neighbors[ta]:
+            return False
+    for child, mothers in child_mothers.items():
+        if assigned[child] is not None and not any(assigned[m] == assigned[child] for m in mothers):
+            return False
+    return all(not (({t} | neighbors[t]) & protected_tables) for t in separated_tables)
+
+
+def _unseated_reason(
+    g: int,
+    assigned: list[int | None],
+    guests: list[_SolverGuest],
+    tables: list[_SolverTable],
+    neighbors: list[set[int]],
+    disputes: set[tuple[int, int]],
+    near_pairs: set[tuple[int, int]],
+    child_mothers: dict[int, list[int]],
+) -> str:
+    """Explain why a guest cannot be added to the selected arrangement."""
+    occupants = [[i for i, table in enumerate(assigned) if table == t] for t in range(len(tables))]
+    free = [t for t, table in enumerate(tables) if len(occupants[t]) < table.seats]
+    if not free:
+        return "All chairs are occupied in this plan. Add chairs or change the guest list."
+    blocked: set[str] = set()
+    for t in free:
+        reasons: set[str] = set()
+        if g in child_mothers and not any(assigned[m] == t for m in child_mothers[g]):
+            reasons.add("the recorded accompanying adult is seated elsewhere")
+        for a, b in disputes:
+            if g == a and assigned[b] == t or g == b and assigned[a] == t:
+                reasons.add("a keep-apart request")
+        for a, b in near_pairs:
+            other = b if g == a else a if g == b else None
+            if other is not None and assigned[other] is not None and assigned[other] not in ({t} | neighbors[t]):
+                reasons.add("a required nearby family seat")
+        for other_t in {t} | neighbors[t]:
+            for other in occupants[other_t]:
+                guest, peer = guests[g], guests[other]
+                if (guest.is_womenizer and not peer.is_womenizer and peer.gender in {"female", None}
+                    or peer.is_womenizer and not guest.is_womenizer and guest.gender in {"female", None}):
+                    reasons.add("a separation request")
+        if not reasons:
+            return "The solver did not allocate an available chair in this arrangement. Review or regenerate the plan."
+        blocked.update(reasons)
+    return "Free chairs conflict with " + ", ".join(sorted(blocked)) + " in this arrangement."
+
+
+def _assignment_score(
+    assigned: list[int | None],
+    guests: list[_SolverGuest],
+    tables: list[_SolverTable],
+    coords: list[tuple[int, int]],
+    neighbors: list[set[int]],
+    max_manhattan: int,
+    families: list[list[int]],
+    disputes: set[tuple[int, int]],
+) -> int:
+    """Evaluate the same seating costs for a greedy fallback plan."""
+    score = 0
+    occupants: list[list[int]] = [[] for _ in tables]
+    for g, t in enumerate(assigned):
+        guest = guests[g]
+        if t is None:
+            score += _W_UNSEATED + 10_000 * (not guest.uncertain)
+            score += 20_000 * (guest.wheelchair or guest.is_senior or guest.gender == "female")
+        else:
+            occupants[t].append(g)
+            score += _warmth_cost(guest, tables[t]) + _access_cost(guest, tables[t])
+            if guest.uncertain:
+                score += 3 * (int("accessible" in tables[t].tags and not guest.wheelchair)
+                              + int("warm" in tables[t].tags and not guest.is_senior))
+    for t, members in enumerate(occupants):
+        score += _W_TABLE_USED * bool(members)
+        score += _W_ONE_EMPTY_SEAT * (tables[t].seats > 1 and len(members) == tables[t].seats - 1)
+
+    def span(members: list[int], x_weight: int = 1, y_weight: int = 1) -> int:
+        points = [coords[assigned[g]] for g in members if assigned[g] is not None]  # type: ignore[index]
+        if not points:
+            return 0
+        return (x_weight * (max(p[0] for p in points) - min(p[0] for p in points))
+                + y_weight * (max(p[1] for p in points) - min(p[1] for p in points)))
+
+    for family in families:
+        if len(family) <= 1:
+            continue
+        counts: dict[int, int] = defaultdict(int)
+        for g in family:
+            if assigned[g] is not None:
+                counts[assigned[g]] += 1  # type: ignore[index]
+        score += _W_FAMILY_SPLIT * len(counts)
+        score += _W_FAMILY_SINGLETON * sum(n == 1 for n in counts.values())
+        score += (12 if any(guests[g].is_senior for g in family) else 4) * span(family, 3, 2)
+        for a, b in combinations(family, 2):
+            ta, tb = assigned[a], assigned[b]
+            if ta is not None and tb is not None:
+                score += 3 * abs(coords[ta][0] - coords[tb][0]) + 2 * abs(coords[ta][1] - coords[tb][1])
+
+    for a, b in disputes:
+        ta, tb = assigned[a], assigned[b]
+        if ta is None or tb is None:
+            continue
+        score += _W_DISPUTE_NEIGHBOR * (tb in neighbors[ta])
+        distance = abs(coords[ta][0] - coords[tb][0]) + abs(coords[ta][1] - coords[tb][1])
+        if max_manhattan > 0:
+            score += _W_DISPUTE_DIST * max(0, max(1, round(0.75 * max_manhattan)) - distance)
+
+    protected_tables = {t for g, t in enumerate(assigned) if t is not None
+                        and guests[g].gender in {"female", None} and not guests[g].is_womenizer}
+    for g, t in enumerate(assigned):
+        if t is not None and guests[g].is_womenizer and protected_tables:
+            nearest = min(round(math.hypot((coords[t][0] - coords[j][0]) * 1.5,
+                                           coords[t][1] - coords[j][1])) for j in protected_tables)
+            score += 25 * max(0, 50 - nearest)
+
+    communities: dict[str, list[int]] = defaultdict(list)
+    languages: dict[str, list[int]] = defaultdict(list)
+    cousins: dict[str, list[int]] = defaultdict(list)
+    for g, guest in enumerate(guests):
+        if guest.community:
+            communities[guest.community].append(g)
+        for lang in guest.languages:
+            languages[lang].append(g)
+        if guest.is_cousin and guest.family_side:
+            cousins[guest.family_side].append(g)
+    for members in communities.values():
+        if len(members) > 1:
+            score += 3 * span(members) + _W_COMMUNITY_SPREAD * len({assigned[g] for g in members} - {None})
+    shared_languages = {lang: group for lang, group in languages.items() if len(group) > 1}
+    for members in shared_languages.values():
+        score += span(members) + _W_LANG_SPREAD * len({assigned[g] for g in members} - {None})
+    for g, t in enumerate(assigned):
+        shared = [shared_languages[lang] for lang in guests[g].languages if lang in shared_languages]
+        if t is not None and shared and not any(sum(assigned[o] == t for o in group) >= 2 for group in shared):
+            score += _W_LANG_ISOLATED
+    for members in cousins.values():
+        if len(members) > 1:
+            score += 8 * span(members) + 300 * len({assigned[g] for g in members} - {None})
+    return score
 
 
 class OrToolsCpSatPlanGenerator:
@@ -193,45 +528,91 @@ class OrToolsCpSatPlanGenerator:
         params = problem.get("params") or {}
         senior_age = int(settings.get("seniorAge") or 60)
         time_limit_sec = _resolve_time_limit_sec(params)
-        seed = int(params.get("seed") or 42)
+        seed = int(params["seed"]) if params.get("seed") is not None else 42
 
-        # Adapt families/members -> solver guests (deduplicating any stray duplicate member IDs)
+        # Collect any constraint-flagged womenizer IDs first
+        womenizer_constraint_ids: set[str] = set()
+        for c in problem.get("constraints") or []:
+            if c.get("type") in {"womenizer", "keep_away_from_women"}:
+                for mid in c.get("memberIds") or []:
+                    womenizer_constraint_ids.add(str(mid))
+
+        # Adapt families/members -> solver guests
         guests: list[_SolverGuest] = []
+        guest_names: list[str] = []
         family_member_indices: list[list[int]] = []
         member_idx_by_id: dict[str, int] = {}
 
         for fam_idx, fam in enumerate(problem.get("families") or []):
+            fam_name = str(fam.get("name") or "")
             members_in_fam: list[int] = []
             for m in fam.get("members") or []:
                 member_id = str(m["id"])
                 if member_id in member_idx_by_id:
                     continue
                 g_idx = len(guests)
+                name = str(m.get("name") or "")
+                age = int(m.get("age", 30))
+                relation = str(m.get("relation") or m.get("role") or "").strip().lower()
+                traits = _extract_traits(m)
+
+                is_womenizer = bool(
+                    m.get("womenizer")
+                    or m.get("isWomenizer")
+                    or m.get("is_womenizer")
+                    or member_id in womenizer_constraint_ids
+                    or traits & {"womenizer", "womanizer", "keep_away_from_women"}
+                )
+                is_cousin = bool(
+                    m.get("cousin")
+                    or m.get("isCousin")
+                    or m.get("is_cousin")
+                    or "cousin" in relation
+                    or any("cousin" in t for t in traits)
+                    or "cousin" in name.lower()
+                )
+
                 guests.append(
                     _SolverGuest(
                         member_id=member_id,
-                        family_idx=fam_idx,
-                        age=int(m.get("age", 30)),
+                        family_idx=-g_idx - 1 if re.match(r"^(bride|groom) · ", fam_name, re.I) else fam_idx,
+                        age=age,
+                        is_senior=age >= senior_age,
                         uncertain=bool(m.get("uncertain", False)),
                         wheelchair=bool(m.get("wheelchair", False)),
+                        gender=_normalize_gender(m.get("gender") or m.get("sex")),
+                        community=_extract_community(m, fam_name),
+                        languages=_extract_languages(m),
+                        is_cousin=is_cousin,
+                        is_womenizer=is_womenizer,
+                        family_side=_extract_family_side(m, fam_name),
                     )
                 )
                 member_idx_by_id[member_id] = g_idx
+                guest_names.append(name)
                 members_in_fam.append(g_idx)
-            if members_in_fam:
+            # Older imports grouped guests by side and community under these names.
+            # Those buckets do not establish a family relationship.
+            if members_in_fam and not re.match(r"^(bride|groom) · ", fam_name, re.I):
                 family_member_indices.append(members_in_fam)
 
-        # Adapt tables -> solver tables with seat capacity & position
-        tables: list[_SolverTable] = [
-            _SolverTable(
-                table_id=str(t["id"]),
-                seats=max(0, int(t.get("seats", 8))),
-                tags=frozenset(t.get("tags") or []),
-                position=_parse_position(t.get("position")),
+        # Adapt tables -> solver tables with seat capacity and position
+        tables: list[_SolverTable] = []
+        for t in problem.get("tables") or []:
+            pos = t.get("position")
+            pos_x = float(pos["x"]) if isinstance(pos, dict) and "x" in pos else None
+            pos_y = float(pos["y"]) if isinstance(pos, dict) and "y" in pos else None
+            tables.append(
+                _SolverTable(
+                    table_id=str(t["id"]),
+                    seats=max(0, int(t.get("seats", 8))),
+                    tags=frozenset(t.get("tags") or []),
+                    pos_x=pos_x,
+                    pos_y=pos_y,
+                )
             )
-            for t in (problem.get("tables") or [])
-        ]
 
+        child_mothers = _child_mothers(guests)
         if not guests or not tables:
             unseated = [g.member_id for g in guests]
             solve_ms = max(1, int((time.perf_counter() - started) * 1000))
@@ -243,9 +624,10 @@ class OrToolsCpSatPlanGenerator:
                 stale=False,
                 assignments=[],
                 unseated=unseated,
+                unseatedReasons={mid: "No tables or chairs are configured." for mid in unseated},
                 stats=PlanStats(
                     status="infeasible" if unseated else "optimal",
-                    objective=float(len(unseated) * _UNSEATED_PENALTY),
+                    objective=float(len(unseated) * _W_UNSEATED),
                     solveMs=solve_ms,
                     notes=(
                         "No tables available for guests."
@@ -255,12 +637,49 @@ class OrToolsCpSatPlanGenerator:
                 ),
             )
 
-        # Collect valid unique keep_apart pairs
-        keep_apart_pairs: list[tuple[int, int]] = []
-        keep_apart_adj: dict[int, set[int]] = defaultdict(set)
-        seen_pairs: set[tuple[int, int]] = set()
+        model = cp_model.CpModel()
+        num_guests = len(guests)
+        num_tables = len(tables)
+        total_seats = sum(table.seats for table in tables)
+        require_all_seated = num_guests <= total_seats
+        # Missing family information should not exclude a guest from the plan.
+        # Pair children when an eligible family member is recorded.
+        unverified_children = sum(
+            guest.age < 10 and g not in child_mothers for g, guest in enumerate(guests)
+        )
+        accessible_seats = sum(table.seats for table in tables if "accessible" in table.tags)
+        wheelchair_count = sum(guest.wheelchair for guest in guests)
+        access_shortage = max(0, wheelchair_count - accessible_seats)
+        coords, neighbors, max_manhattan = _compute_table_layout(tables)
+
+        x = [
+            [model.new_bool_var(f"x_{g}_{t}") for t in range(num_tables)]
+            for g in range(num_guests)
+        ]
+        unseated_vars = [model.new_bool_var(f"u_{g}") for g in range(num_guests)]
+
+        # 1. Each guest is seated at exactly one table or marked unseated
+        for g in range(num_guests):
+            model.add(sum(x[g][t] for t in range(num_tables)) + unseated_vars[g] == 1)
+            if require_all_seated:
+                model.add(unseated_vars[g] == 0)
+
+        # A seated child must share a table with at least one eligible woman
+        # from the same family. One adult can accompany multiple children.
+        for child, mothers in child_mothers.items():
+            for t in range(num_tables):
+                model.add(x[child][t] <= sum(x[m][t] for m in mothers))
+
+        # 2. Table seat capacity
+        for t in range(num_tables):
+            model.add(sum(x[g][t] for g in range(num_guests)) <= tables[t].seats)
+
+        objective_terms: list[cp_model.LinearExpr] = []
+
+        # 3. Hard keep_apart / dispute constraints + distance enforcement across tables
+        dispute_pairs: set[tuple[int, int]] = set()
         for c in problem.get("constraints") or []:
-            if c.get("type") == "keep_apart":
+            if c.get("type") in {"keep_apart", "dispute"}:
                 pair = c.get("memberIds") or []
                 if len(pair) == 2:
                     a_id, b_id = str(pair[0]), str(pair[1])
@@ -268,123 +687,314 @@ class OrToolsCpSatPlanGenerator:
                         ga = member_idx_by_id[a_id]
                         gb = member_idx_by_id[b_id]
                         if ga != gb:
-                            canon = (min(ga, gb), max(ga, gb))
-                            if canon not in seen_pairs:
-                                seen_pairs.add(canon)
-                                keep_apart_pairs.append(canon)
-                                keep_apart_adj[ga].add(gb)
-                                keep_apart_adj[gb].add(ga)
+                            dispute_pairs.add((min(ga, gb), max(ga, gb)))
 
-        # Fast greedy warm-start (used both as CP-SAT hint and timeout fallback)
-        greedy_assigned, greedy_unseated = _greedy_warm_start(
-            guests, tables, family_member_indices, keep_apart_adj, senior_age
-        )
+        guest_coord_cache: dict[int, tuple[cp_model.LinearExpr, cp_model.LinearExpr]] = {}
 
-        model = cp_model.CpModel()
-        num_guests = len(guests)
-        num_tables = len(tables)
+        def _guest_coords(g_idx: int) -> tuple[cp_model.LinearExpr, cp_model.LinearExpr]:
+            if g_idx not in guest_coord_cache:
+                gx = sum(coords[t][0] * x[g_idx][t] for t in range(num_tables))
+                gy = sum(coords[t][1] * x[g_idx][t] for t in range(num_tables))
+                guest_coord_cache[g_idx] = (gx, gy)
+            return guest_coord_cache[g_idx]
 
-        x = [
-            [model.new_bool_var(f"x_{g}_{t}") for t in range(num_tables)]
-            for g in range(num_guests)
-        ]
-        unseated_vars = [model.new_bool_var(f"u_{g}") for g in range(num_guests)]
-        table_used = [model.new_bool_var(f"used_{t}") for t in range(num_tables)]
-
-        # Seed warm-start hints
-        for g in range(num_guests):
-            hint_t = greedy_assigned.get(g)
-            model.add_hint(unseated_vars[g], 1 if hint_t is None else 0)
-            for t in range(num_tables):
-                model.add_hint(x[g][t], 1 if hint_t == t else 0)
-
-        # 1. Each guest is seated at exactly one table or marked unseated
-        for g in range(num_guests):
-            model.add(sum(x[g][t] for t in range(num_tables)) + unseated_vars[g] == 1)
-
-        # 2. Table seat capacity + used-table indicator
-        for t in range(num_tables):
-            occ_sum = sum(x[g][t] for g in range(num_guests))
-            model.add(occ_sum <= tables[t].seats)
-            model.add(occ_sum <= tables[t].seats * table_used[t])
-            if tables[t].seats > 0:
-                model.add(occ_sum >= table_used[t])
-
-        # 3. Symmetry breaking across identical tables (same seats, tags, and no distinct position)
-        identical_groups: dict[tuple[int, frozenset[str], tuple[float, float] | None], list[int]] = defaultdict(list)
-        for t_idx, table in enumerate(tables):
-            identical_groups[(table.seats, table.tags, table.position)].append(t_idx)
-        for group in identical_groups.values():
-            if len(group) > 1:
-                for idx in range(len(group) - 1):
-                    t_prev, t_curr = group[idx], group[idx + 1]
-                    model.add(
-                        sum(x[g][t_prev] for g in range(num_guests))
-                        >= sum(x[g][t_curr] for g in range(num_guests))
-                    )
-
-        # 4. Hard keep_apart constraints
-        for ga, gb in keep_apart_pairs:
+        for p_idx, (ga, gb) in enumerate(sorted(dispute_pairs)):
             for t in range(num_tables):
                 model.add(x[ga][t] + x[gb][t] <= 1)
 
-        # 5. Objective: unseated >> wheelchair >> family unity/singletons >> senior >> table fill
-        objective_terms: list[cp_model.LinearExpr] = []
+            if num_tables >= 2:
+                for t1 in range(num_tables):
+                    if neighbors[t1]:
+                        adj_pen = model.new_bool_var(f"disp_adj_{p_idx}_{t1}")
+                        model.add(
+                            x[ga][t1] + sum(x[gb][t2] for t2 in neighbors[t1]) - 1 <= adj_pen
+                        )
+                        objective_terms.append(_W_DISPUTE_NEIGHBOR * adj_pen)
+
+                if max_manhattan > 0:
+                    gx_a, gy_a = _guest_coords(ga)
+                    gx_b, gy_b = _guest_coords(gb)
+                    dx = model.new_int_var(0, 100, f"disp_dx_{p_idx}")
+                    dy = model.new_int_var(0, 100, f"disp_dy_{p_idx}")
+                    model.add_abs_equality(dx, gx_a - gx_b)
+                    model.add_abs_equality(dy, gy_a - gy_b)
+                    d_target = max(1, round(0.75 * max_manhattan))
+                    shortfall = model.new_int_var(0, d_target, f"disp_short_{p_idx}")
+                    model.add(
+                        shortfall
+                        >= d_target * (1 - unseated_vars[ga] - unseated_vars[gb]) - (dx + dy)
+                    )
+                    objective_terms.append(_W_DISPUTE_DIST * shortfall)
+
+        # 4. Explicit separation requests prohibit sharing or neighboring tables.
+        # Guests without a recorded gender are protected conservatively.
+        protected = [
+            g for g, guest in enumerate(guests)
+            if guest.gender in {"female", None} and not guest.is_womenizer
+        ]
+        separated = [g for g, guest in enumerate(guests) if guest.is_womenizer]
+        if protected and separated:
+            has_protected = [model.new_bool_var(f"protected_{t}") for t in range(num_tables)]
+            for t in range(num_tables):
+                model.add_max_equality(has_protected[t], [x[g][t] for g in protected])
+
+            for t in range(num_tables):
+                for other in sorted({t} | neighbors[t]):
+                    for g in separated:
+                        model.add(x[g][t] + has_protected[other] <= 1)
+
+                # Prefer greater distance from the nearest protected table.
+                distances = [
+                    round(math.hypot((coords[t][0] - coords[j][0]) * 1.5,
+                                     coords[t][1] - coords[j][1]))
+                    for j in range(num_tables)
+                ]
+                nearest = model.new_int_var(0, 200, f"nearest_protected_{t}")
+                model.add_min_equality(nearest, [
+                    200 - (200 - min(200, distances[j])) * has_protected[j]
+                    for j in range(num_tables)
+                ])
+                for g in separated:
+                    short = model.new_int_var(0, 50, f"separation_short_{g}_{t}")
+                    model.add(short >= 50 - nearest - 200 * (1 - x[g][t]))
+                    objective_terms.append(25 * short)
+
+        # 5. Prefer accessible seats for wheelchair users and warm seats for seniors.
         for g, guest in enumerate(guests):
-            objective_terms.append(_UNSEATED_PENALTY * unseated_vars[g])
-            w_pen = (
-                _WHEELCHAIR_UNCERTAIN_PENALTY
-                if guest.uncertain
-                else _WHEELCHAIR_CONFIRMED_PENALTY
-            )
-            s_pen = (
-                _SENIOR_UNCERTAIN_PENALTY
-                if guest.uncertain
-                else _SENIOR_CONFIRMED_PENALTY
-            )
+            objective_terms.append(_W_UNSEATED * unseated_vars[g])
+            if not guest.uncertain:
+                objective_terms.append(10_000 * unseated_vars[g])
+            if guest.wheelchair or guest.is_senior or guest.gender == "female":
+                objective_terms.append(20_000 * unseated_vars[g])
             for t, table in enumerate(tables):
-                if guest.wheelchair and "accessible" not in table.tags:
-                    objective_terms.append(w_pen * x[g][t])
-                if guest.age >= senior_age and "warm" not in table.tags:
-                    objective_terms.append(s_pen * x[g][t])
+                if not _table_eligible(guest, table):
+                    model.add(x[g][t] == 0)
+                warmth_cost = _warmth_cost(guest, table) + _access_cost(guest, table)
+                if warmth_cost:
+                    objective_terms.append(warmth_cost * x[g][t])
+                if guest.uncertain:
+                    waste = int("accessible" in table.tags and not guest.wheelchair)
+                    waste += int("warm" in table.tags and not guest.is_senior)
+                    if waste:
+                        objective_terms.append(3 * waste * x[g][t])
 
-        for t in range(num_tables):
-            objective_terms.append(_TABLE_USED_PENALTY * table_used[t])
+        # Prefer using fewer tables and avoid leaving one empty seat when possible.
+        for t, table in enumerate(tables):
+            load = sum(x[g][t] for g in range(num_guests))
+            used = model.new_bool_var(f"table_used_{t}")
+            model.add(load >= 1).only_enforce_if(used)
+            model.add(load == 0).only_enforce_if(used.Not())
+            objective_terms.append(_W_TABLE_USED * used)
+            if table.seats > 1:
+                one_empty = model.new_bool_var(f"one_empty_{t}")
+                model.add(load == table.seats - 1).only_enforce_if(one_empty)
+                model.add(load != table.seats - 1).only_enforce_if(one_empty.Not())
+                objective_terms.append(_W_ONE_EMPTY_SEAT * one_empty)
 
-        # Family unity, singleton avoidance, and nearby-table proximity for split families
-        use_proximity = num_tables <= _MAX_TABLES_FOR_PAIRWISE_PROXIMITY and any(
-            t.position is not None for t in tables
-        )
-        for fam_members in family_member_indices:
+        # 6. Prefer whole families at one table. Split them when capacity requires it.
+        preferred_groups: list[list[int]] = []
+        near_pairs: set[tuple[int, int]] = set()
+        for f_idx, fam_members in enumerate(family_member_indices):
             if len(fam_members) <= 1:
                 continue
-            fam_at_tables: list[cp_model.IntVar] = []
+            member_set = set(fam_members)
+            has_conflict = any(a in member_set and b in member_set for a, b in dispute_pairs)
+            has_conflict |= any(guests[g].is_womenizer for g in fam_members) and any(
+                guests[g].gender in {"female", None} and not guests[g].is_womenizer
+                for g in fam_members
+            )
+            if not has_conflict and any(
+                table.seats >= len(fam_members) and all(
+                    _table_eligible(guests[g], table)
+                    for g in fam_members
+                ) for table in tables
+            ):
+                preferred_groups.append(fam_members)
+
             for t in range(num_tables):
-                fam_at_t = model.new_bool_var(f"fam_{fam_members[0]}_{t}")
-                fam_cnt = sum(x[g][t] for g in fam_members)
-                model.add(fam_cnt <= len(fam_members) * fam_at_t)
-                model.add(fam_cnt >= fam_at_t)
-                objective_terms.append(_FAMILY_TABLE_SPLIT_PENALTY * fam_at_t)
-                fam_at_tables.append(fam_at_t)
+                used = model.new_bool_var(f"family_{f_idx}_{t}")
+                model.add_max_equality(used, [x[g][t] for g in fam_members])
+                objective_terms.append(_W_FAMILY_SPLIT * used)
+                singleton = model.new_bool_var(f"family_singleton_{f_idx}_{t}")
+                count = sum(x[g][t] for g in fam_members)
+                model.add(count == 1).only_enforce_if(singleton)
+                model.add(count != 1).only_enforce_if(singleton.Not())
+                objective_terms.append(_W_FAMILY_SINGLETON * singleton)
 
-                # Penalize isolating a single member of a multi-person family at a table
-                solo_t = model.new_bool_var(f"solo_{fam_members[0]}_{t}")
-                # If fam_cnt == 1 then solo_t must be 1: fam_cnt >= 2 * fam_at_t - solo_t
-                model.add(fam_cnt + solo_t >= 2 * fam_at_t)
-                objective_terms.append(_FAMILY_SINGLETON_PENALTY * solo_t)
-
-            if use_proximity:
-                for t1 in range(num_tables):
-                    if tables[t1].position is None:
+            for senior in (g for g in fam_members if guests[g].is_senior):
+                for relative in fam_members:
+                    pair = (min(senior, relative), max(senior, relative))
+                    if senior == relative or pair in dispute_pairs or pair in near_pairs:
                         continue
-                    for t2 in range(t1 + 1, num_tables):
-                        dist = _table_distance(tables[t1], tables[t2])
-                        if dist <= 0.0:
-                            continue
-                        weight = max(1, int(round(dist * _PROXIMITY_WEIGHT)))
-                        both = model.new_bool_var(f"prox_{fam_members[0]}_{t1}_{t2}")
-                        model.add(both >= fam_at_tables[t1] + fam_at_tables[t2] - 1)
-                        objective_terms.append(weight * both)
+                    if (guests[senior].is_womenizer and guests[relative].gender in {"female", None}) or (
+                        guests[relative].is_womenizer and guests[senior].gender in {"female", None}
+                    ):
+                        continue
+                    near_pairs.add(pair)
+                    for t in range(num_tables):
+                        far = [j for j in range(num_tables) if j != t and j not in neighbors[t]]
+                        if far:
+                            model.add(x[senior][t] + sum(x[relative][j] for j in far) <= 1)
+
+            # Penalize both the overall spread and the distance of each seated pair.
+            min_x = model.new_int_var(0, 100, f"family_min_x_{f_idx}")
+            max_x = model.new_int_var(0, 100, f"family_max_x_{f_idx}")
+            min_y = model.new_int_var(0, 100, f"family_min_y_{f_idx}")
+            max_y = model.new_int_var(0, 100, f"family_max_y_{f_idx}")
+            for g in fam_members:
+                gx, gy = _guest_coords(g)
+                model.add(max_x >= gx)
+                model.add(max_y >= gy)
+                model.add(min_x <= gx + 100 * unseated_vars[g])
+                model.add(min_y <= gy + 100 * unseated_vars[g])
+            model.add(max_x >= min_x)
+            model.add(max_y >= min_y)
+            spread_weight = 12 if any(guests[g].is_senior for g in fam_members) else 4
+            objective_terms.append(spread_weight * (3 * (max_x - min_x) + 2 * (max_y - min_y)))
+            for a, b in combinations(fam_members, 2):
+                ax, ay = _guest_coords(a)
+                bx, by = _guest_coords(b)
+                dx = model.new_int_var(0, 100, f"family_dx_{a}_{b}")
+                dy = model.new_int_var(0, 100, f"family_dy_{a}_{b}")
+                model.add_abs_equality(dx, ax - bx)
+                model.add_abs_equality(dy, ay - by)
+                distance = model.new_int_var(0, 500, f"family_distance_{a}_{b}")
+                model.add(distance == 3 * dx + 2 * dy).only_enforce_if(
+                    [unseated_vars[a].Not(), unseated_vars[b].Not()]
+                )
+                model.add(distance == 0).only_enforce_if(unseated_vars[a])
+                model.add(distance == 0).only_enforce_if(unseated_vars[b])
+                objective_terms.append(distance)
+
+        def add_group_spread(members: list[int], label: str, weight: int) -> None:
+            if len(members) < 2:
+                return
+            low_x = model.new_int_var(0, 100, f"{label}_low_x")
+            high_x = model.new_int_var(0, 100, f"{label}_high_x")
+            low_y = model.new_int_var(0, 100, f"{label}_low_y")
+            high_y = model.new_int_var(0, 100, f"{label}_high_y")
+            for g in members:
+                gx, gy = _guest_coords(g)
+                model.add(low_x <= gx + 100 * unseated_vars[g])
+                model.add(low_y <= gy + 100 * unseated_vars[g])
+                model.add(high_x >= gx)
+                model.add(high_y >= gy)
+            model.add(high_x >= low_x)
+            model.add(high_y >= low_y)
+            objective_terms.append(weight * (high_x - low_x + high_y - low_y))
+
+        # 7. Prefer shared communities, languages and cousins on the same side.
+        by_community: dict[str, list[int]] = defaultdict(list)
+        by_language: dict[str, list[int]] = defaultdict(list)
+        cousins_by_side: dict[str, list[int]] = defaultdict(list)
+
+        for g, guest in enumerate(guests):
+            if guest.community:
+                by_community[guest.community].append(g)
+            for lang in sorted(guest.languages):
+                by_language[lang].append(g)
+            if guest.is_cousin and guest.family_side:
+                cousins_by_side[guest.family_side].append(g)
+
+        for comm_idx, (_comm, members) in enumerate(by_community.items()):
+            if len(members) < 2:
+                continue
+            add_group_spread(members, f"community_{comm_idx}", 3)
+            for t in range(num_tables):
+                comm_at_t = model.new_bool_var(f"comm_{comm_idx}_{t}")
+                for g in members:
+                    model.add(x[g][t] <= comm_at_t)
+                model.add(
+                    sum(x[g][t] for g in members)
+                    <= min(len(members), tables[t].seats) * comm_at_t
+                )
+                objective_terms.append(_W_COMMUNITY_SPREAD * comm_at_t)
+
+        lang_ge2: dict[str, list[cp_model.IntVar]] = {}
+        for lang_idx, (lang, speakers) in enumerate(by_language.items()):
+            if len(speakers) < 2:
+                continue
+            add_group_spread(speakers, f"language_{lang_idx}", 1)
+            ge2_per_table: list[cp_model.IntVar] = []
+            for t in range(num_tables):
+                max_lang_t = min(len(speakers), tables[t].seats)
+                l_cnt = sum(x[g][t] for g in speakers)
+
+                lang_at_t = model.new_bool_var(f"lang_{lang_idx}_{t}")
+                for g in speakers:
+                    model.add(x[g][t] <= lang_at_t)
+                model.add(l_cnt <= max_lang_t * lang_at_t)
+                objective_terms.append(_W_LANG_SPREAD * lang_at_t)
+
+                ge2 = model.new_bool_var(f"lge2_{lang_idx}_{t}")
+                model.add(l_cnt >= 2 * ge2)
+                ge2_per_table.append(ge2)
+            lang_ge2[lang] = ge2_per_table
+
+        for g, guest in enumerate(guests):
+            shared_langs = [lang for lang in sorted(guest.languages) if lang in lang_ge2]
+            if not shared_langs:
+                continue
+            for t in range(num_tables):
+                iso = model.new_bool_var(f"lang_iso_{g}_{t}")
+                model.add(x[g][t] - sum(lang_ge2[lang][t] for lang in shared_langs) <= iso)
+                objective_terms.append(_W_LANG_ISOLATED * iso)
+
+        for side, cousins in cousins_by_side.items():
+            if len(cousins) < 2:
+                continue
+            add_group_spread(cousins, f"cousins_{side}", 8)
+            for t in range(num_tables):
+                used = model.new_bool_var(f"cousins_{side}_{t}")
+                model.add_max_equality(used, [x[g][t] for g in cousins])
+                objective_terms.append(300 * used)
+
+        # Only tables with identical effects on the model may be exchanged.
+        # Position and adjacency matter whenever a spatial rule is active.
+        spatial_rules = bool(
+            dispute_pairs or (protected and separated)
+            or any(len(group) > 1 for group in family_member_indices)
+            or any(len(group) > 1 for group in by_community.values())
+            or any(len(group) > 1 for group in by_language.values())
+            or any(len(group) > 1 for group in cousins_by_side.values())
+        )
+        equivalent: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+        for t, table in enumerate(tables):
+            location = (coords[t], frozenset(neighbors[t] | {t})) if spatial_rules else None
+            equivalent[(table.seats, table.tags, location)].append(t)
+        interchangeable = [group for group in equivalent.values() if len(group) > 1]
+        for group in interchangeable:
+            for a, b in zip(group, group[1:]):
+                model.add(sum(x[g][a] for g in range(num_guests)) >=
+                          sum(x[g][b] for g in range(num_guests)))
+
+        dispute_adj: dict[int, set[int]] = defaultdict(set)
+        for ga, gb in dispute_pairs:
+            dispute_adj[ga].add(gb)
+            dispute_adj[gb].add(ga)
+        near_adj: dict[int, set[int]] = defaultdict(set)
+        for ga, gb in near_pairs:
+            near_adj[ga].add(gb)
+            near_adj[gb].add(ga)
+
+        greedy_tables = _build_greedy_assignment(
+            guests, tables, coords, neighbors, dispute_adj, near_adj, preferred_groups, child_mothers
+        )
+        # Canonicalize equivalent tables so the hint also satisfies load ordering.
+        for group in interchangeable:
+            by_load = sorted(group, key=lambda t: (-greedy_tables.count(t), t))
+            remap = dict(zip(by_load, group))
+            greedy_tables = [remap.get(t, t) if t is not None else None for t in greedy_tables]
+        if not _valid_assignment(
+            greedy_tables, guests, tables, neighbors, dispute_pairs, near_pairs, child_mothers
+        ):
+            raise RuntimeError("Greedy seating violated a hard constraint.")
+        greedy_complete = all(table is not None for table in greedy_tables)
+        hint_tables = greedy_tables if not require_all_seated or greedy_complete else []
+        for g, chosen_t in enumerate(hint_tables):
+            model.add_hint(unseated_vars[g], int(chosen_t is None))
+            for t in range(num_tables):
+                model.add_hint(x[g][t], int(t == chosen_t))
 
         model.minimize(sum(objective_terms))
 
@@ -393,66 +1003,119 @@ class OrToolsCpSatPlanGenerator:
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = remaining_budget_sec
         solver.parameters.random_seed = seed
-        solver.parameters.num_search_workers = 1
+        try:
+            workers = int(os.environ.get("SOLVER_WORKERS", "1"))
+        except ValueError:
+            workers = 1
+        solver.parameters.num_search_workers = min(8, max(1, workers))
         solve_status = solver.solve(model)
 
-        assignments: list[PlanAssignment] = []
-        unseated: list[str] = []
-        used_fallback = False
-
         if solve_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            for g, guest in enumerate(guests):
-                if solver.value(unseated_vars[g]) == 1:
-                    unseated.append(guest.member_id)
-                else:
-                    for t, table in enumerate(tables):
-                        if solver.value(x[g][t]) == 1:
-                            assignments.append(
-                                PlanAssignment(
-                                    memberId=guest.member_id,
-                                    tableId=table.table_id,
-                                    tentative=guest.uncertain,
-                                )
-                            )
-                            break
-            status_str = (
-                "infeasible"
-                if unseated
-                else ("optimal" if solve_status == cp_model.OPTIMAL else "feasible")
+            chosen = [
+                next((t for t in range(num_tables) if solver.value(x[g][t])), None)
+                for g in range(num_guests)
+            ]
+            chosen_score = _assignment_score(
+                chosen, guests, tables, coords, neighbors, max_manhattan,
+                family_member_indices, dispute_pairs,
             )
-            objective_val = round(float(solver.objective_value), 2)
+            greedy_score = _assignment_score(
+                greedy_tables, guests, tables, coords, neighbors, max_manhattan,
+                family_member_indices, dispute_pairs,
+            )
+            use_greedy = (
+                solve_status == cp_model.FEASIBLE and greedy_score < chosen_score
+                and (not require_all_seated or greedy_complete)
+            )
+            if use_greedy:
+                chosen, chosen_score = greedy_tables, greedy_score
+            status_str = "optimal" if solve_status == cp_model.OPTIMAL else "feasible"
+        elif solve_status == cp_model.UNKNOWN:
+            if require_all_seated and not greedy_complete:
+                raise SeatingSearchTimeoutError(
+                    "The solver reached its time limit before finding a complete seating plan. "
+                    "Review accessibility and separation rules or increase the solver time limit."
+                )
+            chosen = greedy_tables
+            chosen_score = _assignment_score(
+                chosen, guests, tables, coords, neighbors, max_manhattan,
+                family_member_indices, dispute_pairs,
+            )
+            use_greedy = True
+            status_str = "feasible"
+        elif solve_status == cp_model.INFEASIBLE and require_all_seated:
+            raise SeatingConstraintsError(
+                "There are enough chairs overall, but accessibility, child pairing or separation "
+                "rules prevent seating everyone. Review the family groups and table settings."
+            )
         else:
-            # Fallback to greedy warm-start so timeout never returns 100% unseated
-            used_fallback = True
-            for g, guest in enumerate(guests):
-                t_idx = greedy_assigned.get(g)
-                if t_idx is not None:
-                    assignments.append(
-                        PlanAssignment(
-                            memberId=guest.member_id,
-                            tableId=tables[t_idx].table_id,
-                            tentative=guest.uncertain,
-                        )
-                    )
-                else:
-                    unseated.append(guest.member_id)
-            status_str = "infeasible" if unseated else "feasible"
-            objective_val = float(len(unseated) * _UNSEATED_PENALTY)
+            raise RuntimeError(f"CP-SAT failed to solve the seating model: {solver.status_name(solve_status)}")
+
+        assignments = [
+            PlanAssignment(memberId=guest.member_id, tableId=tables[t].table_id, tentative=guest.uncertain)
+            for guest, t in zip(guests, chosen) if t is not None
+        ]
+        unseated = [guest.member_id for guest, t in zip(guests, chosen) if t is None]
+        objective_val = float(chosen_score)
 
         solve_ms = max(1, int((time.perf_counter() - started) * 1000))
-        notes = (
-            f"CP-SAT ({status_str}): seated {len(assignments)} guest(s) across {num_tables} table(s)."
-            + (
-                " Used greedy fallback after solver time limit."
-                if used_fallback
-                else (
-                    " Stopped at time limit with best feasible plan."
-                    if solve_status == cp_model.FEASIBLE
-                    else ""
-                )
+        notes = f"Seated {len(assignments)} guest(s) across {num_tables} table(s)."
+        if access_shortage:
+            notes += (
+                f" Accessible tables are short by {access_shortage} seat(s). "
+                "Mark physically accessible tables in Setup and regenerate."
             )
-            + (f" {len(unseated)} unseated." if unseated else "")
+        inaccessible_assignments = sum(
+            guest.wheelchair and t is not None and "accessible" not in tables[t].tags
+            for guest, t in zip(guests, chosen)
         )
+        if inaccessible_assignments:
+            notes += (
+                f" {inaccessible_assignments} wheelchair user(s) are seated at tables without "
+                "the accessible tag. Review access arrangements."
+            )
+        if unverified_children:
+            notes += (
+                f" {unverified_children} child(ren) have no recorded female family member over 20. "
+                "Review their family groups to confirm accompanying adults."
+            )
+        accessible_without_warmth = sum(
+            guest.wheelchair and guest.is_senior and t is not None
+            and "accessible" in tables[t].tags and "warm" not in tables[t].tags
+            for guest, t in zip(guests, chosen)
+        )
+        if accessible_without_warmth:
+            notes += (
+                f" {accessible_without_warmth} senior wheelchair user(s) seated at accessible tables"
+                " without the warm tag."
+            )
+        if use_greedy:
+            notes += (
+                " Used the greedy fallback after the solver reached its limit."
+                if solve_status == cp_model.UNKNOWN
+                else " The greedy plan scored better than the solver's current plan."
+            )
+        elif solve_status == cp_model.FEASIBLE:
+            notes += " Solver stopped with a feasible plan before proving optimality."
+        if unseated:
+            notes += f" {len(unseated)} unseated."
+        if unseated:
+            unseated_ids = set(unseated)
+            missing_children = sum(guests[g].member_id in unseated_ids for g in child_mothers)
+            if missing_children:
+                notes += (
+                    f" {missing_children} child(ren) could not be seated with a female family member"
+                    " over 20. Check family groups and table capacity."
+                )
+            missing_warm = sum(g.is_senior and g.member_id in unseated_ids for g in guests)
+            missing_access = sum(g.wheelchair and g.member_id in unseated_ids for g in guests)
+            if missing_warm or missing_access:
+                notes += (
+                    f" Unseated guests include {missing_warm} seniors and {missing_access} wheelchair users."
+                    " Review total capacity and separation requests."
+                )
+            if any(g.is_womenizer and g.member_id in unseated_ids for g in guests):
+                notes += " A guest with a separation request could not be seated safely."
 
         return Plan(
             id=f"p_{secrets.token_hex(4)}",
@@ -462,6 +1125,12 @@ class OrToolsCpSatPlanGenerator:
             stale=False,
             assignments=assignments,
             unseated=unseated,
+            unseatedReasons={
+                guests[g].member_id: _unseated_reason(
+                    g, chosen, guests, tables, neighbors, dispute_pairs, near_pairs, child_mothers
+                )
+                for g, table in enumerate(chosen) if table is None
+            },
             stats=PlanStats(
                 status=status_str,
                 objective=objective_val,
