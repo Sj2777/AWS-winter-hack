@@ -16,10 +16,11 @@ from app.api.readiness import router as readiness_router
 from app.api.setup import router as setup_router
 from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings, get_settings
+from app.domain.services.seed_sample4 import seed_sample_event_4
 from app.errors import register_exception_handlers
 from app.logging import RequestLoggingMiddleware, configure_logging
 from app.middleware import RequestSizeLimitMiddleware
-from app.plans import NotAvailableGenerator
+from app.plans import OrToolsCpSatPlanGenerator
 from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
 from app.storage.memory import InMemoryBlueprintStorage
@@ -45,7 +46,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if resolved_settings.blueprints_bucket
         else InMemoryBlueprintStorage()
     )
-    application.state.plan_generator = NotAvailableGenerator()
+    application.state.plan_generator = OrToolsCpSatPlanGenerator()
+    if (
+        resolved_settings.env == "local"
+        and resolved_settings.auth_mode == "dev"
+        and not resolved_settings.table_name
+    ):
+        seed_sample_event_4(
+            application.state.event_repo,
+            application.state.plan_generator,
+            resolved_settings,
+        )
     application.state.jwt_verifier = (
         CognitoJwtVerifier(
             issuer=resolved_settings.cognito_issuer,

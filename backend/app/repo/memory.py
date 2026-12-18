@@ -6,7 +6,7 @@ import copy
 import datetime as dt
 from typing import Any
 
-from app.domain.models import Blueprint, Event, EventSummary
+from app.domain.models import Blueprint, Event, EventSummary, Plan
 from app.errors import LimitExceededError, NotFoundError, RevisionConflictError
 from app.repo.base import UNSET, StoredEvent, _UnsetType
 from app.repo.dynamodb import (
@@ -21,6 +21,7 @@ class InMemoryEventRepository:
 
     def __init__(self) -> None:
         self._events: dict[str, StoredEvent] = {}
+        self._plans: dict[str, Plan] = {}
 
     def create(self, user_id: str, event: Event) -> Event:
         if event.id in self._events:
@@ -131,4 +132,18 @@ class InMemoryEventRepository:
         return copy.deepcopy(updated_event)
 
     def delete(self, event_id: str) -> bool:
+        self._plans.pop(event_id, None)
         return self._events.pop(event_id, None) is not None
+
+    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+        if event_id not in self._events:
+            raise NotFoundError("Event not found.")
+        stored_plan = copy.deepcopy(plan)
+        self._plans[event_id] = stored_plan
+        return copy.deepcopy(stored_plan)
+
+    def get_latest_plan(self, event_id: str) -> Plan | None:
+        plan = self._plans.get(event_id)
+        if plan is None:
+            return None
+        return copy.deepcopy(plan)

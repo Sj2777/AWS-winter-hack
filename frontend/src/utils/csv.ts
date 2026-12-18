@@ -1,7 +1,7 @@
-export const GUESTS_CSV_TEMPLATE = `family,name,age,uncertain,wheelchair
-Sharma,Ramesh Sharma,72,yes,no
-Sharma,Anita Sharma,45,no,no
-Verma,Deepak Verma,38,no,no
+export const GUESTS_CSV_TEMPLATE = `Full Name,Family Side,Age Group,RSVP Status,Mobility Need
+Ramesh Sharma,bride,senior,confirmed,none
+Anita Sharma,bride,adult,uncertain,none
+Deepak Verma,groom,adult,confirmed,wheelchair
 `;
 
 export function downloadGuestsCsvTemplate(): void {

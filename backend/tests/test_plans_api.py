@@ -105,28 +105,39 @@ def test_post_and_get_latest_plans_auth_ownership_and_responses() -> None:
         assert r_get.status_code == 404
         _validate_openapi_schema("ErrorResponse", r_get.json())
 
-    # Owner POST /plans -> 501 plan_generation_unavailable
-    gen_resp = client.post(f"/api/v1/events/{event_id}/plans", headers=headers_a)
-    assert gen_resp.status_code == 501
-    _validate_openapi_schema("ErrorResponse", gen_resp.json())
-    assert gen_resp.json()["error"]["code"] == "plan_generation_unavailable"
-    assert gen_resp.json()["error"]["details"] == {}
-
-    # Owner GET /plans/latest -> 200 {"plan": null}
-    latest_resp = client.get(f"/api/v1/events/{event_id}/plans/latest", headers=headers_a)
-    assert latest_resp.status_code == 200
+    # Owner GET /plans/latest -> 200 {"plan": null} before generation
+    latest_before = client.get(f"/api/v1/events/{event_id}/plans/latest", headers=headers_a)
+    assert latest_before.status_code == 200
     expected_none = json.loads((EXAMPLES_DIR / "plan-latest-none.json").read_text(encoding="utf-8"))
-    assert latest_resp.json() == expected_none
-    _validate_openapi_schema("LatestPlanResponse", latest_resp.json())
+    assert latest_before.json() == expected_none
+    _validate_openapi_schema("LatestPlanResponse", latest_before.json())
 
-    # If a plan is present, GET /plans/latest computes stale from basedOnRevision != event.revision
-    app.state.latest_plan = _make_sample_plan(event_id=event_id, based_on_revision=0)
+    # Owner POST /plans -> 200 Plan
+    gen_resp = client.post(f"/api/v1/events/{event_id}/plans", headers=headers_a)
+    assert gen_resp.status_code == 200
+    plan_payload = gen_resp.json()
+    _validate_openapi_schema("Plan", plan_payload)
+    assert plan_payload["eventId"] == event_id
+    assert plan_payload["version"] == 1
+    assert plan_payload["stale"] is False
+
+    # Owner GET /plans/latest -> 200 persisted plan with stale=False
     with_plan = client.get(f"/api/v1/events/{event_id}/plans/latest", headers=headers_a)
     assert with_plan.status_code == 200
     _validate_openapi_schema("LatestPlanResponse", with_plan.json())
+    assert with_plan.json()["plan"]["id"] == plan_payload["id"]
     assert with_plan.json()["plan"]["stale"] is False
 
-    app.state.latest_plan = _make_sample_plan(event_id=event_id, based_on_revision=99)
+    # Updating event inputs bumps revision -> GET /plans/latest reports stale=True
+    setup_resp = client.put(
+        f"/api/v1/events/{event_id}/setup",
+        headers={**headers_a, "If-Match": "0"},
+        json={
+            "settings": {"expectedGuests": 10, "defaultSeatsPerTable": 10},
+            "tables": [],
+        },
+    )
+    assert setup_resp.status_code == 200
     with_stale_plan = client.get(f"/api/v1/events/{event_id}/plans/latest", headers=headers_a)
     assert with_stale_plan.status_code == 200
     _validate_openapi_schema("LatestPlanResponse", with_stale_plan.json())

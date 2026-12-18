@@ -136,8 +136,8 @@ Resources:
       PackageType: Image
       Architectures:
         - x86_64
-      MemorySize: 512
-      Timeout: 15
+      MemorySize: 1024
+      Timeout: 30
       ReservedConcurrentExecutions: !If
         - HasReservedConcurrency
         - !Ref ReservedConcurrency

@@ -1,5 +1,6 @@
 import type { Family, ImportIssue, ImportPreviewResponse } from '../api/client';
 import { LIMITS } from '../config/env';
+import { AGE_GROUP_TO_AGE, normalizeHeaderName } from '../utils/excelGuests';
 import { generateId } from '../utils/ids';
 
 const TRUE_VALUES = new Set(['yes', 'true', 'y', '1']);
@@ -63,6 +64,41 @@ function parseBool(raw: string): boolean | null {
   return null;
 }
 
+function parseAgeOrGroup(ageStr: string, ageGroupStr: string): number | null {
+  if (ageStr) {
+    const parsed = /^-?\d+$/.test(ageStr) ? Number(ageStr) : NaN;
+    if (Number.isInteger(parsed) && parsed >= LIMITS.MIN_AGE && parsed <= LIMITS.MAX_AGE) {
+      return parsed;
+    }
+    return null;
+  }
+  const normalized = ageGroupStr.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!normalized) return 35;
+  if (normalized in AGE_GROUP_TO_AGE) return AGE_GROUP_TO_AGE[normalized]!;
+  if (/^-?\d+$/.test(normalized)) {
+    const n = Number(normalized);
+    if (n >= LIMITS.MIN_AGE && n <= LIMITS.MAX_AGE) return n;
+  }
+  return null;
+}
+
+function parseRsvpUncertain(uncertainStr: string, rsvpStr: string): boolean | null {
+  if (uncertainStr) return parseBool(uncertainStr);
+  const norm = rsvpStr.trim().toLowerCase();
+  if (!norm || norm === 'confirmed' || norm === 'yes' || norm === 'attending') return false;
+  if (norm === 'uncertain' || norm === 'pending' || norm === 'maybe' || norm === 'tentative') {
+    return true;
+  }
+  return false;
+}
+
+function parseMobilityWheelchair(wheelchairStr: string, mobilityStr: string): boolean | null {
+  if (wheelchairStr) return parseBool(wheelchairStr);
+  const norm = mobilityStr.trim().toLowerCase();
+  if (!norm || norm === 'none' || norm === 'no' || norm === 'false') return false;
+  return true;
+}
+
 export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse {
   const rows = parseCsvRows(csvText);
   const errors: ImportIssue[] = [];
@@ -76,10 +112,32 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
     };
   }
 
-  const header = rows[0]!.map((h) => h.trim().toLowerCase());
-  const required = ['family', 'name', 'age', 'uncertain'];
-  const missingCols = required.filter((col) => !header.includes(col));
-  if (missingCols.length > 0) {
+  let headerRowIdx = 0;
+  let header = rows[0]!.map((h) => normalizeHeaderName(h));
+  let isClassicFormat = false;
+  let isExtendedFormat = false;
+
+  const scanLimit = Math.min(rows.length, 10);
+  for (let r = 0; r < scanLimit; r++) {
+    const cand = rows[r]!.map((h) => normalizeHeaderName(h));
+    const candClassic =
+      cand.includes('family') &&
+      cand.includes('name') &&
+      cand.includes('age') &&
+      cand.includes('uncertain');
+    const candExtended = cand.includes('full name') || cand.includes('guest id');
+    if (candClassic || candExtended) {
+      headerRowIdx = r;
+      header = cand;
+      isClassicFormat = candClassic;
+      isExtendedFormat = candExtended;
+      break;
+    }
+  }
+
+  if (!isClassicFormat && !isExtendedFormat) {
+    const required = ['family', 'name', 'age', 'uncertain'];
+    const missingCols = required.filter((col) => !header.includes(col));
     return {
       families: [],
       errors: [
@@ -95,17 +153,22 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
 
   const idx = {
     family: header.indexOf('family'),
-    name: header.indexOf('name'),
+    name: header.indexOf('name') >= 0 ? header.indexOf('name') : header.indexOf('full name'),
     age: header.indexOf('age'),
+    ageGroup: header.indexOf('age group'),
     uncertain: header.indexOf('uncertain'),
+    rsvpStatus: header.indexOf('rsvp status'),
     wheelchair: header.indexOf('wheelchair'),
+    mobilityNeed: header.indexOf('mobility need'),
+    familySide: header.indexOf('family side'),
+    community: header.indexOf('community'),
   };
 
   const familiesMap = new Map<string, Family>();
   const seenInFamily = new Map<string, Set<string>>();
   let totalMembers = 0;
 
-  for (let i = 1; i < rows.length; i++) {
+  for (let i = headerRowIdx + 1; i < rows.length; i++) {
     const rowNumber = i + 1;
     const rawRow = rows[i]!;
     const cell = (colIndex: number) => (colIndex >= 0 ? (rawRow[colIndex] ?? '').trim() : '');
@@ -113,8 +176,13 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
     const rawFamily = cell(idx.family);
     const name = cell(idx.name);
     const ageStr = cell(idx.age);
+    const ageGroupStr = cell(idx.ageGroup);
     const uncertainStr = cell(idx.uncertain);
+    const rsvpStr = cell(idx.rsvpStatus);
     const wheelchairStr = cell(idx.wheelchair);
+    const mobilityStr = cell(idx.mobilityNeed);
+    const familySide = cell(idx.familySide);
+    const community = cell(idx.community);
 
     let rowHasError = false;
 
@@ -130,17 +198,17 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       rowHasError = true;
     }
 
-    const parsedAge = /^-?\d+$/.test(ageStr) ? Number(ageStr) : NaN;
-    if (!Number.isInteger(parsedAge) || parsedAge < LIMITS.MIN_AGE || parsedAge > LIMITS.MAX_AGE) {
+    const parsedAge = parseAgeOrGroup(ageStr, ageGroupStr);
+    if (parsedAge === null) {
       errors.push({
         row: rowNumber,
-        column: 'age',
+        column: idx.age >= 0 ? 'age' : 'age group',
         message: `Age must be an integer between ${LIMITS.MIN_AGE} and ${LIMITS.MAX_AGE}.`,
       });
       rowHasError = true;
     }
 
-    const uncertain = parseBool(uncertainStr);
+    const uncertain = parseRsvpUncertain(uncertainStr, rsvpStr);
     if (uncertain === null) {
       errors.push({
         row: rowNumber,
@@ -150,7 +218,7 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       rowHasError = true;
     }
 
-    const wheelchair = idx.wheelchair >= 0 ? parseBool(wheelchairStr) : false;
+    const wheelchair = parseMobilityWheelchair(wheelchairStr, mobilityStr);
     if (wheelchair === null) {
       errors.push({
         row: rowNumber,
@@ -160,8 +228,11 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       rowHasError = true;
     }
 
-    const familyDisplayName = rawFamily || name;
-    if (familyDisplayName.length > LIMITS.MAX_NAME_LENGTH) {
+    const derivedExtendedFamily = familySide
+      ? `${familySide.charAt(0).toUpperCase()}${familySide.slice(1)} · ${community || 'Core'}`
+      : community || name;
+    const baseFamilyName = rawFamily || (isClassicFormat ? name : derivedExtendedFamily);
+    if (baseFamilyName.length > LIMITS.MAX_NAME_LENGTH) {
       errors.push({
         row: rowNumber,
         column: 'family',
@@ -181,7 +252,27 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
       continue;
     }
 
-    const familyKey = rawFamily ? rawFamily.toLowerCase() : `solo:${rowNumber}:${name.toLowerCase()}`;
+    let familyKey = rawFamily
+      ? rawFamily.toLowerCase()
+      : isClassicFormat
+        ? `solo:${rowNumber}:${name.toLowerCase()}`
+        : `ext:${baseFamilyName.toLowerCase()}`;
+    let familyDisplayName = baseFamilyName;
+
+    if (!rawFamily && !isClassicFormat) {
+      let chunk = 1;
+      while (true) {
+        const candidateKey = chunk === 1 ? familyKey : `${familyKey}#${chunk}`;
+        const existing = familiesMap.get(candidateKey);
+        if (!existing || existing.members.length < LIMITS.MEMBERS_PER_FAMILY) {
+          familyKey = candidateKey;
+          familyDisplayName = chunk === 1 ? baseFamilyName : `${baseFamilyName} (${chunk})`;
+          break;
+        }
+        chunk += 1;
+      }
+    }
+
     let family = familiesMap.get(familyKey);
     if (!family) {
       family = {
@@ -217,7 +308,7 @@ export function parseGuestsCsvForPreview(csvText: string): ImportPreviewResponse
     family.members.push({
       id: generateId('m'),
       name,
-      age: parsedAge,
+      age: parsedAge!,
       uncertain: uncertain!,
       wheelchair: wheelchair!,
     });

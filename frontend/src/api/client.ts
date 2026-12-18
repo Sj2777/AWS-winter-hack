@@ -231,11 +231,15 @@ export const api = {
     return unwrap(res);
   },
 
-  async generatePlan(id: string): Promise<never> {
+  async generatePlan(id: string): Promise<Plan> {
     const res = await apiClient.POST('/events/{id}/plans', {
       params: { path: { id } },
     });
-    throw parseApiError(res.response.status, res.error);
+    const payload = (res as { data?: Plan }).data;
+    if (!res.response.ok || !payload) {
+      throw parseApiError(res.response.status, res.error);
+    }
+    return payload;
   },
 
   async getLatestPlan(id: string): Promise<LatestPlanResponse> {
