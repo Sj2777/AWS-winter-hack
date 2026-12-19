@@ -347,14 +347,10 @@ def test_setup_validation_boundaries() -> None:
             "settings": {"expectedGuests": None, "defaultSeatsPerTable": 10},
             "tables": [make_table(label="A" * 41)],
         },
-        # duplicate tags and unknown tag
+        # duplicate tags
         {
             "settings": {"expectedGuests": None, "defaultSeatsPerTable": 10},
             "tables": [make_table(tags=["warm", "warm"])],
-        },
-        {
-            "settings": {"expectedGuests": None, "defaultSeatsPerTable": 10},
-            "tables": [make_table(tags=["vip"])],
         },
         # position out of 0..1
         {

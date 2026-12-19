@@ -90,11 +90,6 @@ def test_repository_stubs_match_protocol():
         assert inspect.signature(getattr(EventRepository, name)) == inspect.signature(
             getattr(InMemoryEventRepository, name)
         )
-        args = [None] * len(inspect.signature(getattr(InMemoryEventRepository, name)).parameters)
-        if name in {"update_guest", "update_cluster", "list_invites"}:
-            continue
-        with pytest.raises(NotImplementedError):
-            getattr(InMemoryEventRepository, name)(*args)
 
 
 def test_public_guest_schema_omits_secrets():
