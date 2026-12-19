@@ -338,3 +338,35 @@ def test_contract_250_fixture_seats_all_guests_possible() -> None:
     assert_plan_ok(problem, plan)
     assert len(plan["assignments"]) == 230
     assert len(plan["unseated"]) == 20
+
+
+def test_contract_250_singleton_low_variant() -> None:
+    path = REPO_ROOT / "contracts" / "examples" / "problem-input-250.json"
+    problem = json.loads(path.read_text(encoding="utf-8"))
+    low_cluster = next(
+        c
+        for c in problem["clusters"]
+        if c["id"] == "c_000000000019"
+    )
+    low_members = list(low_cluster["memberIds"])
+    problem["clusters"] = [
+        c
+        for c in problem["clusters"]
+        if c["id"] != "c_000000000019"
+    ]
+    problem["clusters"].extend(
+        {
+            "id": f"s_{guest_id}",
+            "memberIds": [guest_id],
+            "needs": {"wheelchair": False, "elders": False, "kids": False},
+            "pinnedTableId": None,
+            "closed": False,
+        }
+        for guest_id in low_members
+    )
+
+    plan = cluster_solver.solve_problem(problem, seed=1, workers=1)
+    assert_plan_ok(problem, plan)
+    assert len(plan["assignments"]) == 250
+    assert plan["unseated"] == []
+    assert "low_relocated:" in plan["stats"]["notes"]
