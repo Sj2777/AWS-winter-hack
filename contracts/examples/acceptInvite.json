@@ -1,0 +1,9 @@
+{
+  "method": "POST",
+  "path": "/public/events/{eventId}/invites/{iid}/accept",
+  "status": 204,
+  "pathParameters": {
+    "eventId": "e_abc123",
+    "iid": "i_000000000001"
+  }
+}

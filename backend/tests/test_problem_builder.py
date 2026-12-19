@@ -55,7 +55,7 @@ def test_build_problem_empty_event() -> None:
         constraints=[],
     )
     problem = build_problem(ev, Settings(env="local", auth_mode="dev"))
-    _validate_openapi_schema("ProblemInput", problem)
+    _validate_openapi_schema("LegacyProblemInput", problem)
     assert problem == {
         "families": [],
         "constraints": [],
@@ -120,7 +120,7 @@ def test_build_problem_populated_with_custom_config() -> None:
         solver_seed=7,
     )
     problem = build_problem(ev, settings)
-    _validate_openapi_schema("ProblemInput", problem)
+    _validate_openapi_schema("LegacyProblemInput", problem)
     assert problem["settings"] == {"seniorAge": 65}
     assert problem["params"] == {"timeLimitSec": 30, "seed": 7}
     assert problem["tables"] == [
@@ -135,7 +135,7 @@ def test_build_problem_matches_solver_input_example() -> None:
 
     ev = Event.model_validate(event_raw)
     problem = build_problem(ev, Settings(env="local", auth_mode="dev"))
-    _validate_openapi_schema("ProblemInput", problem)
+    _validate_openapi_schema("LegacyProblemInput", problem)
     assert problem == expected
 
 
@@ -169,6 +169,6 @@ def test_debug_problem_route_enabled_and_disabled() -> None:
 
     ok = client_on.get(f"/api/v1/events/{ev_on}/debug/problem", headers=headers_a)
     assert ok.status_code == 200
-    _validate_openapi_schema("ProblemInput", ok.json())
+    _validate_openapi_schema("LegacyProblemInput", ok.json())
     assert ok.json()["settings"] == {"seniorAge": 60}
     assert ok.json()["params"] == {"timeLimitSec": 15, "seed": 42}

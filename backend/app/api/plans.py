@@ -50,7 +50,8 @@ def generate_plan(
     problem["version"] = next_version
 
     plan = generator.generate(problem)
-    return repo.save_plan(event_id, plan)
+    repo.save_plan(event_id, plan)
+    return plan
 
 
 @router.get("/latest", response_model=LatestPlanResponse)

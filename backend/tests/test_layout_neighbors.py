@@ -16,12 +16,12 @@ from tests.support.plan_checker import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
+S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 ALL_FIXTURES = [
-    EXAMPLES_DIR / "problem-input-small.json",
-    EXAMPLES_DIR / "problem-input-250.json",
+    S1_DIR / "problem-input-small.json",
+    S1_DIR / "problem-input-250.json",
     EDGE_DIR / "edge-oversized-cluster.json",
     EDGE_DIR / "edge-buffer-tight.json",
     EDGE_DIR / "edge-wheelchair-one-accessible.json",
@@ -118,7 +118,7 @@ def test_parity_on_20_random_layouts() -> None:
 
 
 def test_250_fixture_adjacent_split_without_fallback_note() -> None:
-    data = json.loads((EXAMPLES_DIR / "problem-input-250.json").read_text(encoding="utf-8"))
+    data = json.loads((S1_DIR / "problem-input-250.json").read_text(encoding="utf-8"))
     nbrs = app_table_neighbors(data["tables"])
     assert all(len(adj) >= 1 for adj in nbrs.values())
 

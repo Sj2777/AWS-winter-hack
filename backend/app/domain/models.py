@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -21,11 +22,21 @@ FamilyId = Annotated[str, Field(pattern=r"^f_[A-Za-z0-9]{6,32}$")]
 MemberId = Annotated[str, Field(pattern=r"^m_[A-Za-z0-9]{6,32}$")]
 ConstraintId = Annotated[str, Field(pattern=r"^c_[A-Za-z0-9]{6,32}$")]
 
-TableTag = Literal["warm", "accessible"]
+TableTag = str
 BlueprintContentType = Literal["image/png", "image/jpeg", "image/webp"]
 Gender = Literal["male", "female", "other"]
 WeddingSide = Literal["bride", "groom"]
 ConstraintType = Literal["keep_apart", "feud"]
+GuestId = Annotated[str, Field(pattern=r"^g_[0-9a-f]{12}$")]
+
+
+class Phase(StrEnum):
+    DRAFT = "draft"
+    COLLECTING = "collecting"
+    FROZEN = "frozen"
+    PLANNED = "planned"
+    PUBLISHED = "published"
+
 
 MAX_TABLES_PER_EVENT = 300
 MAX_MEMBERS_PER_EVENT = 1000
@@ -57,6 +68,72 @@ class ContractModel(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
+
+
+class Guest(ContractModel):
+    """Stored guest. Public responses must use a redacted view."""
+
+    id: GuestId
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(default=35, ge=0, le=120)
+    source: Literal["csv", "walkin", "plusone"]
+    status: Literal["invited", "pending", "approved", "rejected"]
+    family_side: WeddingSide | None = Field(default=None, alias="familySide")
+    vip_tier: int = Field(default=0, alias="vipTier", ge=0, le=5)
+    wheelchair: bool = False
+    note: str = Field(default="", max_length=200)
+    wants_to_sit_with: list[GuestId] = Field(
+        default_factory=list, alias="wantsToSitWith", max_length=10
+    )
+    phone: str | None = Field(default=None, repr=False)
+    pin_hash: str | None = Field(default=None, alias="pinHash", repr=False)
+    pin_salt: str | None = Field(default=None, alias="pinSalt", repr=False)
+    failed_pin_attempts: int = Field(default=0, alias="failedPinAttempts", ge=0)
+    pin_locked_until: dt.datetime | None = Field(default=None, alias="pinLockedUntil")
+    claimed_at: dt.datetime | None = Field(default=None, alias="claimedAt")
+    cluster_id: str | None = Field(default=None, alias="clusterId")
+    cluster_joined_at: dt.datetime | None = Field(default=None, alias="clusterJoinedAt")
+    sponsor_id: GuestId | None = Field(default=None, alias="sponsorId")
+    created_at: dt.datetime = Field(alias="createdAt")
+    updated_at: dt.datetime = Field(alias="updatedAt")
+
+
+class ClusterNeeds(ContractModel):
+    wheelchair: bool = False
+    elders: bool = False
+    kids: bool = False
+
+
+class Cluster(ContractModel):
+    id: str
+    name: str
+    owner_id: GuestId = Field(alias="ownerId")
+    needs: ClusterNeeds = Field(default_factory=ClusterNeeds)
+    closed: bool = False
+    pinned_table_id: str | None = Field(default=None, alias="pinnedTableId")
+    version: int = Field(default=0, ge=0)
+    created_at: dt.datetime = Field(alias="createdAt")
+
+
+class Invite(ContractModel):
+    id: str
+    cluster_id: str = Field(alias="clusterId")
+    inviter_id: GuestId = Field(alias="inviterId")
+    invitee_id: GuestId = Field(alias="inviteeId")
+    status: Literal["pending", "accepted", "rejected", "cancelled"]
+    created_at: dt.datetime = Field(alias="createdAt")
+    responded_at: dt.datetime | None = Field(default=None, alias="respondedAt")
+
+
+class Dispute(ContractModel):
+    id: str
+    guest_id: GuestId = Field(alias="guestId")
+    claimant_phone: str = Field(alias="claimantPhone")
+    note: str = Field(default="", max_length=200)
+    status: Literal["open", "resolved"] = "open"
+    resolution: Literal["incumbent", "claimant"] | None = None
+    created_at: dt.datetime = Field(alias="createdAt")
+    resolved_at: dt.datetime | None = Field(default=None, alias="resolvedAt")
 
 
 class HealthResponse(ContractModel):
@@ -132,7 +209,15 @@ class Member(ContractModel):
         handler: SerializerFunctionWrapHandler,
     ) -> dict[str, Any]:
         data: dict[str, Any] = handler(self)
-        for key in ("gender", "community", "languages", "relation", "familySide", "traits", "rsvpNote"):
+        for key in (
+            "gender",
+            "community",
+            "languages",
+            "relation",
+            "familySide",
+            "traits",
+            "rsvpNote",
+        ):
             if data.get(key) is None:
                 data.pop(key, None)
         return data
@@ -151,7 +236,7 @@ class Constraint(ContractModel):
 
     id: ConstraintId
     type: ConstraintType
-    member_ids: list[MemberId] = Field(alias="memberIds", min_length=2, max_length=2)
+    member_ids: list[GuestId | MemberId] = Field(alias="memberIds", min_length=2, max_length=2)
 
     @field_validator("member_ids")
     @classmethod
@@ -174,7 +259,7 @@ class Table(ContractModel):
     id: TableId
     label: str = Field(min_length=1, max_length=40)
     seats: int = Field(ge=1, le=30)
-    tags: list[TableTag] = Field(max_length=2)
+    tags: list[TableTag]
     position: Position | None = None
 
     @field_validator("tags")
@@ -200,6 +285,11 @@ class Settings(ContractModel):
 
     expected_guests: int | None = Field(alias="expectedGuests", ge=0, le=5000)
     default_seats_per_table: int = Field(alias="defaultSeatsPerTable", ge=1, le=30)
+    buffer_seats: int = Field(default=0, alias="bufferSeats", ge=0)
+    sponsor_limit: int = Field(default=2, alias="sponsorLimit", ge=0)
+    max_cluster_size: int = Field(default=12, alias="maxClusterSize", ge=1)
+    deadline: dt.datetime | None = None
+    phase: Phase = Phase.DRAFT
 
 
 class Blueprint(ContractModel):
@@ -429,7 +519,7 @@ PlanSolveStatus = Literal["optimal", "feasible", "infeasible", "timeout"]
 class PlanAssignment(ContractModel):
     """A single member-to-table assignment inside a Plan."""
 
-    member_id: MemberId = Field(alias="memberId")
+    member_id: GuestId | MemberId = Field(alias="memberId")
     table_id: TableId = Field(alias="tableId")
     tentative: bool
 
@@ -441,6 +531,7 @@ class PlanStats(ContractModel):
     objective: float
     solve_ms: int = Field(alias="solveMs", ge=0)
     notes: str
+    cluster_splits: list[str] = Field(default_factory=list, alias="clusterSplits")
 
 
 class Plan(ContractModel):
@@ -452,7 +543,7 @@ class Plan(ContractModel):
     based_on_revision: int = Field(alias="basedOnRevision", ge=0)
     stale: bool
     assignments: list[PlanAssignment]
-    unseated: list[MemberId]
+    unseated: list[GuestId | MemberId]
     unseated_reasons: dict[str, str] = Field(default_factory=dict, alias="unseatedReasons")
     stats: PlanStats
 
@@ -473,7 +564,7 @@ class ProblemTable(ContractModel):
 
     id: TableId
     seats: int = Field(ge=1, le=30)
-    tags: list[TableTag] = Field(max_length=2)
+    tags: list[TableTag]
     position: Position | None = None
 
     @field_validator("tags")
@@ -498,6 +589,7 @@ class ProblemSettings(ContractModel):
     """Solver settings block."""
 
     senior_age: int = Field(alias="seniorAge", ge=0)
+    buffer_seats: int = Field(default=0, alias="bufferSeats", ge=0)
 
 
 class ProblemParams(ContractModel):
@@ -507,11 +599,59 @@ class ProblemParams(ContractModel):
     seed: int
 
 
-class ProblemInput(ContractModel):
-    """Solver problem input shape (Phase 2 hand-off)."""
+class LegacyProblemInput(ContractModel):
+    """Legacy solver input retained until the cluster builder is implemented."""
 
     families: list[Family]
     constraints: list[Constraint]
     tables: list[ProblemTable] = Field(max_length=MAX_TABLES_PER_EVENT)
     settings: ProblemSettings
     params: ProblemParams
+
+
+class ProblemGuest(ContractModel):
+    id: GuestId
+    name: str
+    age: int = Field(ge=0, le=120)
+    priority: Literal["normal", "low"]
+    family_side: WeddingSide | None = Field(alias="familySide")
+    vip_tier: int = Field(alias="vipTier", ge=0, le=5)
+    wheelchair: bool
+
+
+class ProblemCluster(ContractModel):
+    id: str
+    member_ids: list[GuestId] = Field(alias="memberIds")
+    needs: ClusterNeeds
+    pinned_table_id: TableId | None = Field(alias="pinnedTableId")
+    closed: bool
+
+
+class PinnedAssignment(ContractModel):
+    guest_id: GuestId = Field(alias="guestId")
+    table_id: TableId = Field(alias="tableId")
+
+
+class ClusterProblemTable(ContractModel):
+    id: TableId
+    label: str
+    seats: int = Field(ge=1, le=30)
+    tags: list[str]
+    position: Position | None = None
+
+
+class ProblemInput(ContractModel):
+    """Frozen cluster-based solver hand-off from redesign plan section 7.2."""
+
+    event_id: EventId = Field(alias="eventId")
+    revision: int = Field(ge=0)
+    version: int = Field(ge=1)
+    settings: ProblemSettings
+    params: ProblemParams
+    tables: list[ClusterProblemTable]
+    guests: list[ProblemGuest]
+    clusters: list[ProblemCluster]
+    constraints: list[Constraint]
+    pinned_assignments: list[PinnedAssignment] = Field(
+        default_factory=list, alias="pinnedAssignments"
+    )

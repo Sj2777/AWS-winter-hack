@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/events/{id}/disputes/{did}/resolve",
+  "status": 200,
+  "pathParameters": {
+    "did": "d_000000000001",
+    "id": "e_abc123"
+  },
+  "request": {
+    "winner": "incumbent"
+  },
+  "response": {
+    "id": "d_000000000001",
+    "guestId": "g_000000000001",
+    "claimantPhone": "example",
+    "note": "",
+    "status": "open",
+    "resolution": "incumbent",
+    "createdAt": "2027-01-10T18:00:00+05:30",
+    "resolvedAt": "2027-01-10T18:00:00+05:30",
+    "incumbentPhone": "example"
+  }
+}

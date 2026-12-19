@@ -13,7 +13,7 @@ from app.plans import cluster_solver
 from tests.support.plan_checker import assert_plan_ok
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
+S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 _SKIP_SLOW = os.environ.get("SKIP_SLOW", "").lower() in {"1", "true", "yes"}
@@ -43,7 +43,7 @@ def _canonical_plan(plan: dict) -> str:
 def test_small_and_oversized_byte_identical_and_exact_optima() -> None:
     # Expected baseline optima recorded in RS-11a Part A sweep.
     cases = [
-        (EXAMPLES_DIR / "problem-input-small.json", 10027.0),
+        (S1_DIR / "problem-input-small.json", 10027.0),
         (EDGE_DIR / "edge-oversized-cluster.json", 20016.0),
         (EDGE_DIR / "edge-buffer-tight.json", 1024.0),
     ]
@@ -59,7 +59,7 @@ def test_small_and_oversized_byte_identical_and_exact_optima() -> None:
 @pytest.mark.skipif(_SKIP_SLOW, reason="SKIP_SLOW is set")
 def test_250_determinism_across_wall_caps_and_exact_optimum() -> None:
     # Expected baseline optimum recorded in RS-11a Part A sweep: 20200.0
-    prob = _load(EXAMPLES_DIR / "problem-input-250.json")
+    prob = _load(S1_DIR / "problem-input-250.json")
     p1 = cluster_solver.solve_problem(prob, seed=1, time_limit_sec=15.0, workers=1)
     p2 = cluster_solver.solve_problem(prob, seed=1, time_limit_sec=60.0, workers=1)
     assert_plan_ok(prob, p1)
@@ -69,7 +69,7 @@ def test_250_determinism_across_wall_caps_and_exact_optimum() -> None:
 
 
 def test_short_wall_cap_stays_valid_and_never_worse_than_greedy() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-250.json")
+    prob = _load(S1_DIR / "problem-input-250.json")
     greedy = cluster_solver.greedy_place(prob, seed=1)
     plan = cluster_solver.solve_problem(prob, seed=1, time_limit_sec=1.0, workers=1)
     assert_plan_ok(prob, plan)
@@ -83,7 +83,7 @@ def test_short_wall_cap_stays_valid_and_never_worse_than_greedy() -> None:
 
 @pytest.mark.skipif(_SKIP_SLOW, reason="SKIP_SLOW is set")
 def test_250_without_oversized_cluster_never_worse_than_greedy() -> None:
-    prob = deepcopy(_load(EXAMPLES_DIR / "problem-input-250.json"))
+    prob = deepcopy(_load(S1_DIR / "problem-input-250.json"))
     prob["eventId"] = "e_variant_250_no_oversized"
     prob["settings"]["bufferSeats"] = 0
     c1 = next(c for c in prob["clusters"] if c["id"] == "c_1")

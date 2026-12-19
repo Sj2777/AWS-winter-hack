@@ -16,7 +16,7 @@ from typing import Literal
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
 
-EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+S1_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "s1"
 
 
 # --- Temporary mirror of redesign_plan.md §7.2 ProblemInput ------------------
@@ -143,7 +143,7 @@ def _buffer_shares(tables: list[_ProblemTable], total_buffer: int) -> dict[str, 
 
 
 def _load(name: str) -> dict:
-    return json.loads((EXAMPLES_DIR / name).read_text(encoding="utf-8"))
+    return json.loads((S1_DIR / name).read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(

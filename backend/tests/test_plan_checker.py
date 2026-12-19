@@ -19,7 +19,7 @@ from tests.support.plan_checker import (
 from tests.test_problem_input_fixtures import _RedesignProblemInput as ProblemInputModel
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
+S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 EDGE_FIXTURES = [
@@ -69,8 +69,8 @@ def test_edge_fixture_validates_against_problem_input(filename: str) -> None:
 
 
 def test_rs0_plan_output_passes_checker() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
-    plan = _load(EXAMPLES_DIR / "plan-output.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
+    plan = _load(S1_DIR / "plan-output.json")
     assert_plan_ok(prob, plan)
 
 
@@ -80,8 +80,8 @@ def test_rs0_plan_output_passes_checker() -> None:
 @pytest.mark.parametrize(
     "fixture_path",
     [
-        EXAMPLES_DIR / "problem-input-small.json",
-        EXAMPLES_DIR / "problem-input-250.json",
+        S1_DIR / "problem-input-small.json",
+        S1_DIR / "problem-input-250.json",
         EDGE_DIR / "edge-oversized-cluster.json",
         EDGE_DIR / "edge-buffer-tight.json",
         EDGE_DIR / "edge-wheelchair-one-accessible.json",
@@ -145,8 +145,8 @@ def test_keepapart_conflict_does_not_crash_and_reports_conflict() -> None:
 
 def _base_small() -> tuple[dict, dict]:
     return (
-        _load(EXAMPLES_DIR / "problem-input-small.json"),
-        _load(EXAMPLES_DIR / "plan-output.json"),
+        _load(S1_DIR / "problem-input-small.json"),
+        _load(S1_DIR / "plan-output.json"),
     )
 
 

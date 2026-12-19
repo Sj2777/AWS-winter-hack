@@ -17,7 +17,7 @@ from tests.support.plan_checker import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
+S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
@@ -32,7 +32,7 @@ def test_buffer_share_matches_checker() -> None:
 
 
 def test_small_fixture_solves_and_clusters_intact() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     assert plan["stats"]["clusterSplits"] == []
@@ -51,7 +51,7 @@ def test_small_fixture_solves_and_clusters_intact() -> None:
 
 
 def test_250_fixture_solves_and_respects_buffer_and_clusters() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-250.json")
+    prob = _load(S1_DIR / "problem-input-250.json")
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     # RS-4: oversized cluster c_1 is now split across neighbouring tables.
@@ -59,14 +59,14 @@ def test_250_fixture_solves_and_respects_buffer_and_clusters() -> None:
 
 
 def test_generator_dispatch_routes_cluster_problem() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
     plan = OrToolsCpSatPlanGenerator().generate(prob)
     assert isinstance(plan, dict)
     assert_plan_ok(prob, plan)
 
 
 def test_greedy_fallback_when_cpsat_returns_unknown(monkeypatch) -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
 
     def _fake_solve(self, model):  # noqa: ARG001
         return cp_model.UNKNOWN
@@ -79,7 +79,7 @@ def test_greedy_fallback_when_cpsat_returns_unknown(monkeypatch) -> None:
 
 
 def test_determinism_with_same_seed() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
     p1 = cluster_solver.solve_problem(prob, seed=7, workers=1)
     p2 = cluster_solver.solve_problem(prob, seed=7, workers=1)
     assert p1["assignments"] == p2["assignments"]

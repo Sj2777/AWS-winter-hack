@@ -17,11 +17,11 @@ from typing import Any
 from app.config import Settings
 from app.domain.models import (
     Event,
-    ProblemInput,
     ProblemParams,
     ProblemSettings,
     ProblemTable,
 )
+from app.domain.models import LegacyProblemInput as ProblemInput
 from app.domain.services.events import get_event_for_user
 from app.repo.base import EventRepository
 
@@ -54,7 +54,7 @@ def build_problem(event: Event, settings: Settings | None = None) -> dict[str, A
         settings=ProblemSettings(seniorAge=senior_age),
         params=ProblemParams(timeLimitSec=time_limit_sec, seed=seed),
     )
-    return problem.model_dump(mode="json", by_alias=True)
+    return problem.model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
 # legacy path to be removed in RS-6

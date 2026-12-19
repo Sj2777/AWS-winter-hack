@@ -17,7 +17,7 @@ from tests.support.plan_checker import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
+S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
@@ -81,7 +81,7 @@ def test_edge_oversized_cluster_splits_into_2_neighbouring_parts() -> None:
 
 
 def test_250_fixture_splits_oversized_cluster_c1() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-250.json")
+    prob = _load(S1_DIR / "problem-input-250.json")
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     assert "c_1" in plan["stats"]["clusterSplits"]

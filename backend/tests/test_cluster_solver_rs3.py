@@ -12,7 +12,7 @@ from app.plans import cluster_solver
 from tests.support.plan_checker import assert_plan_ok, check_plan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES_DIR = REPO_ROOT / "contracts" / "examples"
+S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
@@ -114,7 +114,7 @@ def test_edge_pinned_passes_and_unseats_impossible_cluster() -> None:
 
 
 def test_pin_unknown_id_produces_note_not_crash() -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
     prob["pinnedAssignments"] = [
         {"guestId": "g_missing", "tableId": "t1"},
         {"guestId": "g_1", "tableId": "t_missing"},
@@ -245,7 +245,7 @@ def test_checker_buffer_excludes_pinned_guests() -> None:
 
 
 def test_determinism_and_fallback_with_pins(monkeypatch) -> None:
-    prob = _load(EXAMPLES_DIR / "problem-input-small.json")
+    prob = _load(S1_DIR / "problem-input-small.json")
     prob["pinnedAssignments"] = [{"guestId": "g_1", "tableId": "t1"}]
     p1 = cluster_solver.solve_problem(prob, seed=9, workers=1)
     p2 = cluster_solver.solve_problem(prob, seed=9, workers=1)
