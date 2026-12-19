@@ -21,6 +21,7 @@ import { GuestDisputeForm } from '../components/attendee/GuestDisputeForm';
 import { GuestPinDisplay } from '../components/attendee/GuestPinDisplay';
 import { GuestPinLogin } from '../components/attendee/GuestPinLogin';
 import { PlusOneSection } from '../components/attendee/PlusOneSection';
+import { PublishedSeatView } from '../components/attendee/PublishedSeatView';
 import { SeatingGroupManager } from '../components/attendee/SeatingGroupManager';
 import { WalkinRequestForm } from '../components/attendee/WalkinRequestForm';
 import { useGuestSession } from '../hooks/useGuestSession';
@@ -305,15 +306,14 @@ export function AttendeeDashboardPage() {
           </>
         )}
 
-        {/* Seat status teaser (full seat view in RF-6) */}
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-bold text-stone-900">Your seat</h2>
-          <p className="mt-1 text-sm text-stone-600">
-            {overview.phase === 'published'
-              ? 'Seating is published.'
-              : 'Seating will be published soon.'}
-          </p>
-        </div>
+        <PublishedSeatView
+          eventId={eventId}
+          token={session.token!}
+          phase={overview.phase}
+          guest={guest}
+          overview={overview}
+          onAuthError={session.handleAuthError}
+        />
       </div>
     );
   }
