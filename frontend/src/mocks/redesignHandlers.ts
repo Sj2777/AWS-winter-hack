@@ -641,14 +641,23 @@ export function createRedesignHandlers(baseUrl: string) {
       const grouped = new Map<string, QueueGroup>();
       for (const g of pending) {
         const key = g.sponsorId ?? '__walkin__';
+        const sponsor = g.sponsorId ? state.guests.get(g.sponsorId) : undefined;
+        const sponsorCluster = sponsor?.clusterId ? state.clusters.get(sponsor.clusterId) : undefined;
+        const clusterMemberCount = sponsorCluster
+          ? Array.from(state.guests.values()).filter((m) => m.clusterId === sponsorCluster.id).length
+          : 0;
         const existing = grouped.get(key) ?? {
           sponsorId: g.sponsorId,
-          sponsorName: g.sponsorId
-            ? state.guests.get(g.sponsorId)?.name ?? 'Sponsor'
-            : 'Walk-in requests',
+          sponsorName: sponsor?.name ?? (g.sponsorId ? 'Sponsor' : 'Walk-in requests'),
           guests: [],
+          plusOneCount: 0,
+          clusterFull: Boolean(
+            sponsorCluster &&
+              (sponsorCluster.closed || clusterMemberCount >= state.settings.maxClusterSize),
+          ),
         };
         existing.guests.push(redesignMockDb.sanitizeGuest(g, true));
+        existing.plusOneCount = existing.guests.length;
         grouped.set(key, existing);
       }
       return HttpResponse.json(Array.from(grouped.values()));
