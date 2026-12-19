@@ -16,7 +16,7 @@ import {
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, redesignOrganiserApi } from '../../api/client';
 import { EventQrModal } from '../../components/plan/EventQrModal';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { Modal } from '../../components/ui/Modal';
@@ -47,6 +47,12 @@ export function EventWorkspaceLayout() {
       if (err instanceof ApiError && err.status === 404) return false;
       return failureCount < 2;
     },
+  });
+
+  const redesignGuestsQuery = useQuery({
+    queryKey: ['redesign-guests', eventId],
+    queryFn: () => redesignOrganiserApi.listGuests(eventId),
+    enabled: Boolean(eventId),
   });
 
   const isDirty = Boolean(saveBar?.isDirty);
@@ -165,7 +171,9 @@ export function EventWorkspaceLayout() {
   const event = eventQuery.data;
   const extendedSettings = getExtendedSettings(event.settings);
   const effectivePhase = computeEffectivePhase(extendedSettings);
-  const hasGuests = event.families.some((f) => f.members.length > 0);
+  const hasGuests =
+    (redesignGuestsQuery.data?.length ?? 0) > 0 ||
+    event.families.some((f) => f.members.length > 0);
 
   const steps = [
     {
