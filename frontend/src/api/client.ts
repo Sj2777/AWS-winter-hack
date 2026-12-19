@@ -410,23 +410,33 @@ export const redesignOrganiserApi = {
     );
   },
 
-  importPreview(
+  async importPreview(
     eventId: string,
     csv: string,
   ): Promise<{ rows: Array<{ name: string; age: number }>; warnings: string[] }> {
-    return organiserRequest(`/events/${encodeURIComponent(eventId)}/guests/import-preview`, {
+    const res = await organiserRequest<{
+      rows: Array<{ name: string; age: number }>;
+      warnings?: Array<string | { message: string }>;
+    }>(`/events/${encodeURIComponent(eventId)}/guests/import-preview`, {
       method: 'POST',
       body: { csv },
     });
+    return {
+      rows: Array.isArray(res.rows) ? res.rows : [],
+      warnings: Array.isArray(res.warnings)
+        ? res.warnings.map((w) => (typeof w === 'string' ? w : w.message))
+        : [],
+    };
   },
 
   importGuests(
     eventId: string,
-    rows: Array<{ name: string; age: number }>,
+    csv: string,
+    replace = true,
   ): Promise<{ imported: number }> {
     return organiserRequest(`/events/${encodeURIComponent(eventId)}/guests/import`, {
       method: 'POST',
-      body: { rows },
+      body: { csv, replace },
     });
   },
 
