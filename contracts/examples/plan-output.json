@@ -1,0 +1,30 @@
+{
+  "id": "p_small01",
+  "eventId": "e_small1",
+  "version": 1,
+  "basedOnRevision": 3,
+  "stale": false,
+  "assignments": [
+    { "memberId": "g_1", "tableId": "t1", "tentative": false },
+    { "memberId": "g_2", "tableId": "t1", "tentative": false },
+    { "memberId": "g_3", "tableId": "t1", "tentative": false },
+    { "memberId": "g_4", "tableId": "t1", "tentative": false },
+    { "memberId": "g_12", "tableId": "t1", "tentative": true },
+    { "memberId": "g_5", "tableId": "t2", "tentative": false },
+    { "memberId": "g_6", "tableId": "t2", "tentative": false },
+    { "memberId": "g_7", "tableId": "t2", "tentative": false },
+    { "memberId": "g_8", "tableId": "t2", "tentative": false },
+    { "memberId": "g_9", "tableId": "t3", "tentative": false },
+    { "memberId": "g_10", "tableId": "t3", "tentative": false },
+    { "memberId": "g_11", "tableId": "t3", "tentative": false }
+  ],
+  "unseated": [],
+  "unseatedReasons": {},
+  "stats": {
+    "status": "optimal",
+    "objective": 0.0,
+    "solveMs": 12,
+    "notes": "Seated 12 guest(s) across 3 table(s). Low-priority guest g_12 placed in buffer seat at t1.",
+    "clusterSplits": []
+  }
+}

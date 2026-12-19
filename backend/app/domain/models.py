@@ -25,7 +25,7 @@ TableTag = Literal["warm", "accessible"]
 BlueprintContentType = Literal["image/png", "image/jpeg", "image/webp"]
 Gender = Literal["male", "female", "other"]
 WeddingSide = Literal["bride", "groom"]
-ConstraintType = Literal["keep_apart", "dispute"]
+ConstraintType = Literal["keep_apart", "feud"]
 
 MAX_TABLES_PER_EVENT = 300
 MAX_MEMBERS_PER_EVENT = 1000
