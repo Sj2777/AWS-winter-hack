@@ -45,6 +45,7 @@ class Settings:
     cognito_client_id: str = ""
     table_name: str = ""
     blueprints_bucket: str = ""
+    guest_token_secret: str = "local-dev-guest-token-secret"
 
     def __post_init__(self) -> None:
         if self.auth_mode not in ("cognito", "dev"):
@@ -104,6 +105,7 @@ class Settings:
         cognito_client_id = os.environ.get("COGNITO_CLIENT_ID", "").strip()
         table_name = os.environ.get("TABLE_NAME", "").strip()
         blueprints_bucket = os.environ.get("BLUEPRINTS_BUCKET", "").strip()
+        guest_token_secret = os.environ.get("GUEST_TOKEN_SECRET", "local-dev-guest-token-secret")
         return cls(
             env=env,
             auth_mode=auth_mode,
@@ -117,6 +119,7 @@ class Settings:
             cognito_client_id=cognito_client_id,
             table_name=table_name,
             blueprints_bucket=blueprints_bucket,
+            guest_token_secret=guest_token_secret,
         )
 
 

@@ -1,41 +1,25 @@
-# CSV import format
+# Guest CSV import format
 
-Header required, case-insensitive, UTF-8 (BOM tolerated): `family,name,age,uncertain,wheelchair`.
+The organizer imports a UTF-8 CSV with a header row. The required column is `Name` (also accepts `Full Name`). `Age` is recommended; a missing age defaults to 35 and appears as a warning. If `Age` is blank, `Age Group` is accepted as a fallback using the existing age-group map.
 
-- `uncertain`, `wheelchair`: `yes/no/true/false/y/n/1/0`, blank = no. `wheelchair` column optional.
-- Rows with the same `family` (trimmed, case-insensitive) form one family. Blank `family` → a single-person family named after the member.
-- Errors (row number + reason): missing name, non-integer or out-of-range age, unknown boolean value, exceeding limits. Warnings: duplicate name + age within a family.
-- The server only parses; the client merges (**Append**/**Replace**) into its local state and saves with `PUT /guests`.
+Recognized optional columns are `Family Side` (`bride` or `groom`), `VIP Tier` (0–5), and `Mobility Need` (`wheelchair`, `walker`, `limited_mobility`, `yes`, `none`, or `no`). Unknown columns are ignored so older extended sample files remain importable.
+
+The preview endpoint does not write guest records. It returns valid rows, row errors, and warnings. The commit endpoint rejects invalid rows. If an event already has guests, the organizer must pass `replace=true` to replace them; repeated imports never silently append duplicates.
 
 ## Limits
 
 - CSV content: at most 1 MB.
-- Members per event: 1,000.
-- Members per family: 30.
-- Names: at most 80 characters.
-- Age: 0–120.
+- Rows: at most 1,000.
+- Names: 1–80 characters.
+- Age: 0–120; missing age defaults to 35 with a warning.
+- VIP tier: 0–5.
 
-## Worked example
+## Template
 
-This CSV corresponds to `contracts/examples/import-preview.json`:
+Download [guests-name-age.csv](examples/guests-name-age.csv) for the minimal supported format:
 
 ```csv
-family,name,age,uncertain,wheelchair
-Sharma,Ramesh Sharma,72,yes,no
-Sharma,Anita Sharma,45,no,no
-Sharma,Ramesh Sharma,72,yes,no
-Verma,Deepak Verma,38,no,no
-Verma,,40,no,no
+Name,Age
+Asha Sharma,34
+Ramesh Sharma,72
 ```
-
-The parser produces two families:
-
-- `Sharma` with Ramesh, Anita and a duplicate Ramesh row.
-- `Verma` with Deepak.
-
-It also produces:
-
-- one warning for row 4: duplicate name + age within the `Sharma` family;
-- one error for row 6: missing name.
-
-The preview is not saved. The frontend decides whether to append or replace the parsed families in its local draft and then saves with `PUT /guests`.

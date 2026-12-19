@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import pytest
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
+
+
+@pytest.fixture(autouse=True)
+def disable_seed(monkeypatch):
+    monkeypatch.setattr("app.main.seed_redesign_demo_event", lambda *args: None)
+    monkeypatch.setattr("app.main.seed_sample_event_4", lambda *args: None)
 
 
 def _make_dev_client() -> TestClient:
@@ -94,40 +101,5 @@ def test_public_event_overview_no_auth_required() -> None:
 def test_public_event_overview_missing_event_returns_404() -> None:
     client = _make_dev_client()
     res = client.get("/api/v1/public/events/e_missing1")
-    assert res.status_code == 404
-    assert res.json()["error"]["code"] == "not_found"
-
-
-def test_public_seat_lookup_assigns_warm_and_accessible_tables() -> None:
-    client = _make_dev_client()
-    event_id = _seed_event(client)
-
-    senior_res = client.get(
-        f"/api/v1/public/events/{event_id}/seat",
-        params={"memberId": "m_ramesh1", "hallId": "hall_wedding"},
-    )
-    assert senior_res.status_code == 200
-    senior_body = senior_res.json()
-    assert senior_body["tableId"] == "t_warm001"
-    assert senior_body["tableLabel"] == "Fireside Table"
-    assert senior_body["seatNumber"] == 1
-    assert len(senior_body["navigationSteps"]) == 3
-
-    wc_res = client.get(
-        f"/api/v1/public/events/{event_id}/seat",
-        params={"memberId": "m_leela01", "hallId": "hall_wedding"},
-    )
-    assert wc_res.status_code == 200
-    assert wc_res.json()["tableId"] == "t_acc0002"
-
-
-def test_public_seat_lookup_missing_member_returns_404() -> None:
-    client = _make_dev_client()
-    event_id = _seed_event(client)
-
-    res = client.get(
-        f"/api/v1/public/events/{event_id}/seat",
-        params={"memberId": "m_unknown1", "hallId": "hall_wedding"},
-    )
     assert res.status_code == 404
     assert res.json()["error"]["code"] == "not_found"

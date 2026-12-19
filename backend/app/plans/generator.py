@@ -520,6 +520,14 @@ class OrToolsCpSatPlanGenerator:
     """Google OR-Tools CP-SAT seating solver adapting ProblemInput to Plan."""
 
     def generate(self, problem: dict[str, Any]) -> Plan:
+        if "clusters" in problem:
+            from .cluster_solver import solve_problem
+
+            params = problem.get("params") or {}
+            seed = int(params["seed"]) if params.get("seed") is not None else 1
+            return solve_problem(problem, seed=seed)  # type: ignore[return-value]
+
+        # legacy path to be removed in RS-6
         started = time.perf_counter()
 
         event_id = str(problem.get("eventId") or "e_000000")

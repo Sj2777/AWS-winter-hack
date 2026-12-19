@@ -28,6 +28,11 @@ def main() -> int:
     parser.add_argument("--api-base-url", default=os.environ.get("API_BASE_URL", ""))
     parser.add_argument("--domain", default=os.environ.get("COGNITO_DOMAIN", ""))
     parser.add_argument("--client-id", default=os.environ.get("COGNITO_CLIENT_ID", ""))
+    parser.add_argument(
+        "--redesign-guest-flow",
+        action="store_true",
+        help="Also exercise the redesign import -> open -> claim -> cluster -> dispute flow.",
+    )
     args = parser.parse_args()
 
     base = args.api_base_url.strip().rstrip("/")
@@ -483,8 +488,120 @@ def main() -> int:
         print(f"FAILURE: Expected 404 after delete, got {r_after.status_code}")
         return 1
     print("AFTER_DELETE_GET: 404 OK")
+
+    if args.redesign_guest_flow:
+        rc = run_redesign_guest_smoke(base, headers)
+        if rc != 0:
+            return rc
+
     print("SUCCESS: Live API smoke test passed.")
     return 0
+
+
+def run_redesign_guest_smoke(base: str, headers: dict[str, str]) -> int:
+    """Exercise the redesign guest lifecycle: import -> open -> claim -> cluster -> dispute."""
+    event_id: str | None = None
+    try:
+        r_ev = httpx.post(
+            f"{base}/events",
+            headers=headers,
+            json={"name": "Redesign Smoke Wedding", "date": "2027-03-10"},
+            timeout=30.0,
+        )
+        if r_ev.status_code != 201:
+            print(f"FAILURE: redesign create event returned {r_ev.status_code}: {r_ev.text}")
+            return 1
+        event_id = r_ev.json()["id"]
+
+        r_setup = httpx.put(
+            f"{base}/events/{event_id}/setup",
+            headers={**headers, "If-Match": "0"},
+            json={
+                "settings": {"expectedGuests": 20, "defaultSeatsPerTable": 10},
+                "tables": [{"id": "t_smoke1", "label": "Table 1", "seats": 10, "tags": []}],
+            },
+            timeout=30.0,
+        )
+        if r_setup.status_code != 200:
+            print(f"FAILURE: redesign setup returned {r_setup.status_code}: {r_setup.text}")
+            return 1
+
+        r_import = httpx.post(
+            f"{base}/events/{event_id}/guests/import",
+            headers=headers,
+            json={
+                "guests": [
+                    {"name": "Asha Smoke", "age": 65},
+                    {"name": "Rohan Smoke", "age": 30},
+                ]
+            },
+            timeout=30.0,
+        )
+        if r_import.status_code not in (200, 201):
+            print(f"FAILURE: guest import returned {r_import.status_code}: {r_import.text}")
+            return 1
+
+        r_open = httpx.post(
+            f"{base}/events/{event_id}/phase",
+            headers=headers,
+            json={"action": "open"},
+            timeout=30.0,
+        )
+        if r_open.status_code != 200:
+            print(f"FAILURE: phase open returned {r_open.status_code}: {r_open.text}")
+            return 1
+
+        r_ov = httpx.get(f"{base}/public/events/{event_id}", timeout=30.0)
+        if r_ov.status_code != 200 or not r_ov.json().get("directory"):
+            print(f"FAILURE: public overview returned {r_ov.status_code}: {r_ov.text}")
+            return 1
+        guest_id = r_ov.json()["directory"][0]["guestId"]
+
+        r_claim = httpx.post(
+            f"{base}/public/events/{event_id}/guests/{guest_id}/claim",
+            json={"phone": "+919876543210"},
+            timeout=30.0,
+        )
+        if r_claim.status_code != 201:
+            print(f"FAILURE: claim returned {r_claim.status_code}: {r_claim.text}")
+            return 1
+        guest_token = r_claim.json()["guestToken"]
+
+        r_cluster = httpx.post(
+            f"{base}/public/events/{event_id}/clusters",
+            headers={"X-Guest-Token": guest_token},
+            json={"name": "Smoke Group"},
+            timeout=30.0,
+        )
+        if r_cluster.status_code != 201:
+            print(f"FAILURE: create cluster returned {r_cluster.status_code}: {r_cluster.text}")
+            return 1
+
+        r_dispute = httpx.post(
+            f"{base}/public/events/{event_id}/guests/{guest_id}/disputes",
+            json={"claimantPhone": "+919876500000", "note": "Smoke dispute"},
+            timeout=30.0,
+        )
+        if r_dispute.status_code != 201:
+            print(f"FAILURE: raise dispute returned {r_dispute.status_code}: {r_dispute.text}")
+            return 1
+        dispute_id = r_dispute.json()["id"]
+
+        r_resolve = httpx.post(
+            f"{base}/events/{event_id}/disputes/{dispute_id}/resolve",
+            headers=headers,
+            json={"winner": "incumbent"},
+            timeout=30.0,
+        )
+        if r_resolve.status_code != 200:
+            print(f"FAILURE: resolve dispute returned {r_resolve.status_code}: {r_resolve.text}")
+            return 1
+
+        print("REDESIGN_GUEST_SMOKE_OK")
+        return 0
+    finally:
+        if event_id is not None:
+            httpx.delete(f"{base}/events/{event_id}", headers=headers, timeout=30.0)
 
 
 if __name__ == "__main__":

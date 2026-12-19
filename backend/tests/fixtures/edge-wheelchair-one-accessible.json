@@ -1,0 +1,172 @@
+{
+  "eventId": "e_000001",
+  "revision": 1,
+  "version": 1,
+  "settings": {
+    "seniorAge": 60,
+    "bufferSeats": 0
+  },
+  "params": {
+    "timeLimitSec": 15,
+    "seed": 1
+  },
+  "tables": [
+    {
+      "id": "t_000001",
+      "label": "T1",
+      "seats": 6,
+      "tags": [
+        "accessible",
+        "warm"
+      ],
+      "position": {
+        "x": 0.2,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t_000002",
+      "label": "T2",
+      "seats": 6,
+      "tags": [
+        "warm"
+      ],
+      "position": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t_000003",
+      "label": "T3",
+      "seats": 6,
+      "tags": [],
+      "position": {
+        "x": 0.8,
+        "y": 0.5
+      }
+    }
+  ],
+  "guests": [
+    {
+      "id": "g_000000000001",
+      "name": "Dadi Asha",
+      "age": 78,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": true
+    },
+    {
+      "id": "g_000000000002",
+      "name": "Rohan",
+      "age": 44,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000003",
+      "name": "Kavita",
+      "age": 42,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000004",
+      "name": "Diya",
+      "age": 9,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000005",
+      "name": "Solo Wheelchair",
+      "age": 66,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": true
+    },
+    {
+      "id": "g_000000000006",
+      "name": "Friend A",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000007",
+      "name": "Friend B",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000008",
+      "name": "Friend C",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    }
+  ],
+  "clusters": [
+    {
+      "id": "c_000000000001",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002",
+        "g_000000000003",
+        "g_000000000004"
+      ],
+      "needs": {
+        "wheelchair": true,
+        "elders": true,
+        "kids": true
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_000000000005",
+      "memberIds": [
+        "g_000000000005"
+      ],
+      "needs": {
+        "wheelchair": true,
+        "elders": true,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "c_000000000003",
+      "memberIds": [
+        "g_000000000006",
+        "g_000000000007",
+        "g_000000000008"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    }
+  ],
+  "constraints": [],
+  "pinnedAssignments": []
+}

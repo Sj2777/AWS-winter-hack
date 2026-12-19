@@ -11,6 +11,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SerializerFunctionWrapHandler,
+    StringConstraints,
     field_validator,
     model_serializer,
     model_validator,
@@ -27,7 +28,20 @@ BlueprintContentType = Literal["image/png", "image/jpeg", "image/webp"]
 Gender = Literal["male", "female", "other"]
 WeddingSide = Literal["bride", "groom"]
 ConstraintType = Literal["keep_apart", "feud"]
-GuestId = Annotated[str, Field(pattern=r"^g_[0-9a-f]{12}$")]
+GuestId = Annotated[str, Field(pattern=r"^g_[A-Za-z0-9]{6,32}$")]
+ClusterId = Annotated[str, Field(pattern=r"^c_[A-Za-z0-9]{6,32}$")]
+InviteId = Annotated[str, Field(pattern=r"^i_[A-Za-z0-9]{6,32}$")]
+DisputeId = Annotated[str, Field(pattern=r"^d_[A-Za-z0-9]{6,32}$")]
+GuestName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+GuestNote = Annotated[str, Field(max_length=200)]
+GuestSource = Literal["csv", "walkin", "plusone"]
+GuestStatus = Literal["invited", "pending", "approved", "rejected"]
+InviteStatus = Literal["pending", "accepted", "rejected", "cancelled"]
+DisputeStatus = Literal["open", "resolved"]
+DisputeResolution = Literal["incumbent", "claimant"]
+MAX_NAME_LENGTH = 80
+MAX_GUEST_NOTE_LENGTH = 200
+MAX_WANTS_TO_SIT_WITH = 10
 
 
 class Phase(StrEnum):
@@ -40,6 +54,8 @@ class Phase(StrEnum):
 
 MAX_TABLES_PER_EVENT = 300
 MAX_MEMBERS_PER_EVENT = 1000
+MAX_GUESTS_PER_EVENT = 1000
+MAX_CLUSTERS_PER_EVENT = 200
 MAX_MEMBERS_PER_FAMILY = 30
 MAX_EVENTS_PER_USER = 25
 MAX_BLUEPRINT_BYTES = 5 * 1024 * 1024
@@ -74,14 +90,14 @@ class Guest(ContractModel):
     """Stored guest. Public responses must use a redacted view."""
 
     id: GuestId
-    name: str = Field(min_length=1, max_length=80)
+    name: GuestName
     age: int = Field(default=35, ge=0, le=120)
     source: Literal["csv", "walkin", "plusone"]
     status: Literal["invited", "pending", "approved", "rejected"]
     family_side: WeddingSide | None = Field(default=None, alias="familySide")
     vip_tier: int = Field(default=0, alias="vipTier", ge=0, le=5)
     wheelchair: bool = False
-    note: str = Field(default="", max_length=200)
+    note: GuestNote = ""
     wants_to_sit_with: list[GuestId] = Field(
         default_factory=list, alias="wantsToSitWith", max_length=10
     )
@@ -98,6 +114,83 @@ class Guest(ContractModel):
     updated_at: dt.datetime = Field(alias="updatedAt")
 
 
+class OrganizerGuest(ContractModel):
+    """Organizer-safe guest view excluding PIN credentials."""
+
+    id: GuestId
+    name: GuestName
+    age: int = Field(ge=0, le=120)
+    source: Literal["csv", "walkin", "plusone"]
+    status: Literal["invited", "pending", "approved", "rejected"]
+    family_side: WeddingSide | None = Field(default=None, alias="familySide")
+    vip_tier: int = Field(alias="vipTier", ge=0, le=5)
+    wheelchair: bool
+    note: GuestNote
+    phone: str | None = None
+    claimed: bool
+    claimed_at: dt.datetime | None = Field(default=None, alias="claimedAt")
+    cluster_id: str | None = Field(default=None, alias="clusterId")
+    sponsor_id: GuestId | None = Field(default=None, alias="sponsorId")
+    created_at: dt.datetime = Field(alias="createdAt")
+    updated_at: dt.datetime = Field(alias="updatedAt")
+
+    @classmethod
+    def from_guest(cls, guest: Guest) -> OrganizerGuest:
+        return cls(
+            id=guest.id,
+            name=guest.name,
+            age=guest.age,
+            source=guest.source,
+            status=guest.status,
+            familySide=guest.family_side,
+            vipTier=guest.vip_tier,
+            wheelchair=guest.wheelchair,
+            note=guest.note,
+            phone=guest.phone,
+            claimed=guest.claimed_at is not None,
+            claimedAt=guest.claimed_at,
+            clusterId=guest.cluster_id,
+            sponsorId=guest.sponsor_id,
+            createdAt=guest.created_at,
+            updatedAt=guest.updated_at,
+        )
+
+
+class CreateGuestRequest(ContractModel):
+    name: GuestName
+    age: int = Field(ge=0, le=120)
+    family_side: WeddingSide | None = Field(default=None, alias="familySide")
+    vip_tier: int = Field(default=0, alias="vipTier", ge=0, le=5)
+    wheelchair: bool = False
+
+
+class PatchGuestRequest(ContractModel):
+    name: GuestName | None = None
+    age: int | None = Field(default=None, ge=0, le=120)
+    family_side: WeddingSide | None = Field(default=None, alias="familySide")
+    vip_tier: int | None = Field(default=None, alias="vipTier", ge=0, le=5)
+    wheelchair: bool | None = None
+
+    @model_validator(mode="after")
+    def _validate_patch(self) -> PatchGuestRequest:
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        for field_name in ("name", "age", "vip_tier", "wheelchair"):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null.")
+        return self
+
+
+class GuestResponses(ContractModel):
+    total: int = Field(ge=0)
+    claimed: int = Field(ge=0)
+    unclaimed: int = Field(ge=0)
+    in_cluster: int = Field(alias="inCluster", ge=0)
+    unclustered: int = Field(ge=0)
+    pending_queue: int = Field(alias="pendingQueue", ge=0)
+    open_disputes: int = Field(alias="openDisputes", ge=0)
+
+
 class ClusterNeeds(ContractModel):
     wheelchair: bool = False
     elders: bool = False
@@ -106,7 +199,7 @@ class ClusterNeeds(ContractModel):
 
 class Cluster(ContractModel):
     id: str
-    name: str
+    name: GuestName
     owner_id: GuestId = Field(alias="ownerId")
     needs: ClusterNeeds = Field(default_factory=ClusterNeeds)
     closed: bool = False
@@ -128,12 +221,49 @@ class Invite(ContractModel):
 class Dispute(ContractModel):
     id: str
     guest_id: GuestId = Field(alias="guestId")
-    claimant_phone: str = Field(alias="claimantPhone")
-    note: str = Field(default="", max_length=200)
+    claimant_phone: str = Field(alias="claimantPhone", repr=False)
+    incumbent_phone: str | None = Field(default=None, alias="incumbentPhone", repr=False)
+    note: GuestNote = ""
     status: Literal["open", "resolved"] = "open"
     resolution: Literal["incumbent", "claimant"] | None = None
     created_at: dt.datetime = Field(alias="createdAt")
     resolved_at: dt.datetime | None = Field(default=None, alias="resolvedAt")
+
+
+class CreateDisputeRequest(ContractModel):
+    phone: str = Field(min_length=1, max_length=32)
+    note: GuestNote = ""
+
+
+class ResolveDisputeRequest(ContractModel):
+    winner: Literal["incumbent", "claimant"]
+
+
+class OrganizerDispute(ContractModel):
+    id: str
+    guest_id: GuestId = Field(alias="guestId")
+    guest_name: str = Field(alias="guestName")
+    incumbent_phone: str | None = Field(default=None, alias="incumbentPhone")
+    claimant_phone: str = Field(alias="claimantPhone")
+    note: str
+    status: Literal["open", "resolved"]
+    resolution: Literal["incumbent", "claimant"] | None = None
+    created_at: dt.datetime = Field(alias="createdAt")
+    resolved_at: dt.datetime | None = Field(default=None, alias="resolvedAt")
+
+
+class EventRoster(ContractModel):
+    """Validated event collections for bulk operations and repository snapshots."""
+
+    guests: list[Guest] = Field(default_factory=list, max_length=MAX_GUESTS_PER_EVENT)
+    clusters: list[Cluster] = Field(default_factory=list, max_length=MAX_CLUSTERS_PER_EVENT)
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> EventRoster:
+        for collection in (self.guests, self.clusters):
+            if len({item.id for item in collection}) != len(collection):
+                raise ValueError("Duplicate IDs in event roster.")
+        return self
 
 
 class HealthResponse(ContractModel):
@@ -374,6 +504,11 @@ class SaveSetupRequest(ContractModel):
         return self
 
 
+class ChangePhaseRequest(ContractModel):
+    action: Literal["open", "freeze", "reopen"]
+    deadline: dt.datetime | None = None
+
+
 class SaveGuestsRequest(ContractModel):
     """Payload for PUT /events/{id}/guests."""
 
@@ -412,6 +547,10 @@ class ImportPreviewRequest(ContractModel):
     csv: str
 
 
+class ImportCommitRequest(ImportPreviewRequest):
+    replace: bool = False
+
+
 class ImportIssue(ContractModel):
     """A row-level error or warning from CSV import preview."""
 
@@ -430,11 +569,25 @@ class ImportIssue(ContractModel):
         return data
 
 
+class GuestImportRow(ContractModel):
+    row: int = Field(ge=1)
+    name: GuestName
+    age: int = Field(ge=0, le=120)
+    family_side: WeddingSide | None = Field(default=None, alias="familySide")
+    vip_tier: int = Field(default=0, alias="vipTier", ge=0, le=5)
+    wheelchair: bool = False
+
+
 class ImportPreviewResponse(ContractModel):
     """Response for POST /events/{id}/guests/import-preview."""
 
-    families: list[Family]
+    rows: list[GuestImportRow] = Field(default_factory=list)
     errors: list[ImportIssue]
+    warnings: list[ImportIssue]
+
+
+class ImportCommitResponse(ContractModel):
+    imported: int = Field(ge=0)
     warnings: list[ImportIssue]
 
 
@@ -649,8 +802,8 @@ class ProblemInput(ContractModel):
     settings: ProblemSettings
     params: ProblemParams
     tables: list[ClusterProblemTable]
-    guests: list[ProblemGuest]
-    clusters: list[ProblemCluster]
+    guests: list[ProblemGuest] = Field(max_length=MAX_GUESTS_PER_EVENT)
+    clusters: list[ProblemCluster] = Field(max_length=MAX_CLUSTERS_PER_EVENT)
     constraints: list[Constraint]
     pinned_assignments: list[PinnedAssignment] = Field(
         default_factory=list, alias="pinnedAssignments"

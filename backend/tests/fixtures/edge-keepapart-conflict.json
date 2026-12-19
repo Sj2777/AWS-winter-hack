@@ -1,0 +1,114 @@
+{
+  "eventId": "e_000001",
+  "revision": 1,
+  "version": 1,
+  "settings": {
+    "seniorAge": 60,
+    "bufferSeats": 0
+  },
+  "params": {
+    "timeLimitSec": 15,
+    "seed": 1
+  },
+  "tables": [
+    {
+      "id": "t_000001",
+      "label": "T1",
+      "seats": 6,
+      "tags": [],
+      "position": {
+        "x": 0.2,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t_000002",
+      "label": "T2",
+      "seats": 6,
+      "tags": [],
+      "position": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ],
+  "guests": [
+    {
+      "id": "g_000000000001",
+      "name": "Conflict A",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000002",
+      "name": "Conflict B",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000003",
+      "name": "Conflict C",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000004",
+      "name": "Other D",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    }
+  ],
+  "clusters": [
+    {
+      "id": "c_000000000001",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002",
+        "g_000000000003"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_000000000004",
+      "memberIds": [
+        "g_000000000004"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    }
+  ],
+  "constraints": [
+    {
+      "id": "c_000001",
+      "type": "keep_apart",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002"
+      ]
+    }
+  ],
+  "pinnedAssignments": []
+}

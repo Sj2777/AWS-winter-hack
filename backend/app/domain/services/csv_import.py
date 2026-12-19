@@ -1,28 +1,26 @@
-"""CSV guest import parser and preview service (saves nothing)."""
+"""Lenient CSV import for individual guest records."""
 
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import io
 import re
 import secrets
-from dataclasses import dataclass, field
 
 from app.domain.models import (
-    MAX_MEMBERS_PER_EVENT,
-    MAX_MEMBERS_PER_FAMILY,
-    Family,
+    Guest,
+    GuestImportRow,
     ImportIssue,
     ImportPreviewResponse,
-    Member,
 )
 from app.domain.services.events import get_event_for_user
-from app.errors import PayloadTooLargeError, RequestFieldValidationError
+from app.errors import AppError, PayloadTooLargeError, RequestFieldValidationError
 from app.repo.base import EventRepository
 
 MAX_CSV_BYTES = 1_048_576
-_REQUIRED_COLUMNS = ("family", "name", "age", "uncertain")
-_AGE_GROUP_MAP: dict[str, int] = {
+MAX_CSV_ROWS = 1000
+_AGE_GROUP_MAP = {
     "infant_toddler": 3,
     "infant": 2,
     "toddler": 3,
@@ -35,364 +33,263 @@ _AGE_GROUP_MAP: dict[str, int] = {
     "senior": 70,
 }
 _INT_RE = re.compile(r"^[+-]?[0-9]+$")
-_BOOL_MAP: dict[str, bool] = {
-    "": False,
-    "0": False,
-    "false": False,
-    "n": False,
-    "no": False,
-    "1": True,
-    "true": True,
-    "y": True,
-    "yes": True,
+_TRUE = {
+    "1",
+    "true",
+    "yes",
+    "y",
+    "wheelchair",
+    "wheelchair user",
+    "mobility aid",
+    "limited mobility",
+    "walker",
 }
+_FALSE = {"", "0", "false", "no", "n", "none", "no mobility need"}
 
 
-@dataclass
-class _FamilyBucket:
-    display_name: str
-    members: list[Member] = field(default_factory=list)
-    seen_members: set[tuple[str, int]] = field(default_factory=set)
+def _key(value: str) -> str:
+    return re.sub(r"[\s_-]+", " ", value.strip().lower())
 
 
-def _parse_csv_bool(raw: str) -> bool | None:
-    return _BOOL_MAP.get(raw.strip().lower())
+def _age_value(raw: str) -> int | None:
+    value = raw.strip().lower()
+    if not value:
+        return None
+    normalized = re.sub(r"[\s-]+", "_", value)
+    if normalized in _AGE_GROUP_MAP:
+        return _AGE_GROUP_MAP[normalized]
+    if _INT_RE.fullmatch(value):
+        return int(value)
+    return -1
 
 
 def parse_guests_csv(csv_text: str) -> ImportPreviewResponse:
-    """Parse a CSV string into families, errors, and warnings without saving."""
+    """Parse name + age CSV. Unknown columns are ignored."""
     if len(csv_text.encode("utf-8")) > MAX_CSV_BYTES:
         raise PayloadTooLargeError("The CSV exceeds 1 MB.")
-
     if csv_text.startswith("\ufeff"):
         csv_text = csv_text[1:]
 
-    reader = csv.reader(io.StringIO(csv_text, newline=""), strict=True)
-    scanned_rows: list[tuple[int, list[str]]] = []
-    header: list[str] | None = None
-    header_map: dict[str, int] = {}
-    first_non_empty_row: list[str] | None = None
-    first_non_empty_map: dict[str, int] = {}
-    start_row_num = 1
-
     try:
-        for raw_row_num, candidate in enumerate(reader, start=1):
-            if not any(col.strip() for col in candidate):
+        reader = csv.reader(io.StringIO(csv_text, newline=""), strict=True)
+        header: list[str] | None = None
+        header_row = 0
+        buffered: list[tuple[int, list[str]]] = []
+        for row_number, candidate in enumerate(reader, start=1):
+            if not any(cell.strip() for cell in candidate):
                 continue
-            cand_map: dict[str, int] = {}
-            for idx, col in enumerate(candidate):
-                key = re.sub(r"[\s_-]+", " ", col.strip().lower())
-                if key and key not in cand_map:
-                    cand_map[key] = idx
-            if first_non_empty_row is None:
-                first_non_empty_row = candidate
-                first_non_empty_map = cand_map
-            scanned_rows.append((raw_row_num, candidate))
-            cand_classic = all(col in cand_map for col in _REQUIRED_COLUMNS)
-            cand_extended = "full name" in cand_map or "guest id" in cand_map
-            if cand_classic or cand_extended:
+            normalized = {_key(value) for value in candidate}
+            buffered.append((row_number, candidate))
+            if "name" in normalized or "full name" in normalized:
                 header = candidate
-                header_map = cand_map
-                start_row_num = raw_row_num + 1
+                header_row = row_number
                 break
-            if len(scanned_rows) >= 10:
+            if len(buffered) == 10:
                 break
-    except csv.Error as exc:
-        raise RequestFieldValidationError("csv", "Malformed CSV quoting.") from exc
+        if header is None:
+            raise RequestFieldValidationError("csv", "Missing required name column.")
 
-    if header is None:
-        if first_non_empty_row is None:
-            raise RequestFieldValidationError("csv", "CSV header is required.")
-        header = first_non_empty_row
-        header_map = first_non_empty_map
+        indexes: dict[str, int] = {}
+        for index, title in enumerate(header):
+            key = _key(title)
+            if key and key not in indexes:
+                indexes[key] = index
+        name_index = indexes.get("name", indexes.get("full name"))
+        if name_index is None:
+            raise RequestFieldValidationError("csv", "Missing required name column.")
+        age_index = indexes.get("age")
+        age_group_index = indexes.get("age group")
+        side_index = indexes.get("family side")
+        vip_index = indexes.get("vip tier")
+        mobility_index = indexes.get("mobility need")
+        wheelchair_index = indexes.get("wheelchair")
 
-    is_classic = all(col in header_map for col in _REQUIRED_COLUMNS)
-    is_extended = "full name" in header_map or "guest id" in header_map
-
-    if not is_classic and not is_extended:
-        missing_cols = [col for col in _REQUIRED_COLUMNS if col not in header_map]
-        raise RequestFieldValidationError(
-            "csv",
-            f"Missing required column(s): {', '.join(missing_cols)}.",
-        )
-
-    fam_idx = header_map.get("family")
-    name_idx = header_map.get("name") if "name" in header_map else header_map.get("full name")
-    age_idx = header_map.get("age")
-    age_group_idx = header_map.get("age group")
-    unc_idx = header_map.get("uncertain")
-    rsvp_idx = header_map.get("rsvp status")
-    wc_idx = header_map.get("wheelchair")
-    mobility_idx = header_map.get("mobility need")
-    side_idx = header_map.get("family side")
-    community_idx = header_map.get("community")
-    gender_idx = header_map.get("gender")
-    lang_idx = header_map.get("languages") if "languages" in header_map else header_map.get("language")
-    relation_idx = (
-        header_map.get("relation")
-        if "relation" in header_map
-        else header_map.get("relationship")
-    )
-    traits_idx = header_map.get("traits") if "traits" in header_map else header_map.get("tags")
-    womenizer_idx = (
-        header_map.get("womenizer") if "womenizer" in header_map else header_map.get("womanizer")
-    )
-    cousin_idx = header_map.get("cousin")
-
-    buckets: dict[tuple[str, str | int], _FamilyBucket] = {}
-    errors: list[ImportIssue] = []
-    warnings: list[ImportIssue] = []
-    total_members = 0
-
-    try:
-        for row_num, row in enumerate(reader, start=start_row_num):
+        rows: list[GuestImportRow] = []
+        errors: list[ImportIssue] = []
+        warnings: list[ImportIssue] = []
+        imported_data: list[tuple[int, str, int, str | None, int, bool]] = []
+        count = 0
+        for row_number, row in enumerate(reader, start=header_row + 1):
             if not any(cell.strip() for cell in row):
                 continue
+            count += 1
+            if count > MAX_CSV_ROWS:
+                raise RequestFieldValidationError("csv", "CSV cannot exceed 1000 rows.")
 
-            def _cell(index: int, current_row: list[str] = row) -> str:
-                return current_row[index] if index < len(current_row) else ""
-
-            family_raw = _cell(fam_idx).strip() if fam_idx is not None else ""
-            name_raw = _cell(name_idx).strip() if name_idx is not None else ""
-            age_raw = _cell(age_idx).strip() if age_idx is not None else ""
-            age_group_raw = _cell(age_group_idx).strip() if age_group_idx is not None else ""
-            unc_raw = _cell(unc_idx) if unc_idx is not None else ""
-            rsvp_raw = _cell(rsvp_idx).strip().lower() if rsvp_idx is not None else ""
-            wc_raw = _cell(wc_idx) if wc_idx is not None else ""
-            mobility_raw = _cell(mobility_idx).strip().lower() if mobility_idx is not None else ""
-            side_raw = _cell(side_idx).strip() if side_idx is not None else ""
-            community_raw = _cell(community_idx).strip() if community_idx is not None else ""
-            gender_raw = _cell(gender_idx).strip().lower() if gender_idx is not None else ""
-            lang_raw = _cell(lang_idx).strip() if lang_idx is not None else ""
-            relation_raw = _cell(relation_idx).strip() if relation_idx is not None else ""
-            traits_raw = _cell(traits_idx).strip() if traits_idx is not None else ""
-            womenizer_raw = _cell(womenizer_idx) if womenizer_idx is not None else ""
-            cousin_raw = _cell(cousin_idx) if cousin_idx is not None else ""
-
-            row_has_error = False
-
-            if not name_raw:
-                errors.append(ImportIssue(row=row_num, column="name", message="Name is required."))
-                row_has_error = True
-            elif len(name_raw) > 80:
-                errors.append(
-                    ImportIssue(
-                        row=row_num,
-                        column="name",
-                        message="Name must be at most 80 characters.",
-                    )
+            def cell(index: int | None, current_row: list[str] = row) -> str:
+                return (
+                    current_row[index].strip()
+                    if index is not None and index < len(current_row)
+                    else ""
                 )
-                row_has_error = True
 
-            if len(family_raw) > 80:
+            name = cell(name_index)
+            if not name:
                 errors.append(
-                    ImportIssue(
-                        row=row_num,
-                        column="family",
-                        message="Family name must be at most 80 characters.",
-                    )
+                    ImportIssue(row=row_number, column="name", message="Name is required.")
                 )
-                row_has_error = True
-
-            age_val: int | None = None
-            if age_idx is not None and age_raw:
-                if not _INT_RE.fullmatch(age_raw):
-                    errors.append(
-                        ImportIssue(row=row_num, column="age", message="Age must be an integer.")
-                    )
-                    row_has_error = True
-                else:
-                    parsed_age = int(age_raw)
-                    if not 0 <= parsed_age <= 120:
-                        errors.append(
-                            ImportIssue(
-                                row=row_num,
-                                column="age",
-                                message="Age must be between 0 and 120.",
-                            )
-                        )
-                        row_has_error = True
-                    else:
-                        age_val = parsed_age
-            elif not is_classic:
-                norm_group = re.sub(r"[\s-]+", "_", age_group_raw.lower())
-                if not norm_group:
-                    age_val = 35
-                elif norm_group in _AGE_GROUP_MAP:
-                    age_val = _AGE_GROUP_MAP[norm_group]
-                elif _INT_RE.fullmatch(norm_group) and 0 <= int(norm_group) <= 120:
-                    age_val = int(norm_group)
-                else:
-                    errors.append(
-                        ImportIssue(
-                            row=row_num,
-                            column="age group",
-                            message=f'Unknown age group "{age_group_raw}".',
-                        )
-                    )
-                    row_has_error = True
-            else:
-                errors.append(
-                    ImportIssue(row=row_num, column="age", message="Age must be an integer.")
-                )
-                row_has_error = True
-
-            if unc_idx is not None:
-                uncertain_val = _parse_csv_bool(unc_raw)
-                if uncertain_val is None:
-                    errors.append(
-                        ImportIssue(
-                            row=row_num,
-                            column="uncertain",
-                            message="Invalid boolean value.",
-                        )
-                    )
-                    row_has_error = True
-            else:
-                uncertain_val = rsvp_raw in {"uncertain", "pending", "maybe", "tentative"}
-
-            if wc_idx is not None:
-                wheelchair_val = _parse_csv_bool(wc_raw)
-                if wheelchair_val is None:
-                    errors.append(
-                        ImportIssue(
-                            row=row_num,
-                            column="wheelchair",
-                            message="Invalid boolean value.",
-                        )
-                    )
-                    row_has_error = True
-            else:
-                wheelchair_val = mobility_raw not in {"", "none", "no", "false"}
-
-            if row_has_error or age_val is None or uncertain_val is None or wheelchair_val is None:
                 continue
-
-            if not family_raw and is_classic:
-                bucket_key: tuple[str, str | int] = ("blank", row_num)
-                display_family = name_raw
-            elif family_raw:
-                bucket_key = ("named", family_raw.lower())
-                display_family = family_raw
-            else:
-                # Side and community do not establish a household relationship.
-                bucket_key = ("guest", row_num)
-                display_family = name_raw
-
-            bucket = buckets.get(bucket_key)
-            if bucket is None:
-                bucket = _FamilyBucket(display_name=display_family)
-                buckets[bucket_key] = bucket
-
-            if len(bucket.members) >= MAX_MEMBERS_PER_FAMILY:
+            if len(name) > 80:
                 errors.append(
                     ImportIssue(
-                        row=row_num,
-                        column="family",
-                        message=f"Family exceeds {MAX_MEMBERS_PER_FAMILY} members.",
+                        row=row_number, column="name", message="Name must be at most 80 characters."
                     )
                 )
                 continue
 
-            if total_members >= MAX_MEMBERS_PER_EVENT:
-                errors.append(
-                    ImportIssue(
-                        row=row_num,
-                        message=f"Event exceeds {MAX_MEMBERS_PER_EVENT} members.",
-                    )
-                )
-                continue
-
-            dup_key = (name_raw.lower(), age_val)
-            if dup_key in bucket.seen_members:
+            age_raw = cell(age_index)
+            if not age_raw:
+                age_raw = cell(age_group_index)
+            age = _age_value(age_raw)
+            if age is None:
+                age = 35
                 warnings.append(
                     ImportIssue(
-                        row=row_num,
-                        column="name",
-                        message="Duplicate name and age within the family.",
+                        row=row_number, column="age", message="Age is missing; defaulted to 35."
                     )
                 )
+            elif not 0 <= age <= 120:
+                errors.append(
+                    ImportIssue(
+                        row=row_number,
+                        column="age",
+                        message="Age must be an integer from 0 to 120 or a recognised age group.",
+                    )
+                )
+                continue
+
+            side_raw = cell(side_index).lower()
+            side = side_raw if side_raw in {"bride", "groom"} else None
+            if side_raw and side is None:
+                errors.append(
+                    ImportIssue(
+                        row=row_number,
+                        column="family side",
+                        message="Family side must be bride or groom.",
+                    )
+                )
+                continue
+
+            vip_raw = cell(vip_index)
+            vip_tier = 0
+            if vip_raw:
+                if not _INT_RE.fullmatch(vip_raw) or not 0 <= int(vip_raw) <= 5:
+                    errors.append(
+                        ImportIssue(
+                            row=row_number,
+                            column="vip tier",
+                            message="VIP tier must be an integer from 0 to 5.",
+                        )
+                    )
+                    continue
+                vip_tier = int(vip_raw)
+
+            mobility_raw = _key(cell(mobility_index) or cell(wheelchair_index))
+            if mobility_raw in _TRUE:
+                wheelchair = True
+            elif mobility_raw in _FALSE:
+                wheelchair = False
             else:
-                bucket.seen_members.add(dup_key)
-
-            gender_val: str | None = None
-            if gender_raw in {"male", "m", "man", "boy"}:
-                gender_val = "male"
-            elif gender_raw in {"female", "f", "woman", "girl"}:
-                gender_val = "female"
-            elif gender_raw in {"other", "non-binary", "nonbinary", "nb"}:
-                gender_val = "other"
-
-            side_lower = side_raw.lower()
-            family_side_val: str | None = (
-                "bride"
-                if side_lower == "bride"
-                else ("groom" if side_lower in {"groom", "bridegroom"} else None)
-            )
-            community_val = community_raw[:80] if community_raw else None
-
-            languages_val: list[str] | None = None
-            if lang_raw:
-                parsed_langs = [
-                    part.strip()[:40]
-                    for part in re.split(r"[,;/|]+", lang_raw)
-                    if part.strip()
-                ]
-                if parsed_langs:
-                    languages_val = parsed_langs[:20]
-
-            relation_val = relation_raw[:80] if relation_raw else None
-            if relation_val is None and _parse_csv_bool(cousin_raw) is True:
-                relation_val = "cousin"
-
-            traits_list: list[str] = []
-            if traits_raw:
-                traits_list.extend(
-                    part.strip().lower()[:40]
-                    for part in re.split(r"[,;/|]+", traits_raw)
-                    if part.strip()
+                errors.append(
+                    ImportIssue(
+                        row=row_number,
+                        column="mobility need",
+                        message="Use wheelchair, yes, or none.",
+                    )
                 )
-            if _parse_csv_bool(womenizer_raw) is True:
-                traits_list.append("womenizer")
-            traits_val = traits_list[:20] if traits_list else None
-
-            bucket.members.append(
-                Member(
-                    id=f"m_{secrets.token_hex(6)}",
-                    name=name_raw,
-                    age=age_val,
-                    uncertain=uncertain_val,
-                    wheelchair=wheelchair_val,
-                    gender=gender_val,  # type: ignore[arg-type]
-                    community=community_val,
-                    languages=languages_val,
-                    relation=relation_val,
-                    familySide=family_side_val,  # type: ignore[arg-type]
-                    traits=traits_val,
-                )
-            )
-            total_members += 1
+                continue
+            imported_data.append((row_number, name, age, side, vip_tier, wheelchair))
     except csv.Error as exc:
         raise RequestFieldValidationError("csv", "Malformed CSV quoting.") from exc
 
-    families = [
-        Family(
-            id=f"f_{secrets.token_hex(6)}",
-            name=bucket.display_name,
-            members=bucket.members,
+    seen: set[tuple[str, int]] = set()
+    for row_number, name, age, side, vip_tier, wheelchair in imported_data:
+        key = (name.casefold(), age)
+        if key in seen:
+            warnings.append(
+                ImportIssue(row=row_number, column="name", message="Duplicate name and age row.")
+            )
+        seen.add(key)
+        rows.append(
+            GuestImportRow(
+                row=row_number,
+                name=name,
+                age=age,
+                familySide=side,
+                vipTier=vip_tier,
+                wheelchair=wheelchair,
+            )
         )
-        for bucket in buckets.values()
-        if bucket.members
-    ]
-    return ImportPreviewResponse(families=families, errors=errors, warnings=warnings)
+    return ImportPreviewResponse(rows=rows, errors=errors, warnings=warnings)
 
 
 def preview_guest_import(
-    repo: EventRepository,
-    user_id: str,
-    event_id: str,
-    csv_text: str,
+    repo: EventRepository, user_id: str, event_id: str, csv_text: str
 ) -> ImportPreviewResponse:
     """Verify event ownership and parse CSV without modifying stored data."""
     get_event_for_user(repo, user_id, event_id)
     return parse_guests_csv(csv_text)
+
+
+def commit_guest_import(
+    repo: EventRepository,
+    user_id: str,
+    event_id: str,
+    csv_text: str,
+    *,
+    replace: bool = False,
+) -> list[Guest]:
+    """Validate and write individual guest items, with explicit replacement."""
+    event = get_event_for_user(repo, user_id, event_id)
+    preview = parse_guests_csv(csv_text)
+    if preview.errors:
+        raise AppError(
+            "CSV contains invalid rows.",
+            code="validation_error",
+            status_code=422,
+            details={
+                "errors": [
+                    issue.model_dump(mode="json", by_alias=True) for issue in preview.errors
+                ],
+                "warnings": [
+                    issue.model_dump(mode="json", by_alias=True) for issue in preview.warnings
+                ],
+            },
+        )
+    existing = repo.list_guests(event_id)
+    if existing and not replace:
+        raise AppError(
+            "Guests already exist; pass replace=true to replace the guest list.",
+            code="guest_import_requires_replace",
+            status_code=409,
+        )
+    if replace:
+        stamp = dt.datetime.now(dt.UTC)
+        for guest in existing:
+            if guest.cluster_id:
+                repo.leave_cluster(event_id, guest.id)
+        for invite in repo.list_invites(event_id, status="pending"):
+            repo.update_invite(event_id, invite.id, {"status": "cancelled", "respondedAt": stamp})
+        for guest in existing:
+            repo.delete_guest(event_id, guest.id)
+
+    now = dt.datetime.now(dt.UTC)
+    guests = [
+        Guest(
+            id=f"g_{secrets.token_hex(6)}",
+            name=row.name,
+            age=row.age,
+            source="csv",
+            status="invited",
+            familySide=row.family_side,
+            vipTier=row.vip_tier,
+            wheelchair=row.wheelchair,
+            createdAt=now,
+            updatedAt=now,
+        )
+        for row in preview.rows
+    ]
+    repo.put_guests(event_id, guests)
+    updated = event.model_copy(update={"updated_at": now})
+    repo.save_inputs(updated, event.revision)
+    return guests
