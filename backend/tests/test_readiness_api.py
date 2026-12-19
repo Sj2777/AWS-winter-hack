@@ -261,11 +261,12 @@ def test_readiness_endpoint_auth_ownership_and_config_constants() -> None:
     assert client.get(f"/api/v1/events/{event_id}/readiness", headers=headers_b).status_code == 404
     assert client.get("/api/v1/events/e_missing1/readiness", headers=headers_a).status_code == 404
 
-    # With SENIOR_AGE=65 from config, age 62 is NOT counted as a senior
+    # Legacy family guests are no longer read: readiness uses redesign guests.
     resp = client.get(f"/api/v1/events/{event_id}/readiness", headers=headers_a)
     assert resp.status_code == 200
     body = resp.json()
     _validate_openapi_schema("Readiness", body)
     assert body["revision"] == 2
-    assert body["counts"]["seniors"] == 0
-    assert body["ready"] is True
+    assert body["counts"]["members"] == 0
+    assert body["ready"] is False
+    assert "no_guests" in {issue["code"] for issue in body["issues"]}
