@@ -25,6 +25,23 @@ export interface RedesignEventState {
   invites: Map<string, Invite>;
   disputes: Map<string, Dispute>;
   constraints: RedesignConstraint[];
+  latestPlan: {
+    id: string;
+    eventId: string;
+    version: number;
+    basedOnRevision: number;
+    stale: boolean;
+    assignments: Array<{ memberId: string; tableId: string; tentative: boolean }>;
+    unseated: string[];
+    unseatedReasons?: Record<string, string>;
+    stats: {
+      status: 'optimal' | 'feasible' | 'infeasible';
+      objective: number;
+      solveMs: number;
+      notes: string;
+      clusterSplits?: string[];
+    };
+  } | null;
   publishedPlan: {
     id: string;
     eventId: string;
@@ -33,6 +50,7 @@ export interface RedesignEventState {
     stale: boolean;
     assignments: Array<{ memberId: string; tableId: string; tentative: boolean }>;
     unseated: string[];
+    unseatedReasons?: Record<string, string>;
     stats: {
       status: 'optimal' | 'feasible' | 'infeasible';
       objective: number;
@@ -173,6 +191,7 @@ class RedesignMockStore {
           type: 'keep_apart' as const,
           memberIds: [c.memberIds[0]!, c.memberIds[1]!] as [string, string],
         })),
+      latestPlan: null,
       publishedPlan: null,
     };
     this.states.set(eventId, state);
@@ -233,6 +252,163 @@ class RedesignMockStore {
         claimed: Boolean(g.claimedAt),
       }));
     return { ...cluster, members };
+  }
+
+  buildMockPlan(
+    eventId: string,
+    state: RedesignEventState,
+    options?: {
+      pinnedAssignments?: Map<string, string>;
+      version?: number;
+    },
+  ): NonNullable<RedesignEventState['latestPlan']> {
+    const ev = mockDb.events.get(eventId)!;
+    const tables = ev.tables;
+    const remainingSeats = new Map<string, number>();
+    for (const t of tables) {
+      remainingSeats.set(t.id, t.seats);
+    }
+
+    const assignments: Array<{ memberId: string; tableId: string; tentative: boolean }> = [];
+    const assignedGuests = new Set<string>();
+    const unseated: string[] = [];
+    const unseatedReasons: Record<string, string> = {};
+
+    const seatable = Array.from(state.guests.values()).filter((g) => g.status !== 'rejected');
+
+    // 1. Respect pinnedAssignments (for constrained re-solve)
+    if (options?.pinnedAssignments) {
+      for (const g of seatable) {
+        const pinnedTable = options.pinnedAssignments.get(g.id);
+        if (pinnedTable && (remainingSeats.get(pinnedTable) ?? 0) > 0) {
+          assignments.push({
+            memberId: g.id,
+            tableId: pinnedTable,
+            tentative: g.status === 'pending',
+          });
+          assignedGuests.add(g.id);
+          remainingSeats.set(pinnedTable, (remainingSeats.get(pinnedTable) ?? 0) - 1);
+        }
+      }
+    }
+
+    // 2. Group remaining guests by cluster (normal priority before pending)
+    const normalGuests = seatable.filter((g) => !assignedGuests.has(g.id) && g.status !== 'pending');
+    const pendingGuests = seatable.filter((g) => !assignedGuests.has(g.id) && g.status === 'pending');
+
+    const groupIntoUnits = (list: RedesignGuestRecord[]) => {
+      const units: Array<{ clusterId: string | null; members: RedesignGuestRecord[] }> = [];
+      const byCluster = new Map<string, RedesignGuestRecord[]>();
+      for (const g of list) {
+        if (g.clusterId) {
+          const arr = byCluster.get(g.clusterId) ?? [];
+          arr.push(g);
+          byCluster.set(g.clusterId, arr);
+        } else {
+          units.push({ clusterId: null, members: [g] });
+        }
+      }
+      for (const [cid, members] of byCluster.entries()) {
+        units.unshift({ clusterId: cid, members });
+      }
+      return units;
+    };
+
+    const assignUnit = (unit: { clusterId: string | null; members: RedesignGuestRecord[] }) => {
+      const cluster = unit.clusterId ? state.clusters.get(unit.clusterId) : undefined;
+      const needsWheelchair =
+        Boolean(cluster?.needs.wheelchair) || unit.members.some((m) => m.wheelchair);
+      const needsElders =
+        Boolean(cluster?.needs.elders) || unit.members.some((m) => m.age >= 60);
+
+      const candidateTables = [...tables].sort((a, b) => {
+        if (cluster?.pinnedTableId === a.id) return -1;
+        if (cluster?.pinnedTableId === b.id) return 1;
+        const score = (t: typeof a) =>
+          (needsWheelchair && t.tags.includes('accessible') ? 10 : 0) +
+          (needsElders && t.tags.includes('warm') ? 5 : 0) +
+          ((remainingSeats.get(t.id) ?? 0) >= unit.members.length ? 3 : 0);
+        return score(b) - score(a);
+      });
+
+      const wholeFit = candidateTables.find(
+        (t) => (remainingSeats.get(t.id) ?? 0) >= unit.members.length,
+      );
+      if (wholeFit) {
+        for (const m of unit.members) {
+          assignments.push({
+            memberId: m.id,
+            tableId: wholeFit.id,
+            tentative: m.status === 'pending',
+          });
+          assignedGuests.add(m.id);
+        }
+        remainingSeats.set(wholeFit.id, (remainingSeats.get(wholeFit.id) ?? 0) - unit.members.length);
+        return;
+      }
+
+      // Split across tables if no single table fits
+      for (const m of unit.members) {
+        const spot = candidateTables.find((t) => (remainingSeats.get(t.id) ?? 0) > 0);
+        if (spot) {
+          assignments.push({
+            memberId: m.id,
+            tableId: spot.id,
+            tentative: m.status === 'pending',
+          });
+          assignedGuests.add(m.id);
+          remainingSeats.set(spot.id, (remainingSeats.get(spot.id) ?? 0) - 1);
+        } else {
+          unseated.push(m.id);
+          unseatedReasons[m.id] =
+            m.status === 'pending'
+              ? 'No buffer or spare seats remaining for pending request'
+              : 'No remaining table capacity';
+        }
+      }
+    };
+
+    for (const unit of groupIntoUnits(normalGuests)) {
+      assignUnit(unit);
+    }
+    for (const unit of groupIntoUnits(pendingGuests)) {
+      assignUnit(unit);
+    }
+
+    // Detect split clusters
+    const clusterTables = new Map<string, Set<string>>();
+    for (const a of assignments) {
+      const g = state.guests.get(a.memberId);
+      if (g?.clusterId) {
+        const set = clusterTables.get(g.clusterId) ?? new Set<string>();
+        set.add(a.tableId);
+        clusterTables.set(g.clusterId, set);
+      }
+    }
+    const clusterSplits = Array.from(clusterTables.entries())
+      .filter(([, tbls]) => tbls.size > 1)
+      .map(([cid]) => cid);
+
+    return {
+      id: this.createId('p'),
+      eventId,
+      version: options?.version ?? (state.latestPlan?.version ?? 0) + 1,
+      basedOnRevision: ev.revision,
+      stale: false,
+      assignments,
+      unseated,
+      unseatedReasons,
+      stats: {
+        status: unseated.length > 0 ? 'infeasible' : 'optimal',
+        objective: 0,
+        solveMs: 38,
+        notes:
+          unseated.length > 0
+            ? `Seated ${assignments.length} guest(s); ${unseated.length} unseated.`
+            : `Seated all ${assignments.length} guest(s) across ${tables.length} table(s).`,
+        clusterSplits,
+      },
+    };
   }
 
   sanitizeGuest(g: RedesignGuestRecord, includePhone = false): Guest {

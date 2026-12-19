@@ -761,37 +761,244 @@ export function createRedesignHandlers(baseUrl: string) {
       return HttpResponse.json(redesignMockDb.buildClusterWithMembers(state, cluster.id));
     }),
 
+    http.get(api('/events/:eventId/readiness'), ({ params }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+
+      const activeGuests = Array.from(state.guests.values()).filter(
+        (g) => g.status !== 'rejected',
+      );
+      const normalGuests = activeGuests.filter((g) => g.status !== 'pending');
+      const pendingGuests = activeGuests.filter((g) => g.status === 'pending');
+      const seniors = activeGuests.filter((g) => g.age >= 60).length;
+      const wheelchair = activeGuests.filter((g) => g.wheelchair).length;
+
+      const totalSeats = ev.tables.reduce((sum, t) => sum + t.seats, 0);
+      const warmTables = ev.tables.filter((t) => t.tags.includes('warm'));
+      const accessibleTables = ev.tables.filter((t) => t.tags.includes('accessible'));
+      const warmSeats = warmTables.reduce((sum, t) => sum + t.seats, 0);
+      const accessibleSeats = accessibleTables.reduce((sum, t) => sum + t.seats, 0);
+
+      const issues: Array<{
+        code: string;
+        severity: 'error' | 'warning' | 'info';
+        message: string;
+      }> = [];
+
+      if (ev.tables.length === 0) {
+        issues.push({
+          code: 'no_tables',
+          severity: 'error',
+          message: 'Add at least one table before generating a plan.',
+        });
+      }
+      if (activeGuests.length === 0) {
+        issues.push({
+          code: 'no_guests',
+          severity: 'error',
+          message: 'Import or add guests before generating a plan.',
+        });
+      }
+      if (normalGuests.length > Math.max(0, totalSeats - state.settings.bufferSeats)) {
+        issues.push({
+          code: 'over_capacity',
+          severity: 'error',
+          message: `Confirmed/invited guests (${normalGuests.length}) exceed non-buffer seats (${Math.max(0, totalSeats - state.settings.bufferSeats)}).`,
+        });
+      }
+      if (wheelchair > accessibleSeats) {
+        issues.push({
+          code: 'accessible_short',
+          severity: 'warning',
+          message: `${wheelchair} wheelchair guest(s) need accessible seats, but only ${accessibleSeats} accessible seats exist.`,
+        });
+      }
+      if (seniors > warmSeats) {
+        issues.push({
+          code: 'warm_short',
+          severity: 'warning',
+          message: `${seniors} senior guest(s) prefer warm tables, but only ${warmSeats} warm seats exist.`,
+        });
+      }
+      if (pendingGuests.length > 0) {
+        issues.push({
+          code: 'pending_queue',
+          severity: 'info',
+          message: `${pendingGuests.length} pending walk-in/plus-one guest(s) will use buffer seats if space allows.`,
+        });
+      }
+      const openDisputes = Array.from(state.disputes.values()).filter(
+        (d) => d.status === 'open',
+      ).length;
+      if (openDisputes > 0) {
+        issues.push({
+          code: 'open_disputes',
+          severity: 'warning',
+          message: `${openDisputes} open identity dispute(s) in Manage.`,
+        });
+      }
+
+      return HttpResponse.json({
+        revision: ev.revision,
+        counts: {
+          families: state.clusters.size,
+          members: activeGuests.length,
+          confirmed: normalGuests.length,
+          uncertain: pendingGuests.length,
+          seniors,
+          wheelchair,
+        },
+        capacity: {
+          tables: ev.tables.length,
+          seats: totalSeats,
+          warmTables: warmTables.length,
+          warmSeats,
+          accessibleTables: accessibleTables.length,
+          accessibleSeats,
+        },
+        issues,
+        ready: !issues.some((i) => i.severity === 'error'),
+      });
+    }),
+
+    http.get(api('/events/:eventId/plans/latest'), ({ params }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      if (!state.latestPlan) {
+        return HttpResponse.json({ plan: null });
+      }
+      return HttpResponse.json({
+        plan: {
+          ...state.latestPlan,
+          stale: state.latestPlan.basedOnRevision !== ev.revision,
+        },
+      });
+    }),
+
+    http.post(api('/events/:eventId/plans'), ({ params }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const phase = redesignMockDb.effectivePhase(state);
+      if (phase === 'published') {
+        return err(
+          409,
+          'phase_published',
+          'Full re-plan is disabled after publishing. Use Re-solve with pins or Move guest.',
+        );
+      }
+      if (phase === 'draft' || phase === 'collecting') {
+        return err(
+          409,
+          'phase_closed',
+          'Freeze guest responses before generating a seating plan.',
+        );
+      }
+
+      const plan = redesignMockDb.buildMockPlan(eventId, state);
+      state.latestPlan = plan;
+      state.settings.phase = 'planned';
+      (ev as { settings: unknown }).settings = { ...state.settings };
+      return HttpResponse.json(plan, { status: 201 });
+    }),
+
+    http.post(api('/events/:eventId/plans/resolve'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as { release?: string[]; pinAll?: boolean };
+      const releaseSet = new Set(body.release ?? []);
+      const basePlan = state.publishedPlan ?? state.latestPlan;
+      const pinnedAssignments = new Map<string, string>();
+      if (basePlan) {
+        for (const a of basePlan.assignments) {
+          if (!releaseSet.has(a.memberId)) {
+            pinnedAssignments.set(a.memberId, a.tableId);
+          }
+        }
+      }
+      const plan = redesignMockDb.buildMockPlan(eventId, state, { pinnedAssignments });
+      state.latestPlan = plan;
+      return HttpResponse.json(plan);
+    }),
+
+    http.post(api('/events/:eventId/plan/move'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev || !state.latestPlan) {
+        return err(404, 'not_found', 'Plan or event not found.');
+      }
+      const body = (await request.json()) as { guestId: string; tableId: string };
+      const guest = state.guests.get(body.guestId);
+      const targetTable = ev.tables.find((t) => t.id === body.tableId);
+      if (!guest || !targetTable) {
+        return err(404, 'not_found', 'Guest or table not found.');
+      }
+
+      const currentAtTarget = state.latestPlan.assignments.filter(
+        (a) => a.tableId === targetTable.id && a.memberId !== guest.id,
+      ).length;
+      if (currentAtTarget >= targetTable.seats) {
+        return err(
+          409,
+          'over_capacity',
+          `${targetTable.label} is already full (${targetTable.seats} seats).`,
+        );
+      }
+
+      const warnings: string[] = [];
+      if (guest.wheelchair && !targetTable.tags.includes('accessible')) {
+        warnings.push(`${guest.name} needs wheelchair access, but ${targetTable.label} is not tagged accessible.`);
+      }
+      if (guest.age >= 60 && !targetTable.tags.includes('warm')) {
+        warnings.push(`${guest.name} is a senior (60+), and ${targetTable.label} is not tagged warm.`);
+      }
+
+      const updatedAssignments = state.latestPlan.assignments.filter(
+        (a) => a.memberId !== guest.id,
+      );
+      updatedAssignments.push({
+        memberId: guest.id,
+        tableId: targetTable.id,
+        tentative: guest.status === 'pending',
+      });
+
+      const updatedPlan = {
+        ...state.latestPlan,
+        version: state.latestPlan.version + 1,
+        assignments: updatedAssignments,
+        unseated: state.latestPlan.unseated.filter((id) => id !== guest.id),
+      };
+      state.latestPlan = updatedPlan;
+      return HttpResponse.json({ plan: updatedPlan, warnings });
+    }),
+
     http.post(api('/events/:eventId/publish'), ({ params }) => {
       const eventId = String(params.eventId);
       const state = redesignMockDb.getOrCreate(eventId);
       const ev = mockDb.events.get(eventId);
       if (!state || !ev) return err(404, 'not_found', 'Event not found.');
 
-      const assignments = Array.from(state.guests.values())
-        .filter((g) => g.status === 'invited' || g.status === 'approved')
-        .map((g, idx) => ({
-          memberId: g.id,
-          tableId: ev.tables[idx % Math.max(1, ev.tables.length)]?.id ?? 't_000001',
-          tentative: false,
-        }));
-      state.publishedPlan = {
+      const sourcePlan = state.latestPlan ?? redesignMockDb.buildMockPlan(eventId, state);
+      const published = {
+        ...sourcePlan,
         id: redesignMockDb.createId('p'),
-        eventId,
         version: (state.publishedPlan?.version ?? 0) + 1,
         basedOnRevision: ev.revision,
         stale: false,
-        assignments,
-        unseated: [],
-        stats: {
-          status: 'optimal',
-          objective: 0,
-          solveMs: 42,
-          notes: 'Published mock seating plan.',
-          clusterSplits: [],
-        },
       };
+      state.latestPlan = published;
+      state.publishedPlan = published;
       state.settings.phase = 'published';
-      return HttpResponse.json(state.publishedPlan);
+      (ev as { settings: unknown }).settings = { ...state.settings };
+      return HttpResponse.json(published);
     }),
 
     // Organiser: Name+Age import preview & commit
