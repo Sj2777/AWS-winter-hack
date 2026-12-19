@@ -63,7 +63,8 @@ export function GuestPinLogin({
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
           placeholder="••••"
-          className="mt-1.5 w-full rounded-2xl border border-stone-300 px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.5em] text-stone-900 focus:border-burgundy-700"
+          autoComplete="one-time-code"
+          className="mt-1.5 w-full rounded-2xl border border-stone-300 px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.5em] text-stone-900 focus:border-burgundy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy-700"
           required
         />
       </div>

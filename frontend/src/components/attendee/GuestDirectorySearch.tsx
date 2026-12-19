@@ -39,7 +39,7 @@ export function GuestDirectorySearch({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Type your name to find yourself…"
-          className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-10 pr-4 text-base text-stone-900 shadow-xs focus:border-burgundy-700"
+          className="w-full rounded-2xl border border-stone-300 bg-white py-3 pl-10 pr-4 text-base text-stone-900 shadow-xs focus:border-burgundy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy-700"
         />
       </div>
 
@@ -70,19 +70,19 @@ export function GuestDirectorySearch({
                 onClick={() =>
                   entry.claimed ? onSelectClaimed(entry) : onSelectUnclaimed(entry)
                 }
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3.5 text-left transition hover:border-burgundy-300 hover:bg-burgundy-50/40 active:scale-[0.99]"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3.5 text-left transition hover:border-burgundy-300 hover:bg-burgundy-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy-700 active:scale-[0.99]"
               >
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{entry.name}</p>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-stone-900">{entry.name}</p>
                   <p className="text-xs text-stone-500">Age {entry.age}</p>
                 </div>
                 {entry.claimed ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-900">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-900">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Filled
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-burgundy-50 px-2.5 py-1 text-xs font-semibold text-burgundy-800">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-burgundy-50 px-2.5 py-1 text-xs font-semibold text-burgundy-800">
                     <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     Tap to fill
                   </span>
