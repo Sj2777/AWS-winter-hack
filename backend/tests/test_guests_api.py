@@ -143,7 +143,10 @@ def test_guests_save_reload_summary_and_setup_preservation(
     assert body["families"] == guests_payload["families"]
     assert body["constraints"] == guests_payload["constraints"]
     assert body["tables"] == setup_payload["tables"]
-    assert body["settings"] == setup_payload["settings"]
+    assert body["settings"] == {
+        **setup_payload["settings"], "bufferSeats": 0, "sponsorLimit": 2,
+        "maxClusterSize": 12, "deadline": None, "phase": "draft",
+    }
 
     # Reload and summary memberCount
     reloaded = client.get(f"/api/v1/events/{event_id}", headers=headers)

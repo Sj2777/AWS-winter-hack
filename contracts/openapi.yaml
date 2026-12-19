@@ -3,95 +3,100 @@ info:
   title: Shaadi Seating Solver API
   version: 0.1.0
 servers:
-  - url: http://localhost:8000/api/v1
-  - url: https://{functionUrlHost}/api/v1
-    variables:
-      functionUrlHost:
-        default: example.lambda-url.region.on.aws
+- url: http://localhost:8000/api/v1
+- url: https://{functionUrlHost}/api/v1
+  variables:
+    functionUrlHost:
+      default: example.lambda-url.region.on.aws
 security:
-  - bearerAuth: []
+- bearerAuth: []
 tags:
-  - name: health
-  - name: events
-  - name: setup
-  - name: guests
-  - name: blueprint
-  - name: readiness
-  - name: plans
-  - name: debug
+- name: health
+- name: events
+- name: setup
+- name: guests
+- name: blueprint
+- name: readiness
+- name: plans
+- name: debug
 paths:
   /health:
     get:
-      tags: [health]
+      tags:
+      - health
       summary: liveness
       operationId: getHealth
       security: []
       responses:
-        "200":
+        '200':
           description: Service is alive.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthResponse"
+                $ref: '#/components/schemas/HealthResponse'
   /events:
     get:
-      tags: [events]
+      tags:
+      - events
       summary: list summaries {id,name,date,updatedAt,memberCount,tableCount}
       operationId: listEvents
       responses:
-        "200":
+        '200':
           description: Event summaries for the authenticated user.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/EventSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+                  $ref: '#/components/schemas/EventSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
-      tags: [events]
-      summary: "create empty event (defaults: `defaultSeatsPerTable=10`, no tables)"
+      tags:
+      - events
+      summary: 'create empty event (defaults: `defaultSeatsPerTable=10`, no tables)'
       operationId: createEvent
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateEventRequest"
+              $ref: '#/components/schemas/CreateEventRequest'
       responses:
-        "201":
+        '201':
           description: Event created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "409":
-          $ref: "#/components/responses/LimitExceeded"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/LimitExceeded'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /events/{id}:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     get:
-      tags: [events]
+      tags:
+      - events
       summary: full event
       operationId: getEvent
       responses:
-        "200":
+        '200':
           description: Full event.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
     patch:
-      tags: [events]
+      tags:
+      - events
       summary: rename/date; does not bump revision
       operationId: updateEvent
       requestBody:
@@ -99,100 +104,161 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateEventRequest"
+              $ref: '#/components/schemas/UpdateEventRequest'
       responses:
-        "200":
+        '200':
           description: Event updated.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     delete:
-      tags: [events]
+      tags:
+      - events
       summary: delete event (and blueprint)
       operationId: deleteEvent
       responses:
-        "204":
+        '204':
           description: Event deleted.
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /events/{id}/setup:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     put:
-      tags: [setup]
+      tags:
+      - setup
       summary: save Step 1; bumps revision; returns event
       operationId: saveSetup
       parameters:
-        - $ref: "#/components/parameters/IfMatch"
+      - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SaveSetupRequest"
+              $ref: '#/components/schemas/SaveSetupRequest'
       responses:
-        "200":
+        '200':
           description: Setup saved.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/RevisionConflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
+                $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RevisionConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
   /events/{id}/guests:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     put:
-      tags: [guests]
+      tags:
+      - guests
       summary: save Step 2; bumps revision; returns event
       operationId: saveGuests
       parameters:
-        - $ref: "#/components/parameters/IfMatch"
+      - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SaveGuestsRequest"
+              $ref: '#/components/schemas/SaveGuestsRequest'
       responses:
-        "200":
+        '200':
           description: Guests saved.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/RevisionConflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
+                $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RevisionConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+      deprecated: true
+    get:
+      operationId: listGuests
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganiserGuest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createGuest
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganiserGuest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestCreate'
   /events/{id}/guests/import-preview:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     post:
-      tags: [guests]
+      tags:
+      - guests
       summary: parse CSV; returns {families[],errors[],warnings[]}; saves nothing
       operationId: previewGuestImport
       requestBody:
@@ -200,27 +266,28 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ImportPreviewRequest"
+              $ref: '#/components/schemas/GuestImportRequest'
       responses:
-        "200":
+        '200':
           description: CSV parsed without saving.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ImportPreviewResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/GuestImportResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /events/{id}/blueprint/upload:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     post:
-      tags: [blueprint]
+      tags:
+      - blueprint
       summary: returns presigned POST {url,fields,key}
       operationId: createBlueprintUpload
       requestBody:
@@ -228,27 +295,28 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BlueprintUploadRequest"
+              $ref: '#/components/schemas/BlueprintUploadRequest'
       responses:
-        "200":
+        '200':
           description: Presigned upload created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BlueprintUploadResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/BlueprintUploadResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /events/{id}/blueprint:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     put:
-      tags: [blueprint]
+      tags:
+      - blueprint
       summary: attach an uploaded file (key must match the event's prefix)
       operationId: attachBlueprint
       requestBody:
@@ -256,123 +324,1120 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Blueprint"
+              $ref: '#/components/schemas/Blueprint'
       responses:
-        "200":
+        '200':
           description: Blueprint attached.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     get:
-      tags: [blueprint]
+      tags:
+      - blueprint
       summary: returns {url} (short-lived signed GET) or 404
       operationId: getBlueprintUrl
       responses:
-        "200":
+        '200':
           description: Short-lived blueprint URL.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BlueprintUrlResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/BlueprintUrlResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
     delete:
-      tags: [blueprint]
+      tags:
+      - blueprint
       summary: detach and delete the file
       operationId: deleteBlueprint
       responses:
-        "204":
+        '204':
           description: Blueprint detached and deleted.
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /events/{id}/readiness:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     get:
-      tags: [readiness]
+      tags:
+      - readiness
       summary: readiness summary (§8.5)
       operationId: getReadiness
       responses:
-        "200":
+        '200':
           description: Readiness summary.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Readiness"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/Readiness'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /events/{id}/plans:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     post:
-      tags: [plans]
-      summary: "Phase 1: 501 plan_generation_unavailable"
+      tags:
+      - plans
+      summary: Generate a plan when frozen or planned
       operationId: generatePlan
-      description: Plan generation is unavailable in Phase 1 and returns 501 plan_generation_unavailable.
       responses:
-        "501":
-          $ref: "#/components/responses/PlanUnavailable"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+        '200':
+          description: Generated plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
   /events/{id}/plans/latest:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     get:
-      tags: [plans]
-      summary: 'Phase 1: { "plan": null }'
+      tags:
+      - plans
+      summary: Latest plan and staleness
       operationId: getLatestPlan
-      description: In Phase 1 this endpoint always returns {plan:null}.
       responses:
-        "200":
+        '200':
           description: Latest plan, or null in Phase 1.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LatestPlanResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/LatestPlanResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /events/{id}/debug/problem:
     parameters:
-      - $ref: "#/components/parameters/EventId"
+    - $ref: '#/components/parameters/EventId'
     get:
-      tags: [debug]
+      tags:
+      - debug
       summary: solver input JSON; only when DEBUG_ROUTES=true
       operationId: getProblemDebug
       description: This route exists only when DEBUG_ROUTES=true.
       responses:
-        "200":
+        '200':
           description: Solver problem input.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemInput"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/LegacyProblemInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      deprecated: true
+  /public/events/{eventId}:
+    get:
+      operationId: getPublicOverview
+      security: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicOverview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /public/events/{eventId}/guests/{guestId}/claim:
+    post:
+      operationId: claimGuest
+      security: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: guestId
+        in: path
+        required: true
+        schema: &id001
+          $ref: '#/components/schemas/GuestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+  /public/events/{eventId}/guests/{guestId}/login:
+    post:
+      operationId: loginGuest
+      security: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: guestId
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/PinLocked'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+  /public/events/{eventId}/guests/{guestId}/disputes:
+    post:
+      operationId: raiseDispute
+      security: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: guestId
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputeCreated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeRequest'
+  /public/events/{eventId}/me:
+    get:
+      operationId: getGuestMe
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestMe'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: editGuestMe
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guest'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestEdit'
+  /public/events/{eventId}/clusters:
+    post:
+      operationId: createGuestCluster
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterWithMembers'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterCreate'
+  /public/events/{eventId}/clusters/{cid}:
+    patch:
+      operationId: editGuestCluster
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: cid
+        in: path
+        required: true
+        schema: &id002
+          type: string
+          pattern: ^c_[0-9a-f]{12}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterWithMembers'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterPatch'
+  /public/events/{eventId}/clusters/{cid}/members:
+    post:
+      operationId: addClusterMember
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: cid
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterAddResult'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterAdd'
+  /public/events/{eventId}/clusters/{cid}/members/{guestId}:
+    delete:
+      operationId: removeClusterMember
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: guestId
+        in: path
+        required: true
+        schema: *id001
+      - name: cid
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '204':
+          description: Success
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /public/events/{eventId}/clusters/{cid}/leave:
+    post:
+      operationId: leaveCluster
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: cid
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '204':
+          description: Success
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /public/events/{eventId}/invites/{iid}/accept:
+    post:
+      operationId: acceptInvite
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: iid
+        in: path
+        required: true
+        schema: &id003
+          type: string
+          pattern: ^i_[0-9a-f]{12}$
+      responses:
+        '204':
+          description: Success
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /public/events/{eventId}/invites/{iid}/reject:
+    post:
+      operationId: rejectInvite
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: iid
+        in: path
+        required: true
+        schema: *id003
+      responses:
+        '204':
+          description: Success
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /public/events/{eventId}/invites/{iid}:
+    delete:
+      operationId: cancelInvite
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: iid
+        in: path
+        required: true
+        schema: *id003
+      responses:
+        '204':
+          description: Success
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /public/events/{eventId}/walkins:
+    post:
+      operationId: createWalkin
+      security: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalkinRequest'
+  /public/events/{eventId}/plusones:
+    post:
+      operationId: createPlusOne
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guest'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlusOneRequest'
+  /public/events/{eventId}/seat:
+    get:
+      operationId: getGuestSeat
+      security:
+      - guestToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatView'
+        '401':
+          $ref: '#/components/responses/GuestUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /events/{id}/phase:
+    post:
+      operationId: changePhase
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhaseResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhaseRequest'
+  /events/{id}/guests/import:
+    post:
+      operationId: importGuests
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestImportResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestImportRequest'
+  /events/{id}/guests/{guestId}:
+    patch:
+      operationId: updateGuest
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: guestId
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganiserGuest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestPatch'
+    delete:
+      operationId: deleteGuest
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: guestId
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '204':
+          description: Success
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+  /events/{id}/responses:
+    get:
+      operationId: getResponses
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/disputes:
+    get:
+      operationId: listDisputes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganiserDispute'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/disputes/{did}/resolve:
+    post:
+      operationId: resolveDispute
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: did
+        in: path
+        required: true
+        schema: &id023
+          type: string
+          pattern: ^d_[0-9a-f]{12}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganiserDispute'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDispute'
+  /events/{id}/queue:
+    get:
+      operationId: getQueue
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueueGroup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/queue/decide:
+    post:
+      operationId: decideQueue
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueDecisionResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueDecision'
+  /events/{id}/clusters:
+    get:
+      operationId: listClusters
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClusterWithMembers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/clusters/{cid}:
+    patch:
+      operationId: controlCluster
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      - name: cid
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterWithMembers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterControl'
+  /events/{id}/constraints:
+    put:
+      operationId: replaceConstraints
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Constraint'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Constraint'
+  /events/{id}/plans/resolve:
+    post:
+      operationId: resolvePlan
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolvePlan'
+  /events/{id}/plan/move:
+    post:
+      operationId: movePlan
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovePlanResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovePlan'
+  /events/{id}/publish:
+    post:
+      operationId: publishPlan
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^e_[A-Za-z0-9]{6,32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RedesignConflict'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    guestToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Token
   parameters:
     EventId:
       name: id
@@ -381,7 +1446,7 @@ components:
       description: Opaque event ID.
       schema:
         type: string
-        pattern: "^e_[A-Za-z0-9]{6,32}$"
+        pattern: ^e_[A-Za-z0-9]{6,32}$
     IfMatch:
       name: If-Match
       in: header
@@ -389,87 +1454,118 @@ components:
       description: Event revision as a decimal integer string.
       schema:
         type: string
-        pattern: "^[0-9]+$"
+        pattern: ^[0-9]+$
   responses:
     Unauthorized:
       description: Unauthorized.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: Event not found or not owned by the caller.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     ValidationError:
       description: Request validation failed.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     RevisionConflict:
       description: Event revision does not match.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     LimitExceeded:
       description: A configured resource limit was exceeded.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     PayloadTooLarge:
       description: Payload exceeds the allowed size.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     PreconditionRequired:
       description: If-Match is required.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
     PlanUnavailable:
       description: Plan generation is unavailable in Phase 1.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            $ref: '#/components/schemas/ErrorResponse'
+    RedesignConflict:
+      description: Phase, claim, membership, capacity or other domain conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    GuestUnauthorized:
+      description: Missing or invalid guest token or PIN.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Guest lacks permission for this action (not_cluster_owner, not_cluster_member or not_invitee).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PinLocked:
+      description: Too many incorrect PIN attempts (pin_locked).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     HealthResponse:
       type: object
       additionalProperties: false
-      required: [status]
+      required:
+      - status
       properties:
         status:
           type: string
-          enum: [ok]
+          enum:
+          - ok
     EventId:
       type: string
-      pattern: "^e_[A-Za-z0-9]{6,32}$"
+      pattern: ^e_[A-Za-z0-9]{6,32}$
     TableId:
       type: string
-      pattern: "^t_[A-Za-z0-9]{6,32}$"
+      pattern: ^t_[A-Za-z0-9]{6,32}$
     FamilyId:
       type: string
-      pattern: "^f_[A-Za-z0-9]{6,32}$"
+      pattern: ^f_[A-Za-z0-9]{6,32}$
     MemberId:
       type: string
-      pattern: "^m_[A-Za-z0-9]{6,32}$"
+      pattern: ^m_[A-Za-z0-9]{6,32}$
     ConstraintId:
       type: string
-      pattern: "^c_[A-Za-z0-9]{6,32}$"
+      pattern: ^c_[A-Za-z0-9]{6,32}$
     Member:
       type: object
       additionalProperties: false
-      required: [id, name, age, uncertain, wheelchair]
+      required:
+      - id
+      - name
+      - age
+      - uncertain
+      - wheelchair
       properties:
         id:
-          $ref: "#/components/schemas/MemberId"
+          $ref: '#/components/schemas/MemberId'
         name:
           type: string
           minLength: 1
@@ -484,7 +1580,10 @@ components:
           type: boolean
         gender:
           type: string
-          enum: [male, female, other]
+          enum:
+          - male
+          - female
+          - other
         community:
           type: string
           minLength: 1
@@ -502,7 +1601,9 @@ components:
           maxLength: 80
         familySide:
           type: string
-          enum: [bride, groom]
+          enum:
+          - bride
+          - groom
         traits:
           type: array
           maxItems: 20
@@ -513,10 +1614,13 @@ components:
     Family:
       type: object
       additionalProperties: false
-      required: [id, name, members]
+      required:
+      - id
+      - name
+      - members
       properties:
         id:
-          $ref: "#/components/schemas/FamilyId"
+          $ref: '#/components/schemas/FamilyId'
         name:
           type: string
           minLength: 1
@@ -525,44 +1629,57 @@ components:
           type: array
           maxItems: 30
           items:
-            $ref: "#/components/schemas/Member"
+            $ref: '#/components/schemas/Member'
     Constraint:
       type: object
       additionalProperties: false
-      required: [id, type, memberIds]
+      required:
+      - id
+      - type
+      - memberIds
       properties:
         id:
-          $ref: "#/components/schemas/ConstraintId"
+          $ref: '#/components/schemas/ConstraintId'
         type:
           type: string
-          enum: [keep_apart, dispute]
+          enum:
+          - keep_apart
+          - feud
         memberIds:
           type: array
           minItems: 2
           maxItems: 2
           uniqueItems: true
           items:
-            $ref: "#/components/schemas/MemberId"
+            anyOf:
+            - *id001
+            - $ref: '#/components/schemas/MemberId'
     Position:
       type: object
       additionalProperties: false
-      required: [x, y]
+      required:
+      - x
+      - y
       properties:
         x:
           type: number
           minimum: 0
           maximum: 1
-        "y":
+        y:
           type: number
           minimum: 0
           maximum: 1
     Table:
       type: object
       additionalProperties: false
-      required: [id, label, seats, tags]
+      required:
+      - id
+      - label
+      - seats
+      - tags
       properties:
         id:
-          $ref: "#/components/schemas/TableId"
+          $ref: '#/components/schemas/TableId'
         label:
           type: string
           minLength: 1
@@ -573,30 +1690,50 @@ components:
           maximum: 30
         tags:
           type: array
-          maxItems: 2
           uniqueItems: true
           items:
             type: string
-            enum: [warm, accessible]
         position:
-          $ref: "#/components/schemas/Position"
+          $ref: '#/components/schemas/Position'
     Settings:
       type: object
       additionalProperties: false
-      required: [expectedGuests, defaultSeatsPerTable]
+      required:
+      - expectedGuests
+      - defaultSeatsPerTable
       properties:
         expectedGuests:
-          type: [integer, "null"]
+          type:
+          - integer
+          - 'null'
           minimum: 0
           maximum: 5000
         defaultSeatsPerTable:
           type: integer
           minimum: 1
           maximum: 30
+        bufferSeats: &id004
+          type: integer
+          minimum: 0
+        sponsorLimit: *id004
+        maxClusterSize:
+          type: integer
+          minimum: 1
+        deadline:
+          anyOf:
+          - &id008
+            type: string
+            format: date-time
+          - type: 'null'
+        phase:
+          $ref: '#/components/schemas/Phase'
     Blueprint:
       type: object
       additionalProperties: false
-      required: [key, filename, contentType]
+      required:
+      - key
+      - filename
+      - contentType
       properties:
         key:
           type: string
@@ -606,21 +1743,36 @@ components:
           minLength: 1
         contentType:
           type: string
-          enum: [image/png, image/jpeg, image/webp]
+          enum:
+          - image/png
+          - image/jpeg
+          - image/webp
     Event:
-      description: "Members per event <= 1000. Events per user <= 25."
+      description: Members per event <= 1000. Events per user <= 25.
       type: object
       additionalProperties: false
-      required: [id, name, revision, createdAt, updatedAt, settings, tables, blueprint, families, constraints]
+      required:
+      - id
+      - name
+      - revision
+      - createdAt
+      - updatedAt
+      - settings
+      - tables
+      - blueprint
+      - families
+      - constraints
       properties:
         id:
-          $ref: "#/components/schemas/EventId"
+          $ref: '#/components/schemas/EventId'
         name:
           type: string
           minLength: 1
           maxLength: 80
         date:
-          type: [string, "null"]
+          type:
+          - string
+          - 'null'
           format: date
         revision:
           type: integer
@@ -632,37 +1784,45 @@ components:
           type: string
           format: date-time
         settings:
-          $ref: "#/components/schemas/Settings"
+          $ref: '#/components/schemas/Settings'
         tables:
           type: array
           maxItems: 300
           items:
-            $ref: "#/components/schemas/Table"
+            $ref: '#/components/schemas/Table'
         blueprint:
           oneOf:
-            - $ref: "#/components/schemas/Blueprint"
-            - type: "null"
+          - $ref: '#/components/schemas/Blueprint'
+          - type: 'null'
         families:
           type: array
           items:
-            $ref: "#/components/schemas/Family"
+            $ref: '#/components/schemas/Family'
         constraints:
           type: array
           items:
-            $ref: "#/components/schemas/Constraint"
+            $ref: '#/components/schemas/Constraint'
     EventSummary:
       type: object
       additionalProperties: false
-      required: [id, name, date, updatedAt, memberCount, tableCount]
+      required:
+      - id
+      - name
+      - date
+      - updatedAt
+      - memberCount
+      - tableCount
       properties:
         id:
-          $ref: "#/components/schemas/EventId"
+          $ref: '#/components/schemas/EventId'
         name:
           type: string
           minLength: 1
           maxLength: 80
         date:
-          type: [string, "null"]
+          type:
+          - string
+          - 'null'
           format: date
         updatedAt:
           type: string
@@ -676,14 +1836,17 @@ components:
     CreateEventRequest:
       type: object
       additionalProperties: false
-      required: [name]
+      required:
+      - name
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 80
         date:
-          type: [string, "null"]
+          type:
+          - string
+          - 'null'
           format: date
     UpdateEventRequest:
       type: object
@@ -695,38 +1858,45 @@ components:
           minLength: 1
           maxLength: 80
         date:
-          type: [string, "null"]
+          type:
+          - string
+          - 'null'
           format: date
     SaveSetupRequest:
       type: object
       additionalProperties: false
-      required: [settings, tables]
+      required:
+      - settings
+      - tables
       properties:
         settings:
-          $ref: "#/components/schemas/Settings"
+          $ref: '#/components/schemas/Settings'
         tables:
           type: array
           maxItems: 300
           items:
-            $ref: "#/components/schemas/Table"
+            $ref: '#/components/schemas/Table'
     SaveGuestsRequest:
-      description: "Members per event <= 1000."
+      description: Members per event <= 1000.
       type: object
       additionalProperties: false
-      required: [families, constraints]
+      required:
+      - families
+      - constraints
       properties:
         families:
           type: array
           items:
-            $ref: "#/components/schemas/Family"
+            $ref: '#/components/schemas/Family'
         constraints:
           type: array
           items:
-            $ref: "#/components/schemas/Constraint"
+            $ref: '#/components/schemas/Constraint'
     ImportPreviewRequest:
       type: object
       additionalProperties: false
-      required: [csv]
+      required:
+      - csv
       properties:
         csv:
           type: string
@@ -734,7 +1904,9 @@ components:
     ImportIssue:
       type: object
       additionalProperties: false
-      required: [row, message]
+      required:
+      - row
+      - message
       properties:
         row:
           type: integer
@@ -746,34 +1918,43 @@ components:
           type: string
           minLength: 1
     ImportPreviewResponse:
-      description: "Members per event <= 1000."
+      description: Members per event <= 1000.
       type: object
       additionalProperties: false
-      required: [families, errors, warnings]
+      required:
+      - families
+      - errors
+      - warnings
       properties:
         families:
           type: array
           items:
-            $ref: "#/components/schemas/Family"
+            $ref: '#/components/schemas/Family'
         errors:
           type: array
           items:
-            $ref: "#/components/schemas/ImportIssue"
+            $ref: '#/components/schemas/ImportIssue'
         warnings:
           type: array
           items:
-            $ref: "#/components/schemas/ImportIssue"
+            $ref: '#/components/schemas/ImportIssue'
     BlueprintUploadRequest:
       type: object
       additionalProperties: false
-      required: [filename, contentType, sizeBytes]
+      required:
+      - filename
+      - contentType
+      - sizeBytes
       properties:
         filename:
           type: string
           minLength: 1
         contentType:
           type: string
-          enum: [image/png, image/jpeg, image/webp]
+          enum:
+          - image/png
+          - image/jpeg
+          - image/webp
         sizeBytes:
           type: integer
           minimum: 1
@@ -781,7 +1962,10 @@ components:
     BlueprintUploadResponse:
       type: object
       additionalProperties: false
-      required: [url, fields, key]
+      required:
+      - url
+      - fields
+      - key
       properties:
         url:
           type: string
@@ -796,7 +1980,8 @@ components:
     BlueprintUrlResponse:
       type: object
       additionalProperties: false
-      required: [url]
+      required:
+      - url
       properties:
         url:
           type: string
@@ -804,29 +1989,40 @@ components:
     ReadinessIssue:
       type: object
       additionalProperties: false
-      required: [severity, code, message]
+      required:
+      - severity
+      - code
+      - message
       properties:
         severity:
           type: string
-          enum: [error, warning, info]
+          enum:
+          - error
+          - warning
+          - info
         code:
           type: string
           enum:
-            - no_tables
-            - no_guests
-            - over_capacity
-            - expected_guests_mismatch
-            - no_accessible_tables
-            - no_warm_tables
-            - few_warm_seats
-            - low_buffer
+          - no_tables
+          - no_guests
+          - over_capacity
+          - expected_guests_mismatch
+          - no_accessible_tables
+          - no_warm_tables
+          - few_warm_seats
+          - low_buffer
         message:
           type: string
           minLength: 1
     Readiness:
       type: object
       additionalProperties: false
-      required: [revision, counts, capacity, issues, ready]
+      required:
+      - revision
+      - counts
+      - capacity
+      - issues
+      - ready
       properties:
         revision:
           type: integer
@@ -834,7 +2030,13 @@ components:
         counts:
           type: object
           additionalProperties: false
-          required: [families, members, confirmed, uncertain, seniors, wheelchair]
+          required:
+          - families
+          - members
+          - confirmed
+          - uncertain
+          - seniors
+          - wheelchair
           properties:
             families:
               type: integer
@@ -857,7 +2059,13 @@ components:
         capacity:
           type: object
           additionalProperties: false
-          required: [tables, seats, warmTables, warmSeats, accessibleTables, accessibleSeats]
+          required:
+          - tables
+          - seats
+          - warmTables
+          - warmSeats
+          - accessibleTables
+          - accessibleSeats
           properties:
             tables:
               type: integer
@@ -880,20 +2088,28 @@ components:
         issues:
           type: array
           items:
-            $ref: "#/components/schemas/ReadinessIssue"
+            $ref: '#/components/schemas/ReadinessIssue'
         ready:
           type: boolean
     Plan:
       description: Produced in Phase 2 only.
       type: object
       additionalProperties: false
-      required: [id, eventId, version, basedOnRevision, stale, assignments, unseated, stats]
+      required:
+      - id
+      - eventId
+      - version
+      - basedOnRevision
+      - stale
+      - assignments
+      - unseated
+      - stats
       properties:
         id:
           type: string
           minLength: 1
         eventId:
-          $ref: "#/components/schemas/EventId"
+          $ref: '#/components/schemas/EventId'
         version:
           type: integer
           minimum: 1
@@ -907,26 +2123,41 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [memberId, tableId, tentative]
+            required:
+            - memberId
+            - tableId
+            - tentative
             properties:
               memberId:
-                $ref: "#/components/schemas/MemberId"
+                anyOf:
+                - *id001
+                - $ref: '#/components/schemas/MemberId'
               tableId:
-                $ref: "#/components/schemas/TableId"
+                $ref: '#/components/schemas/TableId'
               tentative:
                 type: boolean
         unseated:
           type: array
           items:
-            $ref: "#/components/schemas/MemberId"
+            anyOf:
+            - *id001
+            - $ref: '#/components/schemas/MemberId'
         stats:
           type: object
           additionalProperties: false
-          required: [status, objective, solveMs, notes]
+          required:
+          - status
+          - objective
+          - solveMs
+          - notes
           properties:
             status:
               type: string
-              enum: [optimal, feasible, infeasible, timeout]
+              enum:
+              - optimal
+              - feasible
+              - infeasible
+              - timeout
             objective:
               type: number
             solveMs:
@@ -934,58 +2165,1004 @@ components:
               minimum: 0
             notes:
               type: string
+            clusterSplits:
+              type: array
+              items: &id005
+                type: string
+        unseatedReasons:
+          type: object
+          additionalProperties: *id005
     LatestPlanResponse:
       type: object
       additionalProperties: false
-      required: [plan]
+      required:
+      - plan
       properties:
         plan:
           oneOf:
-            - $ref: "#/components/schemas/Plan"
-            - type: "null"
+          - $ref: '#/components/schemas/Plan'
+          - type: 'null'
     ProblemTable:
       type: object
       additionalProperties: false
-      required: [id, seats, tags]
+      required:
+      - id
+      - seats
+      - tags
       properties:
         id:
-          $ref: "#/components/schemas/TableId"
+          $ref: '#/components/schemas/TableId'
         seats:
           type: integer
           minimum: 1
           maximum: 30
         tags:
           type: array
-          maxItems: 2
           uniqueItems: true
           items:
             type: string
-            enum: [warm, accessible]
         position:
-          $ref: "#/components/schemas/Position"
+          $ref: '#/components/schemas/Position'
     ProblemInput:
-      description: "Members per event <= 1000."
       type: object
       additionalProperties: false
-      required: [families, constraints, tables, settings, params]
+      required:
+      - eventId
+      - revision
+      - version
+      - settings
+      - params
+      - tables
+      - guests
+      - clusters
+      - constraints
+      properties:
+        eventId:
+          $ref: '#/components/schemas/EventId'
+        revision: *id004
+        version: *id004
+        settings:
+          type: object
+          additionalProperties: false
+          required:
+          - seniorAge
+          - bufferSeats
+          properties:
+            seniorAge: *id004
+            bufferSeats: *id004
+        params:
+          type: object
+          additionalProperties: false
+          required:
+          - timeLimitSec
+          - seed
+          properties:
+            timeLimitSec: *id004
+            seed: *id004
+        tables:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - label
+            - seats
+            - tags
+            properties:
+              id: &id006
+                $ref: '#/components/schemas/TableId'
+              label: *id005
+              seats: *id004
+              tags:
+                type: array
+                items: *id005
+              position:
+                anyOf:
+                - $ref: '#/components/schemas/Position'
+                - type: 'null'
+        guests:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - name
+            - age
+            - priority
+            - familySide
+            - vipTier
+            - wheelchair
+            properties:
+              id: *id001
+              name: *id005
+              age: *id004
+              priority:
+                type: string
+                enum:
+                - normal
+                - low
+              familySide:
+                anyOf:
+                - type: string
+                  enum:
+                  - bride
+                  - groom
+                - type: 'null'
+              vipTier: *id004
+              wheelchair: &id007
+                type: boolean
+        clusters:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - memberIds
+            - needs
+            - pinnedTableId
+            - closed
+            properties:
+              id: *id005
+              memberIds:
+                type: array
+                items: *id001
+              needs:
+                $ref: '#/components/schemas/ClusterNeeds'
+              pinnedTableId:
+                anyOf:
+                - *id006
+                - type: 'null'
+              closed: *id007
+        constraints:
+          type: array
+          items:
+            $ref: '#/components/schemas/Constraint'
+        pinnedAssignments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - guestId
+            - tableId
+            properties:
+              guestId: *id001
+              tableId: *id006
+    ErrorDetails:
+      type: object
+      additionalProperties: true
+      description: Code-specific details, including fields, currentRevision or guestId.
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - message
+          - details
+          properties:
+            code:
+              type: string
+              enum:
+              - unauthorized
+              - not_found
+              - validation_error
+              - revision_conflict
+              - limit_exceeded
+              - payload_too_large
+              - precondition_required
+              - plan_generation_unavailable
+              - phase_closed
+              - phase_published
+              - already_claimed
+              - not_claimed
+              - invalid_pin
+              - pin_locked
+              - guest_token_required
+              - already_in_cluster
+              - member_of_other_cluster
+              - cluster_full
+              - cluster_closed
+              - not_cluster_owner
+              - not_cluster_member
+              - not_invitee
+              - name_on_list
+              - sponsor_limit_reached
+              - not_published
+              - forbidden
+              - over_capacity
+              - conflict
+              - internal_error
+            message:
+              type: string
+              minLength: 1
+            details:
+              $ref: '#/components/schemas/ErrorDetails'
+    GuestId:
+      type: string
+      pattern: ^g_[0-9a-f]{12}$
+    Phase:
+      type: string
+      enum:
+      - draft
+      - collecting
+      - frozen
+      - planned
+      - published
+    ClusterNeeds:
+      type: object
+      additionalProperties: false
+      required:
+      - wheelchair
+      - elders
+      - kids
+      properties:
+        wheelchair: *id007
+        elders: *id007
+        kids: *id007
+    DirectoryEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - guestId
+      - name
+      - age
+      - claimed
+      properties:
+        guestId: *id001
+        name: *id005
+        age: *id004
+        claimed: *id007
+    Guest:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - age
+      - source
+      - status
+      - familySide
+      - vipTier
+      - wheelchair
+      - note
+      - wantsToSitWith
+      - claimedAt
+      - clusterId
+      - clusterJoinedAt
+      - sponsorId
+      - createdAt
+      - updatedAt
+      properties:
+        id: *id001
+        name: &id009
+          type: string
+          minLength: 1
+          maxLength: 80
+        age: &id010
+          type: integer
+          minimum: 0
+          maximum: 120
+        source: &id011
+          type: string
+          enum:
+          - csv
+          - walkin
+          - plusone
+        status: &id012
+          type: string
+          enum:
+          - invited
+          - pending
+          - approved
+          - rejected
+        familySide: &id013
+          anyOf:
+          - type: string
+            enum:
+            - bride
+            - groom
+          - type: 'null'
+        vipTier: &id014
+          type: integer
+          minimum: 0
+          maximum: 5
+        wheelchair: *id007
+        note: &id015
+          type: string
+          maxLength: 200
+        wantsToSitWith: &id016
+          type: array
+          items: *id001
+          maxItems: 10
+        claimedAt: &id017
+          anyOf:
+          - *id008
+          - type: 'null'
+        clusterId: &id018
+          anyOf:
+          - *id002
+          - type: 'null'
+        clusterJoinedAt: &id019
+          anyOf:
+          - *id008
+          - type: 'null'
+        sponsorId: &id020
+          anyOf:
+          - *id001
+          - type: 'null'
+        createdAt: *id008
+        updatedAt: *id008
+    OrganiserGuest:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - age
+      - source
+      - status
+      - familySide
+      - vipTier
+      - wheelchair
+      - note
+      - wantsToSitWith
+      - claimedAt
+      - clusterId
+      - clusterJoinedAt
+      - sponsorId
+      - createdAt
+      - updatedAt
+      - phone
+      properties:
+        id: *id001
+        name: *id009
+        age: *id010
+        source: *id011
+        status: *id012
+        familySide: *id013
+        vipTier: *id014
+        wheelchair: *id007
+        note: *id015
+        wantsToSitWith: *id016
+        claimedAt: *id017
+        clusterId: *id018
+        clusterJoinedAt: *id019
+        sponsorId: *id020
+        createdAt: *id008
+        updatedAt: *id008
+        phone:
+          anyOf:
+          - *id005
+          - type: 'null'
+    Cluster:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - ownerId
+      - needs
+      - closed
+      - pinnedTableId
+      - version
+      - createdAt
+      properties:
+        id: *id002
+        name: *id005
+        ownerId: *id001
+        needs: &id021
+          $ref: '#/components/schemas/ClusterNeeds'
+        closed: *id007
+        pinnedTableId: &id022
+          anyOf:
+          - *id006
+          - type: 'null'
+        version: *id004
+        createdAt: *id008
+    ClusterWithMembers:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - ownerId
+      - needs
+      - closed
+      - pinnedTableId
+      - version
+      - createdAt
+      - members
+      properties:
+        id: *id002
+        name: *id005
+        ownerId: *id001
+        needs: *id021
+        closed: *id007
+        pinnedTableId: *id022
+        version: *id004
+        createdAt: *id008
+        members:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - name
+            - age
+            - wheelchair
+            - claimed
+            properties:
+              id: *id001
+              name: *id005
+              age: *id004
+              wheelchair: *id007
+              claimed: *id007
+    Invite:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - clusterId
+      - inviterId
+      - inviteeId
+      - status
+      - createdAt
+      - respondedAt
+      properties:
+        id: *id003
+        clusterId: *id002
+        inviterId: *id001
+        inviteeId: *id001
+        status:
+          type: string
+          enum:
+          - pending
+          - accepted
+          - rejected
+          - cancelled
+        createdAt: *id008
+        respondedAt:
+          anyOf:
+          - *id008
+          - type: 'null'
+    Dispute:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - guestId
+      - claimantPhone
+      - note
+      - status
+      - resolution
+      - createdAt
+      - resolvedAt
+      properties:
+        id: *id023
+        guestId: *id001
+        claimantPhone: *id005
+        note: *id005
+        status: &id024
+          type: string
+          enum:
+          - open
+          - resolved
+        resolution: &id025
+          anyOf:
+          - type: string
+            enum:
+            - incumbent
+            - claimant
+          - type: 'null'
+        createdAt: *id008
+        resolvedAt: &id026
+          anyOf:
+          - *id008
+          - type: 'null'
+    OrganiserDispute:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - guestId
+      - claimantPhone
+      - note
+      - status
+      - resolution
+      - createdAt
+      - resolvedAt
+      - incumbentPhone
+      properties:
+        id: *id023
+        guestId: *id001
+        claimantPhone: *id005
+        note: *id005
+        status: *id024
+        resolution: *id025
+        createdAt: *id008
+        resolvedAt: *id026
+        incumbentPhone:
+          anyOf:
+          - *id005
+          - type: 'null'
+    PublicOverview:
+      type: object
+      additionalProperties: false
+      required:
+      - eventId
+      - eventName
+      - eventDate
+      - phase
+      - deadline
+      - sponsorLimit
+      - maxClusterSize
+      - blueprintUrl
+      - tables
+      - directory
+      properties:
+        eventId:
+          $ref: '#/components/schemas/EventId'
+        eventName: *id005
+        eventDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        phase:
+          $ref: '#/components/schemas/Phase'
+        deadline:
+          anyOf:
+          - *id008
+          - type: 'null'
+        sponsorLimit: *id004
+        maxClusterSize: *id004
+        blueprintUrl:
+          anyOf:
+          - *id005
+          - type: 'null'
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/Table'
+        directory:
+          type: array
+          items:
+            $ref: '#/components/schemas/DirectoryEntry'
+    ClaimRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - phone
+      properties: &id027
+        phone: *id005
+        wheelchair: *id007
+        note: &id028
+          type: string
+          maxLength: 200
+        wantsToSitWith: &id029
+          type: array
+          items: *id001
+          maxItems: 10
+    ClaimResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - guestToken
+      - pin
+      properties:
+        guestToken: *id005
+        pin:
+          type: string
+          pattern: ^[0-9]{4}$
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - pin
+      properties:
+        pin:
+          type: string
+          pattern: ^[0-9]{4}$
+    LoginResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - guestToken
+      properties:
+        guestToken: *id005
+    DisputeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - phone
+      properties:
+        phone: *id005
+        note: *id005
+    DisputeCreated:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - status
+      properties:
+        id: *id023
+        status:
+          type: string
+          enum:
+          - open
+    GuestMe:
+      type: object
+      additionalProperties: false
+      required:
+      - guest
+      - cluster
+      - incomingInvites
+      - outgoingInvites
+      properties:
+        guest:
+          $ref: '#/components/schemas/Guest'
+        cluster:
+          anyOf:
+          - $ref: '#/components/schemas/ClusterWithMembers'
+          - type: 'null'
+        incomingInvites:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invite'
+        outgoingInvites:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invite'
+    GuestEdit:
+      type: object
+      additionalProperties: false
+      required: []
+      properties: *id027
+    ClusterCreate:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        name: *id005
+        addGuestIds:
+          type: array
+          items: *id001
+    ClusterPatch:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        name: *id005
+        closed: *id007
+        needs:
+          $ref: '#/components/schemas/ClusterNeeds'
+    ClusterControl:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        closed: *id007
+        pinnedTableId:
+          anyOf:
+          - *id006
+          - type: 'null'
+    ClusterAdd:
+      type: object
+      additionalProperties: false
+      required:
+      - guestId
+      properties:
+        guestId: *id001
+    ClusterAddResult:
+      type: object
+      additionalProperties: false
+      required:
+      - result
+      properties:
+        result:
+          type: string
+          enum:
+          - added
+          - invited
+        inviteId: *id003
+    WalkinRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - age
+      - phone
+      properties:
+        name: *id005
+        age: *id004
+        phone: *id005
+        wheelchair: *id007
+        note: *id028
+        wantsToSitWith: *id029
+    WalkinResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - guestId
+      - guestToken
+      - pin
+      properties:
+        guestId: *id001
+        guestToken: *id005
+        pin: *id005
+    PlusOneRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - age
+      properties:
+        name: *id005
+        age: *id004
+        note: *id005
+    SeatView:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - seated
+          - unseated
+          - rejected
+        tableId: *id006
+        tableLabel: *id005
+        tablemates:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            properties:
+              name: *id005
+    PhaseRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - action
+      properties:
+        action:
+          type: string
+          enum:
+          - open
+          - freeze
+          - reopen
+        deadline:
+          anyOf:
+          - *id008
+          - type: 'null'
+    GuestImportRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - csv
+      properties:
+        csv: *id005
+    GuestImportResult:
+      type: object
+      additionalProperties: false
+      required:
+      - guests
+      - errors
+      - warnings
+      properties:
+        guests:
+          type: array
+          items:
+            $ref: '#/components/schemas/Guest'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportIssue'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportIssue'
+    GuestCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - age
+      properties:
+        name: *id005
+        age: *id004
+        familySide:
+          anyOf:
+          - type: string
+            enum:
+            - bride
+            - groom
+          - type: 'null'
+        vipTier:
+          type: integer
+          minimum: 0
+          maximum: 5
+        wheelchair: *id007
+    GuestPatch:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        name: *id005
+        age: *id004
+        familySide:
+          anyOf:
+          - type: string
+            enum:
+            - bride
+            - groom
+          - type: 'null'
+        vipTier:
+          type: integer
+          minimum: 0
+          maximum: 5
+        wheelchair: *id007
+    ResponsesSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - total
+      - claimed
+      - unclaimed
+      - inCluster
+      - unclustered
+      - pendingQueue
+      - openDisputes
+      properties:
+        total: *id004
+        claimed: *id004
+        unclaimed: *id004
+        inCluster: *id004
+        unclustered: *id004
+        pendingQueue: *id004
+        openDisputes: *id004
+    ResolveDispute:
+      type: object
+      additionalProperties: false
+      required:
+      - winner
+      properties:
+        winner:
+          type: string
+          enum:
+          - incumbent
+          - claimant
+    QueueGroup:
+      type: object
+      additionalProperties: false
+      required:
+      - sponsorId
+      - sponsorName
+      - guests
+      properties:
+        sponsorId:
+          anyOf:
+          - *id001
+          - type: 'null'
+        sponsorName: *id005
+        guests:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganiserGuest'
+    QueueDecision:
+      type: object
+      additionalProperties: false
+      required:
+      - guestIds
+      - decision
+      properties:
+        guestIds:
+          type: array
+          items: *id001
+          minItems: 1
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+    QueueDecisionResult:
+      type: object
+      additionalProperties: false
+      required:
+      - updated
+      - clusterFull
+      properties:
+        updated:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganiserGuest'
+        clusterFull:
+          type: array
+          items: *id001
+    ResolvePlan:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        release:
+          type: array
+          items: *id001
+        pinAll: *id007
+    MovePlan:
+      type: object
+      additionalProperties: false
+      required:
+      - guestId
+      - tableId
+      properties:
+        guestId: *id001
+        tableId: *id006
+    MovePlanResult:
+      type: object
+      additionalProperties: false
+      required:
+      - plan
+      - warnings
+      properties:
+        plan:
+          $ref: '#/components/schemas/Plan'
+        warnings:
+          type: array
+          items: *id005
+    PhaseResult:
+      type: object
+      additionalProperties: false
+      required:
+      - phase
+      - settings
+      properties:
+        phase:
+          $ref: '#/components/schemas/Phase'
+        settings:
+          $ref: '#/components/schemas/Settings'
+    LegacyProblemInput:
+      description: Members per event <= 1000.
+      type: object
+      additionalProperties: false
+      required:
+      - families
+      - constraints
+      - tables
+      - settings
+      - params
       properties:
         families:
           type: array
           items:
-            $ref: "#/components/schemas/Family"
+            $ref: '#/components/schemas/Family'
         constraints:
           type: array
           items:
-            $ref: "#/components/schemas/Constraint"
+            $ref: '#/components/schemas/Constraint'
         tables:
           type: array
           maxItems: 300
           items:
-            $ref: "#/components/schemas/ProblemTable"
+            $ref: '#/components/schemas/ProblemTable'
         settings:
           type: object
           additionalProperties: false
-          required: [seniorAge]
+          required:
+          - seniorAge
           properties:
             seniorAge:
               type: integer
@@ -993,78 +3170,12 @@ components:
         params:
           type: object
           additionalProperties: false
-          required: [timeLimitSec, seed]
+          required:
+          - timeLimitSec
+          - seed
           properties:
             timeLimitSec:
               type: integer
               minimum: 0
             seed:
               type: integer
-    ErrorDetails:
-      oneOf:
-        - type: object
-          additionalProperties: false
-          required: [fields]
-          properties:
-            fields:
-              type: array
-              items:
-                type: object
-                additionalProperties: false
-                required: [path, message]
-                properties:
-                  path:
-                    type: string
-                    minLength: 1
-                  message:
-                    type: string
-                    minLength: 1
-        - type: object
-          additionalProperties: false
-          required: [limit, max, actual]
-          properties:
-            limit:
-              type: string
-              minLength: 1
-            max:
-              type: integer
-              minimum: 0
-            actual:
-              type: integer
-              minimum: 0
-        - type: object
-          additionalProperties: false
-          required: [currentRevision]
-          properties:
-            currentRevision:
-              type: integer
-              minimum: 0
-        - type: object
-          additionalProperties: false
-          maxProperties: 0
-    ErrorResponse:
-      type: object
-      additionalProperties: false
-      required: [error]
-      properties:
-        error:
-          type: object
-          additionalProperties: false
-          required: [code, message, details]
-          properties:
-            code:
-              type: string
-              enum:
-                - unauthorized
-                - not_found
-                - validation_error
-                - revision_conflict
-                - limit_exceeded
-                - payload_too_large
-                - precondition_required
-                - plan_generation_unavailable
-            message:
-              type: string
-              minLength: 1
-            details:
-              $ref: "#/components/schemas/ErrorDetails"

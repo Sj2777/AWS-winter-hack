@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/events/{id}/responses",
+  "status": 200,
+  "pathParameters": {
+    "id": "e_abc123"
+  },
+  "response": {
+    "total": 1,
+    "claimed": 1,
+    "unclaimed": 1,
+    "inCluster": 1,
+    "unclustered": 1,
+    "pendingQueue": 1,
+    "openDisputes": 1
+  }
+}

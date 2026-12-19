@@ -86,11 +86,10 @@ class LocalCsvEventRepository(InMemoryEventRepository):
             self._persist(event_id)
             return result
 
-    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+    def save_plan(self, event_id: str, plan: Plan) -> None:
         with self._lock:
-            result = super().save_plan(event_id, plan)
-            self._write(self.directory / f"{event_id}.plan.json", result.model_dump_json(by_alias=True))
-            return result
+            super().save_plan(event_id, plan)
+            self._write(self.directory / f"{event_id}.plan.json", plan.model_dump_json(by_alias=True))
 
     def delete(self, event_id: str) -> bool:
         with self._lock:

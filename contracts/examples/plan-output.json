@@ -1,0 +1,38 @@
+{
+  "id": "plan_1",
+  "eventId": "e_abc123",
+  "version": 1,
+  "basedOnRevision": 7,
+  "stale": false,
+  "assignments": [
+    {
+      "memberId": "g_000000000001",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000002",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000003",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000004",
+      "tableId": "t_000002",
+      "tentative": false
+    }
+  ],
+  "unseated": [],
+  "unseatedReasons": {},
+  "stats": {
+    "status": "feasible",
+    "objective": 0,
+    "solveMs": 0,
+    "notes": "Example",
+    "clusterSplits": []
+  }
+}

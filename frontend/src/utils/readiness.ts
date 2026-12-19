@@ -21,7 +21,7 @@ export interface EventLikeForReadiness {
     id: string;
     label: string;
     seats: number;
-    tags: Array<'warm' | 'accessible'>;
+    tags: string[];
   }>;
   families: Array<{
     id: string;

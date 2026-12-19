@@ -6,7 +6,7 @@ import copy
 import datetime as dt
 from typing import Any
 
-from app.domain.models import Blueprint, Event, EventSummary, Plan
+from app.domain.models import Blueprint, Cluster, Dispute, Event, EventSummary, Guest, Invite, Plan
 from app.errors import LimitExceededError, NotFoundError, RevisionConflictError
 from app.repo.base import UNSET, StoredEvent, _UnsetType
 from app.repo.dynamodb import (
@@ -135,15 +135,90 @@ class InMemoryEventRepository:
         self._plans.pop(event_id, None)
         return self._events.pop(event_id, None) is not None
 
-    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+    def save_plan(self, event_id: str, plan: Plan) -> None:
         if event_id not in self._events:
             raise NotFoundError("Event not found.")
         stored_plan = copy.deepcopy(plan)
         self._plans[event_id] = stored_plan
-        return copy.deepcopy(stored_plan)
 
     def get_latest_plan(self, event_id: str) -> Plan | None:
         plan = self._plans.get(event_id)
         if plan is None:
             return None
         return copy.deepcopy(plan)
+
+    def put_guests(self, event_id: str, guests: list[Guest]) -> None:
+        raise NotImplementedError
+
+    def get_guest(self, event_id: str, guest_id: str) -> Guest | None:
+        raise NotImplementedError
+
+    def list_guests(self, event_id: str) -> list[Guest]:
+        raise NotImplementedError
+
+    def update_guest(
+        self, event_id: str, guest_id: str, patch: dict, *, expect: dict | None = None
+    ) -> Guest:
+        raise NotImplementedError
+
+    def delete_guest(self, event_id: str, guest_id: str) -> None:
+        raise NotImplementedError
+
+    def get_cluster(self, event_id: str, cluster_id: str) -> Cluster | None:
+        raise NotImplementedError
+
+    def list_clusters(self, event_id: str) -> list[Cluster]:
+        raise NotImplementedError
+
+    def create_cluster(
+        self, event_id: str, cluster: Cluster, owner_id: str, add_guest_ids: list[str]
+    ) -> Cluster:
+        raise NotImplementedError
+
+    def update_cluster(
+        self, event_id: str, cluster_id: str, patch: dict, *, expected_version: int
+    ) -> Cluster:
+        raise NotImplementedError
+
+    def join_cluster(self, event_id: str, guest_id: str, cluster_id: str) -> Cluster:
+        raise NotImplementedError
+
+    def leave_cluster(self, event_id: str, guest_id: str) -> None:
+        raise NotImplementedError
+
+    def delete_cluster(self, event_id: str, cluster_id: str) -> None:
+        raise NotImplementedError
+
+    def put_invite(self, event_id: str, invite: Invite) -> None:
+        raise NotImplementedError
+
+    def get_invite(self, event_id: str, invite_id: str) -> Invite | None:
+        raise NotImplementedError
+
+    def list_invites(
+        self,
+        event_id: str,
+        *,
+        guest_id: str | None = None,
+        cluster_id: str | None = None,
+        status: str | None = None,
+    ) -> list[Invite]:
+        raise NotImplementedError
+
+    def update_invite(self, event_id: str, invite_id: str, patch: dict) -> Invite:
+        raise NotImplementedError
+
+    def put_dispute(self, event_id: str, d: Dispute) -> None:
+        raise NotImplementedError
+
+    def list_disputes(self, event_id: str, status: str | None = None) -> list[Dispute]:
+        raise NotImplementedError
+
+    def update_dispute(self, event_id: str, dispute_id: str, patch: dict) -> Dispute:
+        raise NotImplementedError
+
+    def save_published_plan(self, event_id: str, plan: Plan) -> None:
+        raise NotImplementedError
+
+    def get_published_plan(self, event_id: str) -> Plan | None:
+        raise NotImplementedError

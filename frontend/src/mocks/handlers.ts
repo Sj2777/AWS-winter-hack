@@ -14,6 +14,7 @@ import {
   resolveGuestSeatAssignment,
 } from './attendeeDb';
 import { mockDb } from './db';
+import type { AttendeeRsvpSubmission } from '../types/attendee';
 import { createRedesignHandlers } from './redesignHandlers';
 
 const UPLOAD_MOCK_URL = 'https://uploads.example.test/';
@@ -330,6 +331,56 @@ export function createHandlers(baseUrl = getAppConfig().apiBaseUrl) {
       const ev = mockDb.events.get(id);
       if (!ev) return errorJson(404, 'not_found', 'Event not found.');
       return HttpResponse.json(buildPublicEventOverview(ev));
+    }),
+
+    http.post(api('/public/events/:id/rsvp'), async ({ params, request }) => {
+      const id = String(params.id);
+      const ev = mockDb.events.get(id);
+      if (!ev) return errorJson(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as AttendeeRsvpSubmission;
+      if (!body.members?.length) return errorJson(422, 'validation_error', 'Guests are required.');
+      const ids = body.members.map((member) => member.id);
+      if (new Set(ids).size !== ids.length) {
+        return errorJson(422, 'validation_error', 'Guest IDs must be unique.');
+      }
+      const familyId = `f_${ids[0]!.slice(2)}`;
+      const existing = new Set(
+        ev.families.flatMap((family) => family.members.map((member) => member.id)),
+      );
+      if (
+        ids.every((memberId) => existing.has(memberId)) &&
+        ev.families.some((family) => family.id === familyId)
+      ) {
+        return HttpResponse.json({ memberId: ids[0] });
+      }
+      if (
+        ids.some((memberId) => existing.has(memberId)) ||
+        ev.families.some((family) => family.id === familyId)
+      ) {
+        return errorJson(409, 'conflict', 'Guest ID already exists.');
+      }
+      const family = {
+        id: familyId,
+        name: body.familyName.trim() || body.primaryName,
+        members: body.members.map((member, index) => ({
+          id: member.id,
+          name: member.name.trim(),
+          age: member.age,
+          uncertain: member.uncertain,
+          wheelchair: member.wheelchair,
+          relation: body.relation,
+          familySide: body.side === 'bride' ? 'bride' as const : 'groom' as const,
+          ...(member.warmPreferred ? { traits: ['warm_preferred'] } : {}),
+          ...(index === 0 && body.specialNote.trim() ? { rsvpNote: body.specialNote.trim() } : {}),
+        })),
+      };
+      mockDb.events.set(id, {
+        ...ev,
+        families: [...ev.families, family],
+        revision: ev.revision + 1,
+        updatedAt: nowIso(),
+      });
+      return HttpResponse.json({ memberId: ids[0] });
     }),
 
     http.get(api('/public/events/:id/seat'), ({ params, request }) => {

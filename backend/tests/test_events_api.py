@@ -76,7 +76,10 @@ def test_events_crud_and_openapi_validation() -> None:
     created = create_resp.json()
     _validate_openapi_schema("Event", created)
     assert created["revision"] == 0
-    assert created["settings"] == {"expectedGuests": None, "defaultSeatsPerTable": 10}
+    assert created["settings"] == {
+        "expectedGuests": None, "defaultSeatsPerTable": 10, "bufferSeats": 0,
+        "sponsorLimit": 2, "maxClusterSize": 12, "deadline": None, "phase": "draft",
+    }
     assert created["tables"] == []
     assert created["families"] == []
     assert created["constraints"] == []

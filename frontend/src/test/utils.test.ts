@@ -89,11 +89,11 @@ describe('parseGuestsCsvForPreview', () => {
 
     const result = parseGuestsCsvForPreview(csv);
     expect(result.errors).toEqual([]);
-    expect(result.families).toHaveLength(1);
-    expect(result.families[0]?.name).toBe('Bride · Core');
-    expect(result.families[0]?.members.map((m) => m.age)).toEqual([70, 40]);
-    expect(result.families[0]?.members.map((m) => m.uncertain)).toEqual([false, true]);
-    expect(result.families[0]?.members.map((m) => m.wheelchair)).toEqual([false, true]);
+    const members = result.families.flatMap((family) => family.members);
+    expect(members.map((m) => m.name)).toEqual(['Ramesh Sharma', 'Anita Sharma']);
+    expect(members.map((m) => m.age)).toEqual([70, 40]);
+    expect(members.map((m) => m.uncertain)).toEqual([false, true]);
+    expect(members.map((m) => m.wheelchair)).toEqual([false, true]);
   });
 });
 

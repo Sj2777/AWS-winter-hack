@@ -1,0 +1,116 @@
+{
+  "eventId": "e_abc123",
+  "revision": 7,
+  "version": 1,
+  "settings": {
+    "seniorAge": 60,
+    "bufferSeats": 0
+  },
+  "params": {
+    "timeLimitSec": 15,
+    "seed": 1
+  },
+  "tables": [
+    {
+      "id": "t_000001",
+      "label": "T1",
+      "seats": 10,
+      "tags": [
+        "warm",
+        "accessible"
+      ],
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "t_000002",
+      "label": "T2",
+      "seats": 10,
+      "tags": [],
+      "position": {
+        "x": 0.25,
+        "y": 0.0
+      }
+    }
+  ],
+  "guests": [
+    {
+      "id": "g_000000000001",
+      "name": "Guest 1",
+      "age": 65,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": true
+    },
+    {
+      "id": "g_000000000002",
+      "name": "Guest 2",
+      "age": 35,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000003",
+      "name": "Guest 3",
+      "age": 35,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000004",
+      "name": "Guest 4",
+      "age": 35,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    }
+  ],
+  "clusters": [
+    {
+      "id": "c_000000000001",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002"
+      ],
+      "needs": {
+        "wheelchair": true,
+        "elders": true,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "c_000000000002",
+      "memberIds": [
+        "g_000000000003",
+        "g_000000000004"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    }
+  ],
+  "constraints": [
+    {
+      "id": "c_abcdef123456",
+      "type": "feud",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000003"
+      ]
+    }
+  ]
+}

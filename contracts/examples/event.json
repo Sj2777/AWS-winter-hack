@@ -7,7 +7,12 @@
   "updatedAt": "2026-12-20T10:00:00Z",
   "settings": {
     "expectedGuests": null,
-    "defaultSeatsPerTable": 10
+    "defaultSeatsPerTable": 10,
+    "bufferSeats": 0,
+    "sponsorLimit": 2,
+    "maxClusterSize": 12,
+    "deadline": null,
+    "phase": "draft"
   },
   "tables": [],
   "blueprint": null,

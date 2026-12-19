@@ -1,0 +1,28 @@
+{
+  "method": "PUT",
+  "path": "/events/{id}/constraints",
+  "status": 200,
+  "pathParameters": {
+    "id": "e_abc123"
+  },
+  "request": [
+    {
+      "id": "c_000000000001",
+      "type": "keep_apart",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002"
+      ]
+    }
+  ],
+  "response": [
+    {
+      "id": "c_000000000001",
+      "type": "keep_apart",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002"
+      ]
+    }
+  ]
+}
