@@ -1,0 +1,33 @@
+{
+  "method": "GET",
+  "path": "/events/{id}/clusters",
+  "status": 200,
+  "pathParameters": {
+    "id": "e_abc123"
+  },
+  "response": [
+    {
+      "id": "c_000000000001",
+      "name": "Asha",
+      "ownerId": "g_000000000001",
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "closed": false,
+      "pinnedTableId": "t_abc123",
+      "version": 1,
+      "createdAt": "2027-01-10T18:00:00+05:30",
+      "members": [
+        {
+          "id": "g_000000000001",
+          "name": "Asha",
+          "age": 1,
+          "wheelchair": false,
+          "claimed": false
+        }
+      ]
+    }
+  ]
+}

@@ -7,14 +7,21 @@
   "updatedAt": "2026-12-21T08:15:00Z",
   "settings": {
     "expectedGuests": 32,
-    "defaultSeatsPerTable": 10
+    "defaultSeatsPerTable": 10,
+    "bufferSeats": 0,
+    "sponsorLimit": 2,
+    "maxClusterSize": 12,
+    "deadline": null,
+    "phase": "draft"
   },
   "tables": [
     {
       "id": "t_a1b2c3",
       "label": "Table 1",
       "seats": 10,
-      "tags": ["warm"],
+      "tags": [
+        "warm"
+      ],
       "position": {
         "x": 0.31,
         "y": 0.22
@@ -24,7 +31,9 @@
       "id": "t_d4e5f6",
       "label": "Table 2",
       "seats": 12,
-      "tags": ["accessible"],
+      "tags": [
+        "accessible"
+      ],
       "position": {
         "x": 0.68,
         "y": 0.25
@@ -34,7 +43,9 @@
       "id": "t_g7h8i9",
       "label": "Table 3",
       "seats": 8,
-      "tags": ["warm"],
+      "tags": [
+        "warm"
+      ],
       "position": {
         "x": 0.31,
         "y": 0.65
@@ -44,7 +55,9 @@
       "id": "t_j1k2l3",
       "label": "Table 4",
       "seats": 10,
-      "tags": ["accessible"],
+      "tags": [
+        "accessible"
+      ],
       "position": {
         "x": 0.68,
         "y": 0.65
@@ -54,7 +67,10 @@
       "id": "t_m4n5p6",
       "label": "Table 5",
       "seats": 14,
-      "tags": ["warm", "accessible"],
+      "tags": [
+        "warm",
+        "accessible"
+      ],
       "position": {
         "x": 0.5,
         "y": 0.45
@@ -362,7 +378,10 @@
     {
       "id": "c_j1k2l3",
       "type": "keep_apart",
-      "memberIds": ["m_a1b2c3", "m_m4n5p6"]
+      "memberIds": [
+        "m_a1b2c3",
+        "m_m4n5p6"
+      ]
     }
   ]
 }

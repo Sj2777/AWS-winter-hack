@@ -12,7 +12,7 @@ export interface VenueHall {
     id: string;
     label: string;
     seats: number;
-    tags: Array<'warm' | 'accessible'>;
+    tags: string[];
     position: { x: number; y: number };
   }>;
 }
@@ -39,7 +39,7 @@ export interface AttendeeSeatAssignment {
   tableLabel: string;
   seatNumber: number;
   tableSeats: number;
-  tableTags: Array<'warm' | 'accessible'>;
+  tableTags: string[];
   tablemates: Array<{
     memberId: string;
     name: string;

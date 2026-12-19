@@ -144,6 +144,19 @@ def test_keep_apart_within_same_family() -> None:
     assert by_member[ma] != by_member[mb]
 
 
+def test_feud_is_soft_when_only_one_table_is_available() -> None:
+    ma, mb = _mid("a"), _mid("b")
+    problem = {
+        "eventId": "e_feud01",
+        "families": [{"id": _fid(1), "name": "Family", "members": [_member(ma), _member(mb)]}],
+        "tables": [_table(_tid(1), seats=2)],
+        "constraints": [{"id": _cid(1), "type": "feud", "memberIds": [ma, mb]}],
+    }
+    plan = OrToolsCpSatPlanGenerator().generate(problem)
+    assert plan.unseated == []
+    assert _table_map(plan.assignments)[ma] == _table_map(plan.assignments)[mb]
+
+
 def test_keep_apart_clique_exceeding_tables_unseats_one() -> None:
     """4 pairwise keep_apart guests across 3 tables can only seat 3 (pigeonhole)."""
     gen = OrToolsCpSatPlanGenerator()
