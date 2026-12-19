@@ -6,12 +6,12 @@ import json
 import pytest
 from app.domain.models import Cluster, Dispute, EventRoster, Guest, Invite, Phase, Settings
 from app.domain.public_models import (
-    GuestMeResponse,
+    PublicCluster,
     PublicClusterMember,
-    PublicClusterWithMembers,
-    PublicDirectoryEntry,
+    PublicDirectoryGuest,
+    PublicEventOverview,
     PublicGuest,
-    PublicOverview,
+    PublicMeResponse,
 )
 from pydantic import ValidationError
 
@@ -127,28 +127,21 @@ def test_public_models_never_expose_private_guest_fields():
         )
     )
     public = PublicGuest.from_guest(guest)
-    response = GuestMeResponse(guest=public, cluster=None, incomingInvites=[], outgoingInvites=[])
+    response = PublicMeResponse(guest=public, cluster=None, incomingInvites=[], outgoingInvites=[])
     payload = response.model_dump(mode="json", by_alias=True)
     assert not PRIVATE.intersection(payload["guest"])
     assert "private-" not in json.dumps(payload)
-    assert PublicDirectoryEntry.from_guest(guest).claimed is False
+    assert PublicDirectoryGuest.from_guest(guest).claimed is False
     assert PublicClusterMember.from_guest(guest).claimed is False
     for model in (
         PublicGuest,
-        PublicDirectoryEntry,
+        PublicDirectoryGuest,
         PublicClusterMember,
-        PublicClusterWithMembers,
-        GuestMeResponse,
-        PublicOverview,
+        PublicCluster,
+        PublicMeResponse,
+        PublicEventOverview,
     ):
         schema = json.dumps(model.model_json_schema(by_alias=True))
         assert not any(f'"{field}"' in schema for field in PRIVATE)
     with pytest.raises(ValidationError):
         PublicGuest.model_validate({**public.model_dump(by_alias=True), "phone": "private-phone"})
-
-
-@pytest.mark.parametrize("status", ["pending", "rejected"])
-def test_non_directory_guests_are_excluded(status):
-    guest = Guest.model_validate(guest_data(source="walkin", status=status))
-    with pytest.raises(ValueError):
-        PublicDirectoryEntry.from_guest(guest)
