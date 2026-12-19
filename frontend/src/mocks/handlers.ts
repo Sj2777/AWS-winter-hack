@@ -15,6 +15,7 @@ import {
 } from './attendeeDb';
 import { mockDb } from './db';
 import type { AttendeeRsvpSubmission } from '../types/attendee';
+import { createRedesignHandlers } from './redesignHandlers';
 
 const UPLOAD_MOCK_URL = 'https://uploads.example.test/';
 
@@ -44,6 +45,8 @@ export function createHandlers(baseUrl = getAppConfig().apiBaseUrl) {
   const api = (path: string) => `${baseUrl}${path}`;
 
   return [
+    ...createRedesignHandlers(baseUrl),
+
     http.get(api('/health'), () => {
       return HttpResponse.json({ status: 'ok' });
     }),
