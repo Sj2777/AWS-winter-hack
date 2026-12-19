@@ -1,0 +1,386 @@
+{
+  "eventId": "e_edge_buffer",
+  "revision": 1,
+  "version": 1,
+  "settings": {
+    "seniorAge": 60,
+    "bufferSeats": 4
+  },
+  "params": {
+    "timeLimitSec": 15,
+    "seed": 1
+  },
+  "tables": [
+    {
+      "id": "t1",
+      "label": "T1",
+      "seats": 6,
+      "tags": [
+        "accessible",
+        "warm"
+      ],
+      "position": {
+        "x": 0.2,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t2",
+      "label": "T2",
+      "seats": 6,
+      "tags": [],
+      "position": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t3",
+      "label": "T3",
+      "seats": 6,
+      "tags": [],
+      "position": {
+        "x": 0.8,
+        "y": 0.5
+      }
+    }
+  ],
+  "guests": [
+    {
+      "id": "g_1",
+      "name": "Normal 1",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_2",
+      "name": "Normal 2",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_3",
+      "name": "Normal 3",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_4",
+      "name": "Normal 4",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_5",
+      "name": "Normal 5",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_6",
+      "name": "Normal 6",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_7",
+      "name": "Normal 7",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_8",
+      "name": "Normal 8",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_9",
+      "name": "Normal 9",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_10",
+      "name": "Normal 10",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_11",
+      "name": "Normal 11",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_12",
+      "name": "Normal 12",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_13",
+      "name": "Normal 13",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_14",
+      "name": "Normal 14",
+      "age": 32,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_15",
+      "name": "Walkin 15",
+      "age": 32,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_16",
+      "name": "Walkin 16",
+      "age": 32,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_17",
+      "name": "Walkin 17",
+      "age": 32,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_18",
+      "name": "Walkin 18",
+      "age": 32,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_19",
+      "name": "Walkin 19",
+      "age": 32,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_20",
+      "name": "Walkin 20",
+      "age": 32,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    }
+  ],
+  "clusters": [
+    {
+      "id": "c_n1",
+      "memberIds": [
+        "g_1",
+        "g_2",
+        "g_3",
+        "g_4"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "c_n2",
+      "memberIds": [
+        "g_5",
+        "g_6",
+        "g_7",
+        "g_8"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "c_n3",
+      "memberIds": [
+        "g_9",
+        "g_10",
+        "g_11",
+        "g_12"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_13",
+      "memberIds": [
+        "g_13"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_14",
+      "memberIds": [
+        "g_14"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_15",
+      "memberIds": [
+        "g_15"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_16",
+      "memberIds": [
+        "g_16"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_17",
+      "memberIds": [
+        "g_17"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_18",
+      "memberIds": [
+        "g_18"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_19",
+      "memberIds": [
+        "g_19"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_20",
+      "memberIds": [
+        "g_20"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    }
+  ],
+  "constraints": [],
+  "pinnedAssignments": []
+}
