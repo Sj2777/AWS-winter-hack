@@ -73,9 +73,9 @@ def test_edge_oversized_cluster_splits_into_2_neighbouring_parts() -> None:
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     assert plan["unseated"] == []
-    assert plan["stats"]["clusterSplits"] == ["c_big"]
+    assert plan["stats"]["clusterSplits"] == ["c_000000000001"]
     by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
-    c_big = next(c for c in prob["clusters"] if c["id"] == "c_big")
+    c_big = next(c for c in prob["clusters"] if c["id"] == "c_000000000001")
     used = {by_guest[m] for m in c_big["memberIds"]}
     assert len(used) == 2
 
@@ -251,7 +251,7 @@ def test_pin_round_trip_on_oversized_cluster() -> None:
     prob = _load(EDGE_DIR / "edge-oversized-cluster.json")
     first = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, first)
-    assert first["stats"]["clusterSplits"] == ["c_big"]
+    assert first["stats"]["clusterSplits"] == ["c_000000000001"]
 
     prob2 = copy.deepcopy(prob)
     prob2["pinnedAssignments"] = [
@@ -261,7 +261,7 @@ def test_pin_round_trip_on_oversized_cluster() -> None:
     second = cluster_solver.solve_problem(prob2, seed=1, workers=1)
     assert_plan_ok(prob2, second)
     assert second["assignments"] == first["assignments"]
-    assert second["stats"]["clusterSplits"] == ["c_big"]
+    assert second["stats"]["clusterSplits"] == ["c_000000000001"]
     assert "pin_exceeds_capacity" not in second["stats"]["notes"]
 
 
@@ -279,5 +279,5 @@ def test_greedy_fallback_and_determinism_on_oversized(monkeypatch) -> None:
     fb = cluster_solver.solve_problem(prob, seed=3, workers=1)
     assert_plan_ok(prob, fb)
     assert fb["stats"]["solver"] == "greedy_fallback"
-    assert fb["stats"]["clusterSplits"] == ["c_big"]
+    assert fb["stats"]["clusterSplits"] == ["c_000000000001"]
     assert fb["unseated"] == []

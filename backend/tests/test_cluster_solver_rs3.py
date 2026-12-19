@@ -154,7 +154,7 @@ def test_wheelchair_cluster_lands_on_accessible_and_two_wc_compete_safely() -> N
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
-    assert by_guest["g_1"] == "t1"  # accessible
+    assert by_guest["g_000000000001"] == "t_000001"  # accessible
 
     # Two wheelchair clusters of 4 competing for ONE accessible table of 4.
     compete = {

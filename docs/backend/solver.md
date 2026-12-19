@@ -48,6 +48,14 @@ Dominance guard (asserted at import time): `_W_UNSEATED_NORMAL > _MAX_GUESTS * _
 - If a whole-cluster pin cannot fit, all its members stay unseated with `pin_exceeds_capacity`.
 - If members of one cluster are pinned to different tables (`pins_span_tables`), each valid pin is honoured per guest, unpinned members fill pinned tables (else `no_seat_at_pinned_table`), and the cluster id appears in `stats.clusterSplits`.
 
+### RS-4c split fallback
+After CP-SAT or greedy solving, otherwise-unseated normal clusters are tried
+again in largest-first, id-stable order. A cluster can split across an anchor
+table and its neighbours only when the anchor has free normal seats and the
+star has enough normal capacity. Pinned clusters and low-priority clusters are
+never split by this fallback. Successful fallback splits are reported in
+`stats.clusterSplits` and `stats.notes` as `split_fallback:<clusterId>`.
+
 ## Chosen Parameters (RS-11a2 Calibration)
 | Parameter | Value | Reason |
 |---|---|---|

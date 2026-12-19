@@ -550,6 +550,124 @@ def _assign_split_members(
     return a_norm + a_low, (miss_n or miss_l)
 
 
+def _split_fallback(
+    *,
+    problem: dict[str, Any],
+    clusters: list[_Cluster],
+    tables: list[_Table],
+    nbrs_idx: list[set[int]],
+    fixed: _FixedState,
+    assignments: list[dict[str, Any]],
+    unseated: list[str],
+    unseated_reasons: dict[str, str],
+    objective: float,
+    extra_notes: list[str],
+) -> float:
+    """Split otherwise unseated normal clusters across a table-and-neighbour star."""
+    table_idx_by_id = {t.tid: i for i, t in enumerate(tables)}
+    keep_apart_pairs = {
+        tuple(sorted((str(pair["memberIds"][0]), str(pair["memberIds"][1]))))
+        for pair in problem.get("constraints") or []
+        if pair.get("type") == "keep_apart" and len(pair.get("memberIds") or []) == 2
+    }
+
+    used_by_table = [0] * len(tables)
+    guests_by_table: list[set[str]] = [set() for _ in tables]
+    for assignment in assignments:
+        tid = str(assignment["tableId"])
+        guest_id = str(assignment["memberId"])
+        if tid in table_idx_by_id:
+            tidx = table_idx_by_id[tid]
+            used_by_table[tidx] += 1
+            guests_by_table[tidx].add(guest_id)
+
+    unseated_set = set(unseated)
+    fallback_ids: list[str] = []
+    eligible = sorted(
+        (
+            c_idx
+            for c_idx, c in enumerate(clusters)
+            if c.normal_count == c.size
+            and c.pinned_table_id is None
+            and all(m in unseated_set for m in c.member_ids)
+            and not any(
+                m in fixed.fixed_guest_table or m in fixed.fixed_guest_unseated
+                for m in c.member_ids
+            )
+        ),
+        key=lambda c_idx: (-clusters[c_idx].size, clusters[c_idx].cid),
+    )
+
+    def conflicts(member_id: str, table_guests: set[str]) -> bool:
+        return any(
+            (member_id == a and b in table_guests)
+            or (member_id == b and a in table_guests)
+            for a, b in keep_apart_pairs
+        )
+
+    for c_idx in eligible:
+        cluster = clusters[c_idx]
+        best: tuple[tuple[int, tuple[str, ...]], dict[str, int]] | None = None
+        for anchor in range(len(tables)):
+            table_order = [anchor] + sorted(
+                nbrs_idx[anchor],
+                key=lambda tidx: tables[tidx].tid,
+            )
+            free = [tables[tidx].normal_cap - used_by_table[tidx] for tidx in table_order]
+            if free[0] <= 0 or sum(free) < cluster.size:
+                continue
+
+            local_free = list(free)
+            local_guests = [set(guests_by_table[tidx]) for tidx in table_order]
+            member_table: dict[str, int] = {}
+            used_tables: set[int] = set()
+            for member_id in cluster.member_ids:
+                for pos, tidx in enumerate(table_order):
+                    if local_free[pos] <= 0 or conflicts(member_id, local_guests[pos]):
+                        continue
+                    member_table[member_id] = tidx
+                    local_free[pos] -= 1
+                    local_guests[pos].add(member_id)
+                    used_tables.add(tidx)
+                    break
+                else:
+                    break
+
+            if len(member_table) != cluster.size:
+                continue
+            if any(
+                tidx not in ({anchor} | nbrs_idx[anchor])
+                for tidx in used_tables
+            ):
+                continue
+            key = (
+                len(used_tables),
+                tuple(tables[tidx].tid for tidx in table_order if tidx in used_tables),
+            )
+            if best is None or key < best[0]:
+                best = (key, member_table)
+
+        if best is None:
+            continue
+
+        member_table = best[1]
+        for member_id, tidx in sorted(member_table.items()):
+            assignments.append(
+                {"memberId": member_id, "tableId": tables[tidx].tid, "tentative": False}
+            )
+            used_by_table[tidx] += 1
+            guests_by_table[tidx].add(member_id)
+            unseated_set.discard(member_id)
+            unseated_reasons.pop(member_id, None)
+
+        fallback_ids.append(cluster.cid)
+        objective -= _W_UNSEATED_NORMAL * cluster.normal_count
+        extra_notes.append(f"split_fallback:{cluster.cid}")
+
+    unseated[:] = sorted(unseated_set)
+    return objective
+
+
 def _greedy_place_prepared(
     clusters: list[_Cluster],
     tables: list[_Table],
@@ -818,6 +936,19 @@ def _assemble_plan(
             for mid in c.member_ids:
                 unseated.append(mid)
                 unseated_reasons[mid] = reason
+
+    objective = _split_fallback(
+        problem=problem,
+        clusters=clusters,
+        tables=tables,
+        nbrs_idx=nbrs_idx,
+        fixed=fixed,
+        assignments=assignments,
+        unseated=unseated,
+        unseated_reasons=unseated_reasons,
+        objective=objective,
+        extra_notes=extra_notes,
+    )
 
     assignments.sort(key=lambda a: a["memberId"])
     unseated.sort()
