@@ -14,6 +14,7 @@ from app.domain.models import Event, Family, Member, Table
 from app.domain.models import Settings as EventSettings
 from app.domain.services.readiness import compute_readiness
 from app.main import create_app
+from app.repo.memory import InMemoryEventRepository
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -217,6 +218,7 @@ def test_all_warning_and_info_issues_fire_literally_without_guest_names() -> Non
 
 def test_readiness_endpoint_auth_ownership_and_config_constants() -> None:
     app = create_app(Settings(env="local", auth_mode="dev", senior_age=65, low_buffer_pct=10))
+    app.state.event_repo = InMemoryEventRepository()
     client = TestClient(app)
     headers_a = {"X-Dev-User": "user-a"}
     headers_b = {"X-Dev-User": "user-b"}
@@ -259,11 +261,12 @@ def test_readiness_endpoint_auth_ownership_and_config_constants() -> None:
     assert client.get(f"/api/v1/events/{event_id}/readiness", headers=headers_b).status_code == 404
     assert client.get("/api/v1/events/e_missing1/readiness", headers=headers_a).status_code == 404
 
-    # With SENIOR_AGE=65 from config, age 62 is NOT counted as a senior
+    # Legacy family guests are no longer read: readiness uses redesign guests.
     resp = client.get(f"/api/v1/events/{event_id}/readiness", headers=headers_a)
     assert resp.status_code == 200
     body = resp.json()
     _validate_openapi_schema("Readiness", body)
     assert body["revision"] == 2
-    assert body["counts"]["seniors"] == 0
-    assert body["ready"] is True
+    assert body["counts"]["members"] == 0
+    assert body["ready"] is False
+    assert "no_guests" in {issue["code"] for issue in body["issues"]}

@@ -12,11 +12,14 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { api, ApiError, type Readiness } from '../../api/client';
+import { api, ApiError, redesignOrganiserApi, type Plan, type Readiness } from '../../api/client';
+import { getFriendlyErrorMessage } from '../../api/errorMapping';
+import { PlanActionsPanel } from '../../components/plan/PlanActionsPanel';
 import { SeatingMap } from '../../components/plan/SeatingMap';
 import { StalePlanBanner } from '../../components/plan/StalePlanBanner';
 import { useToast } from '../../components/ui/toastContext';
 import { TAG_LABELS } from '../../config/env';
+import { computeEffectivePhase, getExtendedSettings } from '../../utils/eventSettings';
 import { computeReadiness } from '../../utils/readiness';
 import { useWorkspace } from './WorkspaceContext';
 
@@ -52,10 +55,15 @@ const SEVERITY_META: Record<
 };
 
 export function PlanPage() {
-  const { event, setSaveBar } = useWorkspace();
+  const { event, refreshEvent, setSaveBar } = useWorkspace();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [phaseNotice, setPhaseNotice] = useState<string | null>(null);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+
+  const extendedSettings = getExtendedSettings(event.settings);
+  const effectivePhase = computeEffectivePhase(extendedSettings);
+  const canGenerate = effectivePhase === 'frozen' || effectivePhase === 'planned';
 
   useEffect(() => {
     setSaveBar(null);
@@ -75,13 +83,31 @@ export function PlanPage() {
     refetchInterval: 15000,
   });
 
+  const guestsQuery = useQuery({
+    queryKey: ['redesign-guests', event.id],
+    queryFn: () => redesignOrganiserApi.listGuests(event.id),
+  });
+
+  const clustersQuery = useQuery({
+    queryKey: ['redesign-clusters', event.id],
+    queryFn: () => redesignOrganiserApi.listClusters(event.id),
+  });
+
+  const handlePlanUpdated = async (plan: Plan) => {
+    queryClient.setQueryData(['latestPlan', event.id, event.revision], { plan });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['latestPlan', event.id] }),
+      queryClient.invalidateQueries({ queryKey: ['readiness', event.id] }),
+      refreshEvent(),
+    ]);
+  };
+
   const generateMutation = useMutation({
     mutationFn: () => api.generatePlan(event.id),
-    onSuccess: (plan) => {
+    onSuccess: async (plan) => {
       setPhaseNotice(null);
-      queryClient.setQueryData(['latestPlan', event.id, event.revision], { plan });
-      void queryClient.invalidateQueries({ queryKey: ['latestPlan', event.id] });
-      void queryClient.invalidateQueries({ queryKey: ['readiness', event.id] });
+      setGenerateError(null);
+      await handlePlanUpdated(plan);
       showToast({
         title: `Seating plan v${plan.version} generated`,
         description: plan.stats.notes,
@@ -93,10 +119,8 @@ export function PlanPage() {
         setPhaseNotice('Plan generation arrives in the next phase.');
         return;
       }
-      const msg =
-        err instanceof ApiError || err instanceof Error
-          ? err.message
-          : 'Could not request plan generation.';
+      const msg = getFriendlyErrorMessage(err);
+      setGenerateError(msg);
       showToast({ title: 'Request failed', description: msg, variant: 'error' });
     },
   });
@@ -138,14 +162,18 @@ export function PlanPage() {
                 {ready ? 'Event is ready for seating' : 'Review seating suggestions'}
               </h2>
               <p className="mt-0.5 text-sm text-stone-600">
-                Readiness checks are advisory. You can generate a plan with the current guest list and tables.
+                {effectivePhase === 'published'
+                  ? 'Plan is published. Use Re-solve with pins or Move guest below for late changes.'
+                  : canGenerate
+                    ? 'Responses are frozen. Generate a seating plan and review before publishing.'
+                    : 'Freeze guest responses above before generating the seating plan.'}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            disabled={generateMutation.isPending}
+            disabled={generateMutation.isPending || !canGenerate}
             onClick={() => generateMutation.mutate()}
             className="inline-flex items-center gap-2 rounded-xl bg-burgundy-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-burgundy-800 disabled:opacity-60"
           >
@@ -154,9 +182,21 @@ export function PlanPage() {
             ) : (
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             )}
-            <span>{generateMutation.isPending ? 'Generating plan…' : 'Generate plan'}</span>
+            <span>
+              {generateMutation.isPending ? 'Generating plan (up to 20s)…' : 'Generate plan'}
+            </span>
           </button>
         </div>
+
+        {generateError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-900"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+            <span>{generateError}</span>
+          </div>
+        )}
 
         {phaseNotice && (
           <div
@@ -175,7 +215,23 @@ export function PlanPage() {
       </section>
 
       {latestPlanQuery.data?.plan && (
-        <SeatingMap event={event} plan={latestPlanQuery.data.plan} />
+        <>
+          <SeatingMap
+            event={event}
+            plan={latestPlanQuery.data.plan}
+            guests={guestsQuery.data}
+            clusters={clustersQuery.data}
+            bufferSeats={extendedSettings.bufferSeats}
+          />
+          <PlanActionsPanel
+            eventId={event.id}
+            phase={effectivePhase}
+            plan={latestPlanQuery.data.plan}
+            guests={guestsQuery.data ?? []}
+            tables={event.tables}
+            onPlanUpdated={handlePlanUpdated}
+          />
+        </>
       )}
 
       {/* Count Cards */}
@@ -280,6 +336,12 @@ export function PlanPage() {
               className="text-burgundy-700 hover:underline"
             >
               Edit guests
+            </Link>
+            <Link
+              to={`/events/${event.id}/manage`}
+              className="text-burgundy-700 hover:underline"
+            >
+              Manage responses
             </Link>
           </div>
         </div>

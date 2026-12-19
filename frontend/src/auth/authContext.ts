@@ -6,6 +6,7 @@ const RETURN_TO_KEY = 'sss_auth_return_to';
 export interface AppAuthState {
   mode: AuthMode;
   isLoading: boolean;
+  isSigningOut: boolean;
   isAuthenticated: boolean;
   userEmail: string | null;
   accessToken: string | null;

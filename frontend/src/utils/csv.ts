@@ -4,14 +4,18 @@ Sharma, Anita Sharma,bride,adult,uncertain,none,North Indian,Hindi,female,cousin
 Verma, Deepak Verma,groom,adult,confirmed,wheelchair,North Indian,Hindi,male,uncle,no
 `;
 
-export function downloadGuestsCsvTemplate(): void {
-  const blob = new Blob([GUESTS_CSV_TEMPLATE], { type: 'text/csv;charset=utf-8;' });
+export function downloadCsv(filename: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'guests-template.csv';
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export function downloadGuestsCsvTemplate(): void {
+  downloadCsv('guests-template.csv', GUESTS_CSV_TEMPLATE);
 }

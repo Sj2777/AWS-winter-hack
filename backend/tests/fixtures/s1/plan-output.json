@@ -1,0 +1,78 @@
+{
+  "id": "p_small01",
+  "eventId": "e_000001",
+  "version": 1,
+  "basedOnRevision": 3,
+  "stale": false,
+  "assignments": [
+    {
+      "memberId": "g_000000000001",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000002",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000003",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000004",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000012",
+      "tableId": "t_000001",
+      "tentative": true
+    },
+    {
+      "memberId": "g_000000000005",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000006",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000007",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000008",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000009",
+      "tableId": "t_000003",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000010",
+      "tableId": "t_000003",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000011",
+      "tableId": "t_000003",
+      "tentative": false
+    }
+  ],
+  "unseated": [],
+  "unseatedReasons": {},
+  "stats": {
+    "status": "optimal",
+    "objective": 0.0,
+    "solveMs": 12,
+    "notes": "Seated 12 guest(s) across 3 table(s). Low-priority guest g_12 placed in buffer seat at t1.",
+    "clusterSplits": []
+  }
+}

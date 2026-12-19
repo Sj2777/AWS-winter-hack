@@ -5,14 +5,19 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request, status
+from fastapi import APIRouter, Depends, Path, Request, status
 from pydantic import Field
 
 from app.auth import CurrentGuest
 from app.config import Settings
-from app.domain.models import ContractModel, CreateDisputeRequest, Phase
+from app.domain.models import (
+    ContractModel,
+    CreateDisputeRequest,
+    Guest,
+    GuestId,
+    Phase,
+)
 from app.domain.public_models import (
-    AttendeeSeatAssignment,
     PublicCluster,
     PublicDisputeReceipt,
     PublicEventOverview,
@@ -24,6 +29,7 @@ from app.domain.services import claims as claims_service
 from app.domain.services import disputes as dispute_service
 from app.domain.services import phase as phase_service
 from app.domain.services import public_attendee as public_service
+from app.errors import AppError
 from app.repo.base import EventRepository
 from app.storage.base import BlueprintStorage
 
@@ -41,6 +47,74 @@ class ClaimBody(ContractModel):
 
 class LoginBody(ContractModel):
     pin: str = Field(pattern=r"^[0-9]{4}$")
+
+
+class WalkinRequest(ContractModel):
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(ge=0, le=120)
+    phone: str = Field(min_length=1, max_length=32)
+    wheelchair: bool = False
+    note: str = Field(default="", max_length=200)
+    wants_to_sit_with: list[GuestId] = Field(
+        default_factory=list,
+        alias="wantsToSitWith",
+        max_length=10,
+    )
+
+
+class PlusOneRequest(ContractModel):
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(ge=0, le=120)
+    note: str = Field(default="", max_length=200)
+
+
+class WalkinResponse(ContractModel):
+    guest_id: GuestId = Field(alias="guestId")
+    guest_token: str = Field(alias="guestToken")
+    pin: str
+
+
+class GuestResponse(ContractModel):
+    id: GuestId
+    name: str
+    age: int
+    source: str
+    status: str
+    family_side: str | None = Field(default=None, alias="familySide")
+    vip_tier: int = Field(default=0, alias="vipTier")
+    wheelchair: bool = False
+    note: str = Field(default="", max_length=200)
+    wants_to_sit_with: list[GuestId] = Field(
+        default_factory=list,
+        alias="wantsToSitWith",
+    )
+    claimed_at: dt.datetime | None = Field(default=None, alias="claimedAt")
+    cluster_id: str | None = Field(default=None, alias="clusterId")
+    cluster_joined_at: dt.datetime | None = Field(default=None, alias="clusterJoinedAt")
+    sponsor_id: GuestId | None = Field(default=None, alias="sponsorId")
+    created_at: dt.datetime = Field(alias="createdAt")
+    updated_at: dt.datetime = Field(alias="updatedAt")
+
+    @classmethod
+    def from_guest(cls, guest: Guest) -> GuestResponse:
+        return cls(
+            id=guest.id,
+            name=guest.name,
+            age=guest.age,
+            source=guest.source,
+            status=guest.status,
+            familySide=guest.family_side,
+            vipTier=guest.vip_tier,
+            wheelchair=guest.wheelchair,
+            note=guest.note,
+            wantsToSitWith=list(guest.wants_to_sit_with),
+            claimedAt=guest.claimed_at,
+            clusterId=guest.cluster_id,
+            clusterJoinedAt=guest.cluster_joined_at,
+            sponsorId=guest.sponsor_id,
+            createdAt=guest.created_at,
+            updatedAt=guest.updated_at,
+        )
 
 
 class EditMeBody(ContractModel):
@@ -73,6 +147,111 @@ StorageDep = Annotated[BlueprintStorage, Depends(get_blueprint_storage)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
+def _normalize_name(name: str) -> str:
+    return " ".join(name.split()).casefold()
+
+
+@router.post(
+    "/events/{event_id}/walkins",
+    response_model=WalkinResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_walkin(
+    event_id: EventIdPath,
+    body: WalkinRequest,
+    repo: EventRepoDep,
+    settings: SettingsDep,
+) -> WalkinResponse:
+    stored = repo.get(event_id)
+    if stored is None:
+        from app.errors import NotFoundError
+
+        raise NotFoundError("Event not found.")
+    phase_service.require_phase(stored.event, Phase.COLLECTING)
+
+    normalized = _normalize_name(body.name)
+    if not normalized:
+        raise AppError("name is required", code="validation_error", status_code=422)
+    for guest in repo.list_guests(event_id):
+        if guest.status in {"invited", "approved"} and _normalize_name(guest.name) == normalized:
+            raise AppError(
+                "name_on_list",
+                code="conflict",
+                status_code=409,
+                details={"guestId": guest.id},
+            )
+
+    result = claims_service.create_and_claim_guest(
+        repo,
+        stored.event,
+        name=" ".join(body.name.split()),
+        age=body.age,
+        source="walkin",
+        status="pending",
+        token_secret=settings.guest_token_secret,
+        phone=body.phone,
+        wheelchair=body.wheelchair,
+        note=body.note,
+        wantsToSitWith=body.wants_to_sit_with,
+    )
+    return WalkinResponse(
+        guestId=result.guest.id,
+        guestToken=result.token,
+        pin=result.pin,
+    )
+
+
+@router.post(
+    "/events/{event_id}/plusones",
+    response_model=GuestResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_plus_one(
+    event_id: EventIdPath,
+    body: PlusOneRequest,
+    guest: CurrentGuest,
+    repo: EventRepoDep,
+    settings: SettingsDep,
+) -> GuestResponse:
+    stored = repo.get(event_id)
+    if stored is None:
+        from app.errors import NotFoundError
+
+        raise NotFoundError("Event not found.")
+    phase_service.require_phase(stored.event, Phase.COLLECTING)
+    if guest.status not in {"invited", "approved"}:
+        raise AppError(
+            "sponsor_not_confirmed",
+            code="conflict",
+            status_code=409,
+        )
+
+    plus_one_count = sum(
+        1
+        for item in repo.list_guests(event_id)
+        if item.source == "plusone"
+        and item.sponsor_id == guest.id
+        and item.status != "rejected"
+    )
+    if plus_one_count >= stored.event.settings.sponsor_limit:
+        raise AppError(
+            "sponsor_limit_reached",
+            code="conflict",
+            status_code=409,
+        )
+
+    result = claims_service.create_and_claim_guest(
+        repo,
+        stored.event,
+        name=" ".join(body.name.split()),
+        age=body.age,
+        source="plusone",
+        status="pending",
+        sponsor_id=guest.id,
+        token_secret=settings.guest_token_secret,
+        note=body.note,
+    )
+    return GuestResponse.from_guest(result.guest)
 @router.get("/events/{event_id}", response_model=PublicEventOverview)
 def get_public_event_overview(
     event_id: EventIdPath,
@@ -105,23 +284,23 @@ def get_public_event_overview(
     )
 
 
-@router.get("/events/{event_id}/seat", response_model=AttendeeSeatAssignment)
+@router.get("/events/{event_id}/seat", response_model=public_service.SeatView)
 def lookup_guest_seat(
     event_id: EventIdPath,
     repo: EventRepoDep,
-    storage: StorageDep,
-    settings: SettingsDep,
-    member_id: Annotated[str, Query(alias="memberId", min_length=1)],
-    hall_id: Annotated[str, Query(alias="hallId", min_length=1)] = "hall_wedding",
-) -> AttendeeSeatAssignment:
-    """Return a guest's assigned table, seat, tablemates, and navigation steps."""
-    return public_service.lookup_guest_seat(
-        repo,
-        storage,
-        event_id,
-        member_id,
-        hall_id,
-        senior_age=settings.senior_age,
+    guest: CurrentGuest,
+) -> public_service.SeatView:
+    """Return the caller's published seat assignment."""
+    stored = repo.get(event_id)
+    if stored is None:
+        from app.errors import NotFoundError
+
+        raise NotFoundError("Event not found.")
+    return public_service.get_guest_seat(
+        stored.event,
+        repo.get_published_plan(event_id),
+        guest,
+        repo.list_guests(event_id),
     )
 
 
