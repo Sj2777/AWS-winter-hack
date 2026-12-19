@@ -5,14 +5,13 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request, status
+from fastapi import APIRouter, Depends, Path, Request, status
 from pydantic import Field
 
 from app.auth import CurrentGuest
 from app.config import Settings
 from app.domain.models import ContractModel, CreateDisputeRequest, Phase
 from app.domain.public_models import (
-    AttendeeSeatAssignment,
     PublicCluster,
     PublicDisputeReceipt,
     PublicEventOverview,
@@ -120,23 +119,23 @@ def get_public_event_overview(
     )
 
 
-@router.get("/events/{event_id}/seat", response_model=AttendeeSeatAssignment)
+@router.get("/events/{event_id}/seat", response_model=public_service.SeatView)
 def lookup_guest_seat(
     event_id: EventIdPath,
     repo: EventRepoDep,
-    storage: StorageDep,
-    settings: SettingsDep,
-    member_id: Annotated[str, Query(alias="memberId", min_length=1)],
-    hall_id: Annotated[str, Query(alias="hallId", min_length=1)] = "hall_wedding",
-) -> AttendeeSeatAssignment:
-    """Return a guest's assigned table, seat, tablemates, and navigation steps."""
-    return public_service.lookup_guest_seat(
-        repo,
-        storage,
-        event_id,
-        member_id,
-        hall_id,
-        senior_age=settings.senior_age,
+    guest: CurrentGuest,
+) -> public_service.SeatView:
+    """Return the caller's published seat assignment."""
+    stored = repo.get(event_id)
+    if stored is None:
+        from app.errors import NotFoundError
+
+        raise NotFoundError("Event not found.")
+    return public_service.get_guest_seat(
+        stored.event,
+        repo.get_published_plan(event_id),
+        guest,
+        repo.list_guests(event_id),
     )
 
 

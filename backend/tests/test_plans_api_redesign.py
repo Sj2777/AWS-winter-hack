@@ -129,6 +129,32 @@ def test_generate_stamps_revision_and_latest_reports_stale(
     assert latest.json()["plan"]["stale"] is True
 
 
+def test_deadline_passed_collecting_phase_generates_and_plans(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, repo = _client_repo(monkeypatch)
+    stored = repo.get(DEMO_EVENT_ID)
+    assert stored is not None
+    deadline_passed = stored.event.model_copy(
+        update={
+            "settings": stored.event.settings.model_copy(
+                update={
+                    "deadline": dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1),
+                    "phase": Phase.COLLECTING,
+                }
+            )
+        }
+    )
+    repo.save_inputs(deadline_passed, stored.event.revision)
+
+    generated = _generate(client)
+    stored = repo.get(DEMO_EVENT_ID)
+    assert stored is not None
+    assert stored.event.settings.phase is Phase.PLANNED
+    assert generated["basedOnRevision"] == stored.event.revision
+    assert generated["stale"] is False
+
+
 def test_publish_refuses_stale_then_publishes_fresh_plan(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
