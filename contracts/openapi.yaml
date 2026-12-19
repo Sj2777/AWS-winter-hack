@@ -3053,6 +3053,8 @@ components:
       - sponsorId
       - sponsorName
       - guests
+      - plusOneCount
+      - clusterFull
       properties:
         sponsorId:
           anyOf:
@@ -3063,6 +3065,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OrganiserGuest'
+        plusOneCount:
+          type: integer
+          minimum: 0
+        clusterFull:
+          type: boolean
     QueueDecision:
       type: object
       additionalProperties: false
