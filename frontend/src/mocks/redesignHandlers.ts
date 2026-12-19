@@ -1095,8 +1095,52 @@ export function createRedesignHandlers(baseUrl: string) {
       const state = redesignMockDb.getOrCreate(eventId);
       const ev = mockDb.events.get(eventId);
       if (!state || !ev) return err(404, 'not_found', 'Event not found.');
-      const body = (await request.json()) as { rows?: Array<{ name: string; age: number }> };
-      const incoming = body.rows ?? [];
+      const body = (await request.json()) as {
+        csv?: string;
+        replace?: boolean;
+        rows?: Array<{ name: string; age: number }>;
+      };
+      let incoming: Array<{ name: string; age: number }> = body.rows ?? [];
+      if (incoming.length === 0 && typeof body.csv === 'string') {
+        const lines = body.csv
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const splitCsvLine = (line: string) =>
+          line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+        let headerIdx = 0;
+        let nameCol = 0;
+        let ageCol = 1;
+        for (let i = 0; i < Math.min(lines.length, 10); i++) {
+          const cols = splitCsvLine(lines[i]!).map(normalizeHeaderName);
+          const nIdx = cols.findIndex((c) => c === 'full name' || c === 'name');
+          if (nIdx !== -1) {
+            headerIdx = i;
+            nameCol = nIdx;
+            ageCol = cols.findIndex((c) => c === 'age' || c === 'age group');
+            break;
+          }
+        }
+        incoming = [];
+        for (let i = headerIdx + 1; i < lines.length; i++) {
+          const cols = splitCsvLine(lines[i]!);
+          const rawName = (cols[nameCol] ?? '').trim();
+          if (!rawName) continue;
+          const rawAge = ageCol >= 0 ? (cols[ageCol] ?? '').trim() : '';
+          let age = Number(rawAge);
+          if (!rawAge || Number.isNaN(age)) {
+            const mapped = AGE_GROUP_TO_AGE[rawAge.toLowerCase().replace(/\s+/g, '_')];
+            age = mapped !== undefined ? mapped : 35;
+          }
+          incoming.push({
+            name: rawName.slice(0, LIMITS.MAX_NAME_LENGTH),
+            age: Math.max(LIMITS.MIN_AGE, Math.min(LIMITS.MAX_AGE, Math.round(age))),
+          });
+        }
+      }
+      if (body.replace) {
+        state.guests.clear();
+      }
       if (state.guests.size + incoming.length > LIMITS.MEMBERS_PER_EVENT) {
         return err(
           409,

@@ -18,6 +18,7 @@ export function NameAgeImportCard({ eventId, onImported }: NameAgeImportCardProp
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
     filename: string;
+    csv: string;
     rows: Array<{ name: string; age: number }>;
     warnings: string[];
   } | null>(null);
@@ -37,6 +38,7 @@ export function NameAgeImportCard({ eventId, onImported }: NameAgeImportCardProp
       const res = await redesignOrganiserApi.importPreview(eventId, csv);
       setPreview({
         filename: file.name,
+        csv,
         rows: Array.isArray(res.rows) ? res.rows : [],
         warnings: Array.isArray(res.warnings) ? res.warnings : [],
       });
@@ -53,7 +55,7 @@ export function NameAgeImportCard({ eventId, onImported }: NameAgeImportCardProp
     setCommitting(true);
     setErrorMsg(null);
     try {
-      const res = await redesignOrganiserApi.importGuests(eventId, preview.rows);
+      const res = await redesignOrganiserApi.importGuests(eventId, preview.csv, true);
       setStatusMsg(`Imported ${res.imported} guest(s) from ${preview.filename}.`);
       setPreview(null);
       await onImported();
