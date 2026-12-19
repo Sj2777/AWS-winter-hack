@@ -986,7 +986,32 @@ export function createRedesignHandlers(baseUrl: string) {
       const ev = mockDb.events.get(eventId);
       if (!state || !ev) return err(404, 'not_found', 'Event not found.');
 
-      const sourcePlan = state.latestPlan ?? redesignMockDb.buildMockPlan(eventId, state);
+      const sourcePlan =
+        state.latestPlan ??
+        (ev.tables.length > 0
+          ? redesignMockDb.buildMockPlan(eventId, state)
+          : {
+              id: redesignMockDb.createId('p'),
+              eventId,
+              version: 1,
+              basedOnRevision: ev.revision,
+              stale: false,
+              assignments: Array.from(state.guests.values())
+                .filter((g) => g.status === 'invited' || g.status === 'approved')
+                .map((g) => ({
+                  memberId: g.id,
+                  tableId: 't_000001',
+                  tentative: false,
+                })),
+              unseated: [],
+              stats: {
+                status: 'optimal' as const,
+                objective: 0,
+                solveMs: 42,
+                notes: 'Published mock seating plan.',
+                clusterSplits: [],
+              },
+            });
       const published = {
         ...sourcePlan,
         id: redesignMockDb.createId('p'),
