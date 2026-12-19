@@ -609,6 +609,7 @@ export function createRedesignHandlers(baseUrl: string) {
         state.settings.phase = 'collecting';
       }
       ev.revision += 1;
+      (ev as { settings: unknown }).settings = { ...state.settings };
       return HttpResponse.json({ phase: redesignMockDb.effectivePhase(state), settings: state.settings });
     }),
 
