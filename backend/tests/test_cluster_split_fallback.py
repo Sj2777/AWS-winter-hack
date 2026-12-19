@@ -151,6 +151,39 @@ def test_split_fallback_low_priority_cluster_never_displaces(monkeypatch) -> Non
     assert set(low_ids).issubset(set(plan["unseated"]))
 
 
+def test_low_buffer_guest_does_not_reduce_free_normal_seats(monkeypatch) -> None:
+    normal_ids = [f"g_{i:012d}" for i in range(1, 6)]
+    low_id = "g_000000000006"
+    clusters = [
+        _cluster("c_000000000001", normal_ids),
+        _cluster("c_000000000002", [low_id]),
+    ]
+    problem = _problem(
+        clusters=clusters,
+        guests=[_guest(gid) for gid in normal_ids]
+        + [_guest(low_id, priority="low")],
+    )
+
+    def _fake_solve(self, model):  # noqa: ARG001
+        return cp_model.UNKNOWN
+
+    def _low_seated(clusters, tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, whole_indices, split_indices):  # noqa: ARG001
+        del tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, split_indices
+        return cluster_solver._Solution(
+            whole_placement={0: None, 1: 0},
+            split_quotas={},
+            split_anchors={},
+        )
+
+    monkeypatch.setattr(cp_model.CpSolver, "solve", _fake_solve)
+    monkeypatch.setattr(cluster_solver, "_greedy_place_prepared", _low_seated)
+    plan = cluster_solver.solve_problem(problem, seed=1, workers=1)
+
+    assert_plan_ok(problem, plan)
+    assert set(normal_ids).issubset({a["memberId"] for a in plan["assignments"]})
+    assert low_id in {a["memberId"] for a in plan["assignments"]}
+
+
 def test_contract_250_fixture_seats_all_guests_possible() -> None:
     path = REPO_ROOT / "contracts" / "examples" / "problem-input-250.json"
     problem = json.loads(path.read_text(encoding="utf-8"))

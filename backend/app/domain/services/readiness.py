@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from app.domain.models import (
     Event,
@@ -10,6 +10,7 @@ from app.domain.models import (
     Readiness,
     ReadinessCapacity,
     ReadinessCounts,
+    ReadinessCode,
     ReadinessIssue,
 )
 from app.domain.services.events import get_event_for_user
@@ -212,6 +213,7 @@ def compute_readiness_clusters(
     expected_guests: int | None = None,
     deadline_passed_not_frozen: bool = False,
     latest_plan: Plan | None = None,
+    contract_only: bool = True,
 ) -> Readiness:
     """Compute advisory cluster-aware readiness without changing legacy readiness."""
     if not isinstance(problem, dict):
@@ -273,14 +275,21 @@ def compute_readiness_clusters(
 
     issues: list[ReadinessIssue] = []
 
+    contract_codes = set(get_args(ReadinessCode))
+
     def issue(severity: str, code: str, message: str) -> None:
-        issues.append(
-            ReadinessIssue.model_construct(
-                severity=severity,
-                code=code,
-                message=message,
+        if contract_only and code not in contract_codes:
+            return
+        if contract_only:
+            issues.append(ReadinessIssue(severity=severity, code=code, message=message))
+        else:
+            issues.append(
+                ReadinessIssue.model_construct(
+                    severity=severity,
+                    code=code,
+                    message=message,
+                )
             )
-        )
 
     if tables_count == 0:
         issue("error", "no_tables", "Add at least one table before generating a plan.")

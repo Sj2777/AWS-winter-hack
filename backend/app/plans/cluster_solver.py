@@ -571,6 +571,10 @@ def _split_fallback(
 ) -> float:
     """Split otherwise unseated normal clusters across a table-and-neighbour star."""
     table_idx_by_id = {t.tid: i for i, t in enumerate(tables)}
+    guest_priority = {
+        str(g.get("id")): str(g.get("priority") or "normal")
+        for g in problem.get("guests") or []
+    }
     keep_apart_pairs = {
         tuple(sorted((str(pair["memberIds"][0]), str(pair["memberIds"][1]))))
         for pair in problem.get("constraints") or []
@@ -578,13 +582,16 @@ def _split_fallback(
     }
 
     used_by_table = [0] * len(tables)
+    physical_used_by_table = [0] * len(tables)
     guests_by_table: list[set[str]] = [set() for _ in tables]
     for assignment in assignments:
         tid = str(assignment["tableId"])
         guest_id = str(assignment["memberId"])
         if tid in table_idx_by_id:
             tidx = table_idx_by_id[tid]
-            used_by_table[tidx] += 1
+            physical_used_by_table[tidx] += 1
+            if guest_priority.get(guest_id, "normal") == "normal":
+                used_by_table[tidx] += 1
             guests_by_table[tidx].add(guest_id)
 
     unseated_set = set(unseated)
@@ -620,19 +627,33 @@ def _split_fallback(
                 key=lambda tidx: tables[tidx].tid,
             )
             free = [tables[tidx].normal_cap - used_by_table[tidx] for tidx in table_order]
-            if free[0] <= 0 or sum(free) < cluster.size:
+            physical_free = [
+                tables[tidx].seats - physical_used_by_table[tidx]
+                for tidx in table_order
+            ]
+            if (
+                free[0] <= 0
+                or physical_free[0] <= 0
+                or sum(free) < cluster.size
+            ):
                 continue
 
             local_free = list(free)
+            local_physical_free = list(physical_free)
             local_guests = [set(guests_by_table[tidx]) for tidx in table_order]
             member_table: dict[str, int] = {}
             used_tables: set[int] = set()
             for member_id in cluster.member_ids:
                 for pos, tidx in enumerate(table_order):
-                    if local_free[pos] <= 0 or conflicts(member_id, local_guests[pos]):
+                    if (
+                        local_free[pos] <= 0
+                        or local_physical_free[pos] <= 0
+                        or conflicts(member_id, local_guests[pos])
+                    ):
                         continue
                     member_table[member_id] = tidx
                     local_free[pos] -= 1
+                    local_physical_free[pos] -= 1
                     local_guests[pos].add(member_id)
                     used_tables.add(tidx)
                     break
@@ -662,6 +683,7 @@ def _split_fallback(
                 {"memberId": member_id, "tableId": tables[tidx].tid, "tentative": False}
             )
             used_by_table[tidx] += 1
+            physical_used_by_table[tidx] += 1
             guests_by_table[tidx].add(member_id)
             unseated_set.discard(member_id)
             unseated_reasons.pop(member_id, None)
@@ -966,6 +988,10 @@ def _assemble_plan(
         for c in clusters
         if len({tidx_by_id[by_guest[m]] for m in c.member_ids if m in by_guest}) > 1
     )
+
+    oversized_ids = oversized_cluster_ids(problem)
+    if oversized_ids:
+        extra_notes.append(f"oversized_clusters:{','.join(oversized_ids)}")
 
     tables_used = len({a["tableId"] for a in assignments})
     note_parts = [f"Seated {len(assignments)} guest(s) across {tables_used} table(s)."]

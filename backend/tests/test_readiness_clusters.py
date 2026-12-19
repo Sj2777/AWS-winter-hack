@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.models import Plan
+from app.domain.models import Plan, Readiness, ReadinessCode
 from app.domain.services.readiness import compute_readiness_clusters
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -69,7 +69,12 @@ def _problem(
 
 
 def _codes(problem: dict, **kwargs) -> set[str]:
-    return {issue.code for issue in compute_readiness_clusters(problem, **kwargs).issues}
+    return {
+        issue.code
+        for issue in compute_readiness_clusters(
+            problem, contract_only=False, **kwargs
+        ).issues
+    }
 
 
 def test_no_tables_code() -> None:
@@ -213,3 +218,48 @@ def test_contract_250_does_not_report_over_capacity() -> None:
     path = REPO_ROOT / "contracts" / "examples" / "problem-input-250.json"
     problem = json.loads(path.read_text(encoding="utf-8"))
     assert "over_capacity" not in _codes(problem)
+
+
+def test_contract_only_default_never_emits_extra_codes() -> None:
+    problem = _problem(
+        tables=[_table("t_000001", 2)],
+        guests=[_guest(f"g_{i:012d}") for i in range(1, 4)],
+        clusters=[
+            _cluster("c_000000000001", [f"g_{i:012d}" for i in range(1, 4)])
+        ],
+    )
+    result = compute_readiness_clusters(
+        problem,
+        pending_count=1,
+        open_disputes=1,
+        unclaimed_count=1,
+        deadline_passed_not_frozen=True,
+    )
+    allowed = set(ReadinessCode.__args__)
+    assert all(issue.code in allowed for issue in result.issues)
+    Readiness.model_validate(result.model_dump(by_alias=True))
+
+
+def test_contract_only_false_emits_extra_codes() -> None:
+    problem = _problem(
+        tables=[_table("t_000001", 2)],
+        guests=[_guest(f"g_{i:012d}") for i in range(1, 4)],
+        clusters=[
+            _cluster("c_000000000001", [f"g_{i:012d}" for i in range(1, 4)])
+        ],
+    )
+    result = compute_readiness_clusters(
+        problem,
+        pending_count=1,
+        open_disputes=1,
+        unclaimed_count=1,
+        deadline_passed_not_frozen=True,
+        contract_only=False,
+    )
+    assert {
+        "pending_queue",
+        "open_disputes",
+        "unclaimed_guests",
+        "deadline_passed_not_frozen",
+        "cluster_larger_than_table",
+    }.issubset({issue.code for issue in result.issues})
