@@ -1,9 +1,9 @@
 {
   "method": "GET",
-  "path": "/events/{eventId}/guests",
+  "path": "/events/{id}/guests",
   "status": 200,
   "pathParameters": {
-    "eventId": "e_abc123"
+    "id": "e_abc123"
   },
   "response": [
     {

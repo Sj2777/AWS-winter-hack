@@ -1,10 +1,10 @@
 {
   "method": "PATCH",
-  "path": "/events/{eventId}/guests/{guestId}",
+  "path": "/events/{id}/guests/{guestId}",
   "status": 200,
   "pathParameters": {
-    "eventId": "e_abc123",
-    "guestId": "g_000000000001"
+    "guestId": "g_000000000001",
+    "id": "e_abc123"
   },
   "request": {},
   "response": {

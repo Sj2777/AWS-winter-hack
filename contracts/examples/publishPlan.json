@@ -1,9 +1,9 @@
 {
   "method": "POST",
-  "path": "/events/{eventId}/publish",
+  "path": "/events/{id}/publish",
   "status": 200,
   "pathParameters": {
-    "eventId": "e_abc123"
+    "id": "e_abc123"
   },
   "response": {
     "id": "example",

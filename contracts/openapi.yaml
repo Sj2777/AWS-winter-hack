@@ -75,7 +75,7 @@ paths:
           $ref: '#/components/responses/LimitExceeded'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /events/{eventId}:
+  /events/{id}:
     parameters:
     - $ref: '#/components/parameters/EventId'
     get:
@@ -130,7 +130,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/setup:
+  /events/{id}/setup:
     parameters:
     - $ref: '#/components/parameters/EventId'
     put:
@@ -163,7 +163,7 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-  /events/{eventId}/guests:
+  /events/{id}/guests:
     parameters:
     - $ref: '#/components/parameters/EventId'
     put:
@@ -202,7 +202,7 @@ paths:
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -226,7 +226,7 @@ paths:
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -253,7 +253,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GuestCreate'
-  /events/{eventId}/guests/import-preview:
+  /events/{id}/guests/import-preview:
     parameters:
     - $ref: '#/components/parameters/EventId'
     post:
@@ -282,7 +282,7 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /events/{eventId}/blueprint/upload:
+  /events/{id}/blueprint/upload:
     parameters:
     - $ref: '#/components/parameters/EventId'
     post:
@@ -311,7 +311,7 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /events/{eventId}/blueprint:
+  /events/{id}/blueprint:
     parameters:
     - $ref: '#/components/parameters/EventId'
     put:
@@ -366,7 +366,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/readiness:
+  /events/{id}/readiness:
     parameters:
     - $ref: '#/components/parameters/EventId'
     get:
@@ -385,7 +385,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/plans:
+  /events/{id}/plans:
     parameters:
     - $ref: '#/components/parameters/EventId'
     post:
@@ -406,7 +406,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/RedesignConflict'
-  /events/{eventId}/plans/latest:
+  /events/{id}/plans/latest:
     parameters:
     - $ref: '#/components/parameters/EventId'
     get:
@@ -425,7 +425,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/debug/problem:
+  /events/{id}/debug/problem:
     parameters:
     - $ref: '#/components/parameters/EventId'
     get:
@@ -966,13 +966,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/RedesignConflict'
-  /events/{eventId}/phase:
+  /events/{id}/phase:
     post:
       operationId: changePhase
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -999,13 +999,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PhaseRequest'
-  /events/{eventId}/guests/import:
+  /events/{id}/guests/import:
     post:
       operationId: importGuests
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1032,13 +1032,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GuestImportRequest'
-  /events/{eventId}/guests/{guestId}:
+  /events/{id}/guests/{guestId}:
     patch:
       operationId: updateGuest
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1074,7 +1074,7 @@ paths:
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1093,13 +1093,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/RedesignConflict'
-  /events/{eventId}/responses:
+  /events/{id}/responses:
     get:
       operationId: getResponses
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1116,13 +1116,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/disputes:
+  /events/{id}/disputes:
     get:
       operationId: listDisputes
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1141,13 +1141,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/disputes/{did}/resolve:
+  /events/{id}/disputes/{did}/resolve:
     post:
       operationId: resolveDispute
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1180,13 +1180,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ResolveDispute'
-  /events/{eventId}/queue:
+  /events/{id}/queue:
     get:
       operationId: getQueue
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1205,13 +1205,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/queue/decide:
+  /events/{id}/queue/decide:
     post:
       operationId: decideQueue
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1238,13 +1238,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/QueueDecision'
-  /events/{eventId}/clusters:
+  /events/{id}/clusters:
     get:
       operationId: listClusters
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1263,13 +1263,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /events/{eventId}/clusters/{cid}:
+  /events/{id}/clusters/{cid}:
     patch:
       operationId: controlCluster
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1300,13 +1300,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ClusterControl'
-  /events/{eventId}/constraints:
+  /events/{id}/constraints:
     put:
       operationId: replaceConstraints
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1337,13 +1337,13 @@ paths:
               type: array
               items:
                 $ref: '#/components/schemas/Constraint'
-  /events/{eventId}/plans/resolve:
+  /events/{id}/plans/resolve:
     post:
       operationId: resolvePlan
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1370,13 +1370,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ResolvePlan'
-  /events/{eventId}/plan/move:
+  /events/{id}/plan/move:
     post:
       operationId: movePlan
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1403,13 +1403,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MovePlan'
-  /events/{eventId}/publish:
+  /events/{id}/publish:
     post:
       operationId: publishPlan
       security:
       - bearerAuth: []
       parameters:
-      - name: eventId
+      - name: id
         in: path
         required: true
         schema:
@@ -1440,7 +1440,7 @@ components:
       name: X-Guest-Token
   parameters:
     EventId:
-      name: eventId
+      name: id
       in: path
       required: true
       description: Opaque event ID.
@@ -1701,11 +1701,6 @@ components:
       required:
       - expectedGuests
       - defaultSeatsPerTable
-      - bufferSeats
-      - sponsorLimit
-      - maxClusterSize
-      - deadline
-      - phase
       properties:
         expectedGuests:
           type:

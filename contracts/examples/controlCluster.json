@@ -1,10 +1,10 @@
 {
   "method": "PATCH",
-  "path": "/events/{eventId}/clusters/{cid}",
+  "path": "/events/{id}/clusters/{cid}",
   "status": 200,
   "pathParameters": {
-    "eventId": "e_abc123",
-    "cid": "c_000000000001"
+    "cid": "c_000000000001",
+    "id": "e_abc123"
   },
   "request": {},
   "response": {

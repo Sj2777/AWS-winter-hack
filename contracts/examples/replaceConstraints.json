@@ -1,9 +1,9 @@
 {
   "method": "PUT",
-  "path": "/events/{eventId}/constraints",
+  "path": "/events/{id}/constraints",
   "status": 200,
   "pathParameters": {
-    "eventId": "e_abc123"
+    "id": "e_abc123"
   },
   "request": [
     {

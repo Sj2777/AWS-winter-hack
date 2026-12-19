@@ -1,9 +1,9 @@
 {
   "method": "POST",
-  "path": "/events/{eventId}/plan/move",
+  "path": "/events/{id}/plan/move",
   "status": 200,
   "pathParameters": {
-    "eventId": "e_abc123"
+    "id": "e_abc123"
   },
   "request": {
     "guestId": "g_000000000001",

@@ -39,13 +39,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}": {
+    "/events/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -61,13 +61,13 @@ export interface paths {
         patch: operations["updateEvent"];
         trace?: never;
     };
-    "/events/{eventId}/setup": {
+    "/events/{id}/setup": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -81,13 +81,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/guests": {
+    "/events/{id}/guests": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -104,13 +104,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/guests/import-preview": {
+    "/events/{id}/guests/import-preview": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -124,13 +124,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/blueprint/upload": {
+    "/events/{id}/blueprint/upload": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -144,13 +144,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/blueprint": {
+    "/events/{id}/blueprint": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -166,13 +166,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/readiness": {
+    "/events/{id}/readiness": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -186,13 +186,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/plans": {
+    "/events/{id}/plans": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -206,13 +206,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/plans/latest": {
+    "/events/{id}/plans/latest": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -226,13 +226,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/debug/problem": {
+    "/events/{id}/debug/problem": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -506,7 +506,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/phase": {
+    "/events/{id}/phase": {
         parameters: {
             query?: never;
             header?: never;
@@ -522,7 +522,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/guests/import": {
+    "/events/{id}/guests/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -538,7 +538,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/guests/{guestId}": {
+    "/events/{id}/guests/{guestId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -554,7 +554,7 @@ export interface paths {
         patch: operations["updateGuest"];
         trace?: never;
     };
-    "/events/{eventId}/responses": {
+    "/events/{id}/responses": {
         parameters: {
             query?: never;
             header?: never;
@@ -570,7 +570,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/disputes": {
+    "/events/{id}/disputes": {
         parameters: {
             query?: never;
             header?: never;
@@ -586,7 +586,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/disputes/{did}/resolve": {
+    "/events/{id}/disputes/{did}/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -602,7 +602,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/queue": {
+    "/events/{id}/queue": {
         parameters: {
             query?: never;
             header?: never;
@@ -618,7 +618,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/queue/decide": {
+    "/events/{id}/queue/decide": {
         parameters: {
             query?: never;
             header?: never;
@@ -634,7 +634,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/clusters": {
+    "/events/{id}/clusters": {
         parameters: {
             query?: never;
             header?: never;
@@ -650,7 +650,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/clusters/{cid}": {
+    "/events/{id}/clusters/{cid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -666,7 +666,7 @@ export interface paths {
         patch: operations["controlCluster"];
         trace?: never;
     };
-    "/events/{eventId}/constraints": {
+    "/events/{id}/constraints": {
         parameters: {
             query?: never;
             header?: never;
@@ -682,7 +682,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/plans/resolve": {
+    "/events/{id}/plans/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -698,7 +698,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/plan/move": {
+    "/events/{id}/plan/move": {
         parameters: {
             query?: never;
             header?: never;
@@ -714,7 +714,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{eventId}/publish": {
+    "/events/{id}/publish": {
         parameters: {
             query?: never;
             header?: never;
@@ -783,11 +783,11 @@ export interface components {
         Settings: {
             expectedGuests: number | null;
             defaultSeatsPerTable: number;
-            bufferSeats: number;
-            sponsorLimit: number;
-            maxClusterSize: number;
-            deadline: string | null;
-            phase: components["schemas"]["Phase"];
+            bufferSeats?: number;
+            sponsorLimit?: number;
+            maxClusterSize?: number;
+            deadline?: string | null;
+            phase?: components["schemas"]["Phase"];
         };
         Blueprint: {
             key: string;
@@ -1490,7 +1490,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1515,7 +1515,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1538,7 +1538,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1571,7 +1571,7 @@ export interface operations {
             };
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1602,7 +1602,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -1630,7 +1630,7 @@ export interface operations {
             };
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1661,7 +1661,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -1692,7 +1692,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1723,7 +1723,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1754,7 +1754,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1779,7 +1779,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1809,7 +1809,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1832,7 +1832,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1857,7 +1857,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1883,7 +1883,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1908,7 +1908,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                eventId: components["parameters"]["EventId"];
+                id: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -2403,7 +2403,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2433,7 +2433,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2463,7 +2463,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
                 guestId: components["schemas"]["GuestId"];
             };
             cookie?: never;
@@ -2487,7 +2487,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
                 guestId: components["schemas"]["GuestId"];
             };
             cookie?: never;
@@ -2518,7 +2518,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2542,7 +2542,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2566,7 +2566,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
                 did: string;
             };
             cookie?: never;
@@ -2597,7 +2597,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2621,7 +2621,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2651,7 +2651,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2675,7 +2675,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
                 cid: string;
             };
             cookie?: never;
@@ -2706,7 +2706,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2736,7 +2736,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2766,7 +2766,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
@@ -2796,7 +2796,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
+                id: string;
             };
             cookie?: never;
         };
