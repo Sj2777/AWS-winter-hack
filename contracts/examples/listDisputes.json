@@ -1,0 +1,21 @@
+{
+  "method": "GET",
+  "path": "/events/{eventId}/disputes",
+  "status": 200,
+  "pathParameters": {
+    "eventId": "e_abc123"
+  },
+  "response": [
+    {
+      "id": "d_000000000001",
+      "guestId": "g_000000000001",
+      "claimantPhone": "+919876543210",
+      "note": "",
+      "status": "open",
+      "resolution": null,
+      "createdAt": "2027-01-10T18:00:00+05:30",
+      "resolvedAt": null,
+      "incumbentPhone": "+919812345678"
+    }
+  ]
+}

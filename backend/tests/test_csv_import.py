@@ -309,7 +309,7 @@ def test_import_preview_sample_event_4_and_extended_with_title_rows() -> None:
     d_s4 = r_s4.json()
     _validate_openapi_schema("ImportPreviewResponse", d_s4)
     assert d_s4["errors"] == []
-    assert len(d_s4["families"]) == 13
+    assert len(d_s4["families"]) == 250
     assert sum(len(f["members"]) for f in d_s4["families"]) == 250
     assert all(len(f["members"]) <= 30 for f in d_s4["families"])
 
@@ -330,8 +330,8 @@ def test_import_preview_sample_event_4_and_extended_with_title_rows() -> None:
     d_ext = r_ext.json()
     _validate_openapi_schema("ImportPreviewResponse", d_ext)
     assert d_ext["errors"] == []
-    assert len(d_ext["families"]) == 1
-    assert d_ext["families"][0]["name"] == "Bride · Core"
-    assert [m["age"] for m in d_ext["families"][0]["members"]] == [70, 40]
-    assert [m["uncertain"] for m in d_ext["families"][0]["members"]] == [False, True]
-    assert [m["wheelchair"] for m in d_ext["families"][0]["members"]] == [False, True]
+    members = [m for family in d_ext["families"] for m in family["members"]]
+    assert [m["name"] for m in members] == ["Ramesh Sharma", "Anita Sharma"]
+    assert [m["age"] for m in members] == [70, 40]
+    assert [m["uncertain"] for m in members] == [False, True]
+    assert [m["wheelchair"] for m in members] == [False, True]

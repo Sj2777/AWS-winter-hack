@@ -479,7 +479,7 @@ class DynamoDBEventRepository:
             raise
         return True
 
-    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+    def save_plan(self, event_id: str, plan: Plan) -> None:
         owner_id = self._get_owner_id(event_id)
         if owner_id is None:
             raise NotFoundError("Event not found.")
@@ -502,7 +502,6 @@ class DynamoDBEventRepository:
             TableName=self._table_name,
             Item=_serialize_item(item),
         )
-        return plan
 
     def get_latest_plan(self, event_id: str) -> Plan | None:
         resp = self._client.get_item(

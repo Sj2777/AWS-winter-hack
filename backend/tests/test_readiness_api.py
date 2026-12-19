@@ -208,8 +208,7 @@ def test_all_warning_and_info_issues_fire_literally_without_guest_names() -> Non
     assert [(i.code, i.severity) for i in r.issues] == [
         ("expected_guests_mismatch", "warning"),
         ("no_accessible_tables", "warning"),
-        ("no_warm_tables", "warning"),
-        ("few_warm_seats", "info"),
+        ("no_warm_tables", "info"),
     ]
     assert r.ready is True
     for issue in r.issues:

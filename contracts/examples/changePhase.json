@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/events/{eventId}/phase",
+  "status": 200,
+  "pathParameters": {
+    "eventId": "e_abc123"
+  },
+  "request": {
+    "action": "open"
+  },
+  "response": {
+    "phase": "collecting",
+    "settings": {
+      "expectedGuests": 250,
+      "defaultSeatsPerTable": 10,
+      "bufferSeats": 10,
+      "sponsorLimit": 2,
+      "maxClusterSize": 12,
+      "deadline": "2027-01-10T18:00:00+05:30",
+      "phase": "collecting"
+    }
+  }
+}

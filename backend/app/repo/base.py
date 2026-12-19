@@ -6,7 +6,7 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.domain.models import Blueprint, Event, EventSummary, Plan
+from app.domain.models import Blueprint, Cluster, Dispute, Event, EventSummary, Guest, Invite, Plan
 
 
 class _UnsetType:
@@ -14,6 +14,14 @@ class _UnsetType:
 
 
 UNSET = _UnsetType()
+
+
+class ConditionFailed(Exception):
+    """A conditional repository write did not match the stored item."""
+
+
+class NotFound(Exception):
+    """A requested repository item does not exist."""
 
 
 @dataclass(frozen=True)
@@ -73,10 +81,65 @@ class EventRepository(Protocol):
         """Delete an event by event_id. Returns True if deleted, False if absent."""
         ...
 
-    def save_plan(self, event_id: str, plan: Plan) -> Plan:
+    def save_plan(self, event_id: str, plan: Plan) -> None:
         """Persist the latest generated seating plan for event_id."""
         ...
 
     def get_latest_plan(self, event_id: str) -> Plan | None:
         """Return the latest persisted seating plan for event_id, or None."""
         ...
+
+    def put_guests(self, event_id: str, guests: list[Guest]) -> None: ...
+
+    def get_guest(self, event_id: str, guest_id: str) -> Guest | None: ...
+
+    def list_guests(self, event_id: str) -> list[Guest]: ...
+
+    def update_guest(
+        self, event_id: str, guest_id: str, patch: dict, *, expect: dict | None = None
+    ) -> Guest: ...
+
+    def delete_guest(self, event_id: str, guest_id: str) -> None: ...
+
+    def get_cluster(self, event_id: str, cluster_id: str) -> Cluster | None: ...
+
+    def list_clusters(self, event_id: str) -> list[Cluster]: ...
+
+    def create_cluster(
+        self, event_id: str, cluster: Cluster, owner_id: str, add_guest_ids: list[str]
+    ) -> Cluster: ...
+
+    def update_cluster(
+        self, event_id: str, cluster_id: str, patch: dict, *, expected_version: int
+    ) -> Cluster: ...
+
+    def join_cluster(self, event_id: str, guest_id: str, cluster_id: str) -> Cluster: ...
+
+    def leave_cluster(self, event_id: str, guest_id: str) -> None: ...
+
+    def delete_cluster(self, event_id: str, cluster_id: str) -> None: ...
+
+    def put_invite(self, event_id: str, invite: Invite) -> None: ...
+
+    def get_invite(self, event_id: str, invite_id: str) -> Invite | None: ...
+
+    def list_invites(
+        self,
+        event_id: str,
+        *,
+        guest_id: str | None = None,
+        cluster_id: str | None = None,
+        status: str | None = None,
+    ) -> list[Invite]: ...
+
+    def update_invite(self, event_id: str, invite_id: str, patch: dict) -> Invite: ...
+
+    def put_dispute(self, event_id: str, d: Dispute) -> None: ...
+
+    def list_disputes(self, event_id: str, status: str | None = None) -> list[Dispute]: ...
+
+    def update_dispute(self, event_id: str, dispute_id: str, patch: dict) -> Dispute: ...
+
+    def save_published_plan(self, event_id: str, plan: Plan) -> None: ...
+
+    def get_published_plan(self, event_id: str) -> Plan | None: ...

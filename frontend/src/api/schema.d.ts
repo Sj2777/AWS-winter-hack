@@ -39,13 +39,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}": {
+    "/events/{eventId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -61,13 +61,13 @@ export interface paths {
         patch: operations["updateEvent"];
         trace?: never;
     };
-    "/events/{id}/setup": {
+    "/events/{eventId}/setup": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -81,33 +81,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/guests": {
+    "/events/{eventId}/guests": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
-        get?: never;
-        /** save Step 2; bumps revision; returns event */
+        get: operations["listGuests"];
+        /**
+         * save Step 2; bumps revision; returns event
+         * @deprecated
+         */
         put: operations["saveGuests"];
-        post?: never;
+        post: operations["createGuest"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/guests/import-preview": {
+    "/events/{eventId}/guests/import-preview": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -121,13 +124,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/blueprint/upload": {
+    "/events/{eventId}/blueprint/upload": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -141,13 +144,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/blueprint": {
+    "/events/{eventId}/blueprint": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -163,13 +166,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/readiness": {
+    "/events/{eventId}/readiness": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -183,22 +186,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/plans": {
+    "/events/{eventId}/plans": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /**
-         * Phase 1: 501 plan_generation_unavailable
-         * @description Plan generation is unavailable in Phase 1 and returns 501 plan_generation_unavailable.
-         */
+        /** Generate a plan when frozen or planned */
         post: operations["generatePlan"];
         delete?: never;
         options?: never;
@@ -206,20 +206,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/plans/latest": {
+    "/events/{eventId}/plans/latest": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
-        /**
-         * Phase 1: { "plan": null }
-         * @description In Phase 1 this endpoint always returns {plan:null}.
-         */
+        /** Latest plan and staleness */
         get: operations["getLatestPlan"];
         put?: never;
         post?: never;
@@ -229,23 +226,504 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/events/{id}/debug/problem": {
+    "/events/{eventId}/debug/problem": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
         /**
          * solver input JSON; only when DEBUG_ROUTES=true
+         * @deprecated
          * @description This route exists only when DEBUG_ROUTES=true.
          */
         get: operations["getProblemDebug"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublicOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/guests/{guestId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claimGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/guests/{guestId}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["loginGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/guests/{guestId}/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["raiseDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGuestMe"];
+        put: operations["editGuestMe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createGuestCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/clusters/{cid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["editGuestCluster"];
+        trace?: never;
+    };
+    "/public/events/{eventId}/clusters/{cid}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addClusterMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/clusters/{cid}/members/{guestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeClusterMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/clusters/{cid}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["leaveCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/invites/{iid}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/invites/{iid}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/invites/{iid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["cancelInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/walkins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createWalkin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/plusones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createPlusOne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/events/{eventId}/seat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGuestSeat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/phase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePhase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/guests/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importGuests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/guests/{guestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteGuest"];
+        options?: never;
+        head?: never;
+        patch: operations["updateGuest"];
+        trace?: never;
+    };
+    "/events/{eventId}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getResponses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/disputes/{did}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/queue/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/clusters/{cid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["controlCluster"];
+        trace?: never;
+    };
+    "/events/{eventId}/constraints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["replaceConstraints"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/plans/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolvePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/plan/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["movePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publishPlan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -288,8 +766,8 @@ export interface components {
         Constraint: {
             id: components["schemas"]["ConstraintId"];
             /** @enum {string} */
-            type: "keep_apart" | "dispute";
-            memberIds: components["schemas"]["MemberId"][];
+            type: "keep_apart" | "feud";
+            memberIds: (components["schemas"]["GuestId"] | components["schemas"]["MemberId"])[];
         };
         Position: {
             x: number;
@@ -299,12 +777,17 @@ export interface components {
             id: components["schemas"]["TableId"];
             label: string;
             seats: number;
-            tags: ("warm" | "accessible")[];
+            tags: string[];
             position?: components["schemas"]["Position"];
         };
         Settings: {
             expectedGuests: number | null;
             defaultSeatsPerTable: number;
+            bufferSeats: number;
+            sponsorLimit: number;
+            maxClusterSize: number;
+            deadline: string | null;
+            phase: components["schemas"]["Phase"];
         };
         Blueprint: {
             key: string;
@@ -426,18 +909,21 @@ export interface components {
             basedOnRevision: number;
             stale: boolean;
             assignments: {
-                memberId: components["schemas"]["MemberId"];
+                memberId: components["schemas"]["GuestId"] | components["schemas"]["MemberId"];
                 tableId: components["schemas"]["TableId"];
                 tentative: boolean;
             }[];
-            unseated: components["schemas"]["MemberId"][];
-            unseatedReasons?: Record<string, string>;
+            unseated: (components["schemas"]["GuestId"] | components["schemas"]["MemberId"])[];
             stats: {
                 /** @enum {string} */
                 status: "optimal" | "feasible" | "infeasible" | "timeout";
                 objective: number;
                 solveMs: number;
                 notes: string;
+                clusterSplits?: string[];
+            };
+            unseatedReasons?: {
+                [key: string]: string;
             };
         };
         LatestPlanResponse: {
@@ -446,11 +932,356 @@ export interface components {
         ProblemTable: {
             id: components["schemas"]["TableId"];
             seats: number;
-            tags: ("warm" | "accessible")[];
+            tags: string[];
             position?: components["schemas"]["Position"];
         };
-        /** @description Members per event <= 1000. */
         ProblemInput: {
+            eventId: components["schemas"]["EventId"];
+            revision: number;
+            version: number;
+            settings: {
+                seniorAge: number;
+                bufferSeats: number;
+            };
+            params: {
+                timeLimitSec: number;
+                seed: number;
+            };
+            tables: {
+                id: components["schemas"]["TableId"];
+                label: string;
+                seats: number;
+                tags: string[];
+                position?: components["schemas"]["Position"] | null;
+            }[];
+            guests: {
+                id: components["schemas"]["GuestId"];
+                name: string;
+                age: number;
+                /** @enum {string} */
+                priority: "normal" | "low";
+                familySide: ("bride" | "groom") | null;
+                vipTier: number;
+                wheelchair: boolean;
+            }[];
+            clusters: {
+                id: string;
+                memberIds: components["schemas"]["GuestId"][];
+                needs: components["schemas"]["ClusterNeeds"];
+                pinnedTableId: components["schemas"]["TableId"] | null;
+                closed: boolean;
+            }[];
+            constraints: components["schemas"]["Constraint"][];
+            pinnedAssignments?: {
+                guestId: components["schemas"]["GuestId"];
+                tableId: components["schemas"]["TableId"];
+            }[];
+        };
+        /** @description Code-specific details, including fields, currentRevision or guestId. */
+        ErrorDetails: {
+            [key: string]: unknown;
+        };
+        ErrorResponse: {
+            error: {
+                /** @enum {string} */
+                code: "unauthorized" | "not_found" | "validation_error" | "revision_conflict" | "limit_exceeded" | "payload_too_large" | "precondition_required" | "plan_generation_unavailable" | "phase_closed" | "phase_published" | "already_claimed" | "not_claimed" | "invalid_pin" | "pin_locked" | "guest_token_required" | "already_in_cluster" | "member_of_other_cluster" | "cluster_full" | "cluster_closed" | "not_cluster_owner" | "not_cluster_member" | "not_invitee" | "name_on_list" | "sponsor_limit_reached" | "not_published" | "forbidden" | "over_capacity" | "conflict" | "internal_error";
+                message: string;
+                details: components["schemas"]["ErrorDetails"];
+            };
+        };
+        GuestId: string;
+        /** @enum {string} */
+        Phase: "draft" | "collecting" | "frozen" | "planned" | "published";
+        ClusterNeeds: {
+            wheelchair: boolean;
+            elders: boolean;
+            kids: boolean;
+        };
+        DirectoryEntry: {
+            guestId: components["schemas"]["GuestId"];
+            name: string;
+            age: number;
+            claimed: boolean;
+        };
+        Guest: {
+            id: components["schemas"]["GuestId"];
+            name: string;
+            age: number;
+            /** @enum {string} */
+            source: "csv" | "walkin" | "plusone";
+            /** @enum {string} */
+            status: "invited" | "pending" | "approved" | "rejected";
+            familySide: ("bride" | "groom") | null;
+            vipTier: number;
+            wheelchair: boolean;
+            note: string;
+            wantsToSitWith: components["schemas"]["GuestId"][];
+            claimedAt: string | null;
+            clusterId: string | null;
+            clusterJoinedAt: string | null;
+            sponsorId: components["schemas"]["GuestId"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OrganiserGuest: {
+            id: components["schemas"]["GuestId"];
+            name: string;
+            age: number;
+            /** @enum {string} */
+            source: "csv" | "walkin" | "plusone";
+            /** @enum {string} */
+            status: "invited" | "pending" | "approved" | "rejected";
+            familySide: ("bride" | "groom") | null;
+            vipTier: number;
+            wheelchair: boolean;
+            note: string;
+            wantsToSitWith: components["schemas"]["GuestId"][];
+            claimedAt: string | null;
+            clusterId: string | null;
+            clusterJoinedAt: string | null;
+            sponsorId: components["schemas"]["GuestId"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            phone: string | null;
+        };
+        Cluster: {
+            id: string;
+            name: string;
+            ownerId: components["schemas"]["GuestId"];
+            needs: components["schemas"]["ClusterNeeds"];
+            closed: boolean;
+            pinnedTableId: components["schemas"]["TableId"] | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClusterWithMembers: {
+            id: string;
+            name: string;
+            ownerId: components["schemas"]["GuestId"];
+            needs: components["schemas"]["ClusterNeeds"];
+            closed: boolean;
+            pinnedTableId: components["schemas"]["TableId"] | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            members: {
+                id: components["schemas"]["GuestId"];
+                name: string;
+                age: number;
+                wheelchair: boolean;
+                claimed: boolean;
+            }[];
+        };
+        Invite: {
+            id: string;
+            clusterId: string;
+            inviterId: components["schemas"]["GuestId"];
+            inviteeId: components["schemas"]["GuestId"];
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+            respondedAt: string | null;
+        };
+        Dispute: {
+            id: string;
+            guestId: components["schemas"]["GuestId"];
+            claimantPhone: string;
+            note: string;
+            /** @enum {string} */
+            status: "open" | "resolved";
+            resolution: ("incumbent" | "claimant") | null;
+            /** Format: date-time */
+            createdAt: string;
+            resolvedAt: string | null;
+        };
+        OrganiserDispute: {
+            id: string;
+            guestId: components["schemas"]["GuestId"];
+            claimantPhone: string;
+            note: string;
+            /** @enum {string} */
+            status: "open" | "resolved";
+            resolution: ("incumbent" | "claimant") | null;
+            /** Format: date-time */
+            createdAt: string;
+            resolvedAt: string | null;
+            incumbentPhone: string | null;
+        };
+        PublicOverview: {
+            eventId: components["schemas"]["EventId"];
+            eventName: string;
+            eventDate: string | null;
+            phase: components["schemas"]["Phase"];
+            deadline: string | null;
+            sponsorLimit: number;
+            maxClusterSize: number;
+            blueprintUrl: string | null;
+            tables: components["schemas"]["Table"][];
+            directory: components["schemas"]["DirectoryEntry"][];
+        };
+        ClaimRequest: {
+            phone: string;
+            wheelchair?: boolean;
+            note?: string;
+            wantsToSitWith?: components["schemas"]["GuestId"][];
+        };
+        ClaimResponse: {
+            guestToken: string;
+            pin: string;
+        };
+        LoginRequest: {
+            pin: string;
+        };
+        LoginResponse: {
+            guestToken: string;
+        };
+        DisputeRequest: {
+            phone: string;
+            note?: string;
+        };
+        DisputeCreated: {
+            id: string;
+            /** @enum {string} */
+            status: "open";
+        };
+        GuestMe: {
+            guest: components["schemas"]["Guest"];
+            cluster: components["schemas"]["ClusterWithMembers"] | null;
+            incomingInvites: components["schemas"]["Invite"][];
+            outgoingInvites: components["schemas"]["Invite"][];
+        };
+        GuestEdit: {
+            phone?: string;
+            wheelchair?: boolean;
+            note?: string;
+            wantsToSitWith?: components["schemas"]["GuestId"][];
+        };
+        ClusterCreate: {
+            name?: string;
+            addGuestIds?: components["schemas"]["GuestId"][];
+        };
+        ClusterPatch: {
+            name?: string;
+            closed?: boolean;
+            needs?: components["schemas"]["ClusterNeeds"];
+        };
+        ClusterControl: {
+            closed?: boolean;
+            pinnedTableId?: components["schemas"]["TableId"] | null;
+        };
+        ClusterAdd: {
+            guestId: components["schemas"]["GuestId"];
+        };
+        ClusterAddResult: {
+            /** @enum {string} */
+            result: "added" | "invited";
+            inviteId?: string;
+        };
+        WalkinRequest: {
+            name: string;
+            age: number;
+            phone: string;
+            wheelchair?: boolean;
+            note?: string;
+            wantsToSitWith?: components["schemas"]["GuestId"][];
+        };
+        WalkinResponse: {
+            guestId: components["schemas"]["GuestId"];
+            guestToken: string;
+            pin: string;
+        };
+        PlusOneRequest: {
+            name: string;
+            age: number;
+            note?: string;
+        };
+        SeatView: {
+            /** @enum {string} */
+            status: "seated" | "unseated" | "rejected";
+            tableId?: components["schemas"]["TableId"];
+            tableLabel?: string;
+            tablemates?: {
+                name: string;
+            }[];
+        };
+        PhaseRequest: {
+            /** @enum {string} */
+            action: "open" | "freeze" | "reopen";
+            deadline?: string | null;
+        };
+        GuestImportRequest: {
+            csv: string;
+        };
+        GuestImportResult: {
+            guests: components["schemas"]["Guest"][];
+            errors: components["schemas"]["ImportIssue"][];
+            warnings: components["schemas"]["ImportIssue"][];
+        };
+        GuestCreate: {
+            name: string;
+            age: number;
+            familySide?: ("bride" | "groom") | null;
+            vipTier?: number;
+            wheelchair?: boolean;
+        };
+        GuestPatch: {
+            name?: string;
+            age?: number;
+            familySide?: ("bride" | "groom") | null;
+            vipTier?: number;
+            wheelchair?: boolean;
+        };
+        ResponsesSummary: {
+            total: number;
+            claimed: number;
+            unclaimed: number;
+            inCluster: number;
+            unclustered: number;
+            pendingQueue: number;
+            openDisputes: number;
+        };
+        ResolveDispute: {
+            /** @enum {string} */
+            winner: "incumbent" | "claimant";
+        };
+        QueueGroup: {
+            sponsorId: components["schemas"]["GuestId"] | null;
+            sponsorName: string;
+            guests: components["schemas"]["OrganiserGuest"][];
+        };
+        QueueDecision: {
+            guestIds: components["schemas"]["GuestId"][];
+            /** @enum {string} */
+            decision: "approve" | "reject";
+        };
+        QueueDecisionResult: {
+            updated: components["schemas"]["OrganiserGuest"][];
+            clusterFull: components["schemas"]["GuestId"][];
+        };
+        ResolvePlan: {
+            release?: components["schemas"]["GuestId"][];
+            pinAll?: boolean;
+        };
+        MovePlan: {
+            guestId: components["schemas"]["GuestId"];
+            tableId: components["schemas"]["TableId"];
+        };
+        MovePlanResult: {
+            plan: components["schemas"]["Plan"];
+            warnings: string[];
+        };
+        PhaseResult: {
+            phase: components["schemas"]["Phase"];
+            settings: components["schemas"]["Settings"];
+        };
+        /** @description Members per event <= 1000. */
+        LegacyProblemInput: {
             families: components["schemas"]["Family"][];
             constraints: components["schemas"]["Constraint"][];
             tables: components["schemas"]["ProblemTable"][];
@@ -460,26 +1291,6 @@ export interface components {
             params: {
                 timeLimitSec: number;
                 seed: number;
-            };
-        };
-        ErrorDetails: {
-            fields: {
-                path: string;
-                message: string;
-            }[];
-        } | {
-            limit: string;
-            max: number;
-            actual: number;
-        } | {
-            currentRevision: number;
-        } | Record<string, never>;
-        ErrorResponse: {
-            error: {
-                /** @enum {string} */
-                code: "unauthorized" | "not_found" | "validation_error" | "revision_conflict" | "limit_exceeded" | "payload_too_large" | "precondition_required" | "plan_generation_unavailable";
-                message: string;
-                details: components["schemas"]["ErrorDetails"];
             };
         };
     };
@@ -549,6 +1360,42 @@ export interface components {
         };
         /** @description Plan generation is unavailable in Phase 1. */
         PlanUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Phase, claim, membership, capacity or other domain conflict. */
+        RedesignConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Missing or invalid guest token or PIN. */
+        GuestUnauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Guest lacks permission for this action (not_cluster_owner, not_cluster_member or not_invitee). */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Too many incorrect PIN attempts (pin_locked). */
+        PinLocked: {
             headers: {
                 [name: string]: unknown;
             };
@@ -643,7 +1490,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -668,7 +1515,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -691,7 +1538,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -724,7 +1571,7 @@ export interface operations {
             };
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -750,6 +1597,30 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    listGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGuest"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     saveGuests: {
         parameters: {
             query?: never;
@@ -759,7 +1630,7 @@ export interface operations {
             };
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -785,19 +1656,49 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    createGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGuest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
     previewGuestImport: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ImportPreviewRequest"];
+                "application/json": components["schemas"]["GuestImportRequest"];
             };
         };
         responses: {
@@ -807,7 +1708,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportPreviewResponse"];
+                    "application/json": components["schemas"]["GuestImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -822,7 +1723,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -853,7 +1754,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -878,7 +1779,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -908,7 +1809,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -931,7 +1832,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -956,15 +1857,24 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Generated plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["PlanUnavailable"];
+            409: components["responses"]["RedesignConflict"];
         };
     };
     getLatestPlan: {
@@ -973,7 +1883,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -998,7 +1908,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Opaque event ID. */
-                id: components["parameters"]["EventId"];
+                eventId: components["parameters"]["EventId"];
             };
             cookie?: never;
         };
@@ -1010,11 +1920,900 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProblemInput"];
+                    "application/json": components["schemas"]["LegacyProblemInput"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPublicOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOverview"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    claimGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                guestId: components["schemas"]["GuestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    loginGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                guestId: components["schemas"]["GuestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["PinLocked"];
+        };
+    };
+    raiseDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                guestId: components["schemas"]["GuestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputeCreated"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getGuestMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestMe"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    editGuestMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestEdit"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guest"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    createGuestCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterCreate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterWithMembers"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    editGuestCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterWithMembers"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    addClusterMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterAdd"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterAddResult"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    removeClusterMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                guestId: components["schemas"]["GuestId"];
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    leaveCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                iid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    rejectInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                iid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    cancelInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                iid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    createWalkin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkinRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkinResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    createPlusOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlusOneRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guest"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getGuestSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatView"];
+                };
+            };
+            401: components["responses"]["GuestUnauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    changePhase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhaseResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    importGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    deleteGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                guestId: components["schemas"]["GuestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+        };
+    };
+    updateGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                guestId: components["schemas"]["GuestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestPatch"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGuest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getResponses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponsesSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDisputes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserDispute"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resolveDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveDispute"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserDispute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueGroup"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueDecision"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueDecisionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    listClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterWithMembers"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    controlCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterControl"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterWithMembers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    replaceConstraints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Constraint"][];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Constraint"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    resolvePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolvePlan"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    movePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovePlan"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovePlanResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    publishPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RedesignConflict"];
         };
     };
 }

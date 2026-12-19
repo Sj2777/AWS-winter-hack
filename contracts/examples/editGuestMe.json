@@ -1,0 +1,29 @@
+{
+  "method": "PUT",
+  "path": "/public/events/{eventId}/me",
+  "status": 200,
+  "pathParameters": {
+    "eventId": "e_abc123"
+  },
+  "request": {},
+  "response": {
+    "id": "g_000000000001",
+    "name": "Asha",
+    "age": 1,
+    "source": "csv",
+    "status": "invited",
+    "familySide": "bride",
+    "vipTier": 1,
+    "wheelchair": false,
+    "note": "",
+    "wantsToSitWith": [
+      "g_000000000001"
+    ],
+    "claimedAt": "2027-01-10T18:00:00+05:30",
+    "clusterId": "c_000000000001",
+    "clusterJoinedAt": "2027-01-10T18:00:00+05:30",
+    "sponsorId": "g_000000000001",
+    "createdAt": "2027-01-10T18:00:00+05:30",
+    "updatedAt": "2027-01-10T18:00:00+05:30"
+  }
+}

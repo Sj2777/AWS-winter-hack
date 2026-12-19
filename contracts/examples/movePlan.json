@@ -1,0 +1,40 @@
+{
+  "method": "POST",
+  "path": "/events/{eventId}/plan/move",
+  "status": 200,
+  "pathParameters": {
+    "eventId": "e_abc123"
+  },
+  "request": {
+    "guestId": "g_000000000001",
+    "tableId": "t_abc123"
+  },
+  "response": {
+    "plan": {
+      "id": "example",
+      "eventId": "e_abc123",
+      "version": 1,
+      "basedOnRevision": 1,
+      "stale": false,
+      "assignments": [
+        {
+          "memberId": "g_000000000001",
+          "tableId": "t_abc123",
+          "tentative": false
+        }
+      ],
+      "unseated": [
+        "g_000000000001"
+      ],
+      "stats": {
+        "status": "optimal",
+        "objective": 0,
+        "solveMs": 1,
+        "notes": "example"
+      }
+    },
+    "warnings": [
+      "example"
+    ]
+  }
+}

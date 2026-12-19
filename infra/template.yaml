@@ -167,6 +167,7 @@ Resources:
             - Authorization
             - Content-Type
             - If-Match
+            - X-Guest-Token
           MaxAge: 3600
 
 Outputs:

@@ -98,7 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_origins=["http://localhost:5173"],
             allow_credentials=False,
             allow_methods=["*"],
-            allow_headers=["*"],
+            allow_headers=["*", "X-Guest-Token"],
         )
     application.add_middleware(
         RequestLoggingMiddleware,
