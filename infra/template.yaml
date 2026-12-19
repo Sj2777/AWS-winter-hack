@@ -20,6 +20,11 @@ Parameters:
     Type: CommaDelimitedList
     Default: "http://localhost:5173"
     Description: Allowed OAuth logout URLs for the Cognito app client.
+  GuestTokenSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Secret used to sign guest session tokens.
 
 Conditions:
   HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
@@ -153,6 +158,7 @@ Resources:
           BLUEPRINTS_BUCKET: !Ref BlueprintsBucket
           COGNITO_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
           COGNITO_CLIENT_ID: !Ref UserPoolClient
+          GUEST_TOKEN_SECRET: !Ref GuestTokenSecret
       FunctionUrlConfig:
         AuthType: NONE
         Cors:

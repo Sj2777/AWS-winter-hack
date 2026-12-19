@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.blueprint import router as blueprint_router
 from app.api.debug import router as debug_router
+from app.api.disputes import router as disputes_router
 from app.api.events import router as events_router
+from app.api.guest_clusters import router as guest_clusters_router
 from app.api.guests import router as guests_router
 from app.api.health import router as health_router
 from app.api.plans import router as plans_router
@@ -18,6 +18,7 @@ from app.api.readiness import router as readiness_router
 from app.api.setup import router as setup_router
 from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings, get_settings
+from app.domain.services.seed_redesign import seed_redesign_demo_event
 from app.domain.services.seed_sample4 import seed_sample_event_4
 from app.errors import register_exception_handlers
 from app.logging import RequestLoggingMiddleware, configure_logging
@@ -25,7 +26,7 @@ from app.middleware import RequestSizeLimitMiddleware
 from app.plans import OrToolsCpSatPlanGenerator
 from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
-from app.repo.local_csv import LocalCsvEventRepository
+from app.storage.guest_csv import S3GuestCsvStorage
 from app.storage.memory import InMemoryBlueprintStorage
 from app.storage.s3 import S3BlueprintStorage
 
@@ -42,8 +43,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.event_repo = (
         DynamoDBEventRepository(resolved_settings.table_name)
         if resolved_settings.table_name
-        else LocalCsvEventRepository(Path(__file__).resolve().parents[2] / "data" / "local_events")
-        if resolved_settings.env == "local" and resolved_settings.auth_mode == "dev"
         else InMemoryEventRepository()
     )
     application.state.blueprint_storage = (
@@ -51,12 +50,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if resolved_settings.blueprints_bucket
         else InMemoryBlueprintStorage()
     )
+    application.state.guest_csv_storage = (
+        S3GuestCsvStorage(resolved_settings.blueprints_bucket)
+        if resolved_settings.blueprints_bucket
+        else None
+    )
     application.state.plan_generator = OrToolsCpSatPlanGenerator()
     if (
         resolved_settings.env == "local"
         and resolved_settings.auth_mode == "dev"
         and not resolved_settings.table_name
     ):
+        seed_redesign_demo_event(application.state.event_repo)
         seed_sample_event_4(
             application.state.event_repo,
             application.state.plan_generator,
@@ -79,10 +84,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(events_router, prefix="/api/v1")
     application.include_router(setup_router, prefix="/api/v1")
     application.include_router(guests_router, prefix="/api/v1")
+    application.include_router(disputes_router, prefix="/api/v1")
     application.include_router(blueprint_router, prefix="/api/v1")
     application.include_router(readiness_router, prefix="/api/v1")
     application.include_router(plans_router, prefix="/api/v1")
     application.include_router(public_router, prefix="/api/v1")
+    application.include_router(guest_clusters_router, prefix="/api/v1")
     if resolved_settings.debug_routes:
         application.include_router(debug_router, prefix="/api/v1")
 
@@ -98,7 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_origins=["http://localhost:5173"],
             allow_credentials=False,
             allow_methods=["*"],
-            allow_headers=["*", "X-Guest-Token"],
+            allow_headers=["*"],
         )
     application.add_middleware(
         RequestLoggingMiddleware,

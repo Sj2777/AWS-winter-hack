@@ -18,5 +18,9 @@ def isolate_local_event_storage(monkeypatch):
     from app.repo.memory import InMemoryEventRepository
 
     monkeypatch.setattr(
-        main, "LocalCsvEventRepository", lambda _directory: InMemoryEventRepository()
+        main,
+        "LocalCsvEventRepository",
+        lambda _directory: InMemoryEventRepository(),
+        raising=False,
     )
+

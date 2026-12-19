@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import pytest
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
+
+
+@pytest.fixture(autouse=True)
+def disable_seed(monkeypatch):
+    monkeypatch.setattr("app.main.seed_redesign_demo_event", lambda *args: None)
+    monkeypatch.setattr("app.main.seed_sample_event_4", lambda *args: None)
 
 
 def _make_dev_client() -> TestClient:

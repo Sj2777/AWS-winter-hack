@@ -4,23 +4,36 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import boto3
 import pytest
+from app.config import Settings as AppSettings
 from app.domain.models import (
     Blueprint,
+    Cluster,
+    ClusterNeeds,
     Constraint,
+    Dispute,
     Event,
     Family,
+    Guest,
+    Invite,
     Member,
+    Phase,
+    Plan,
+    PlanStats,
     Position,
     Settings,
     Table,
 )
+from app.domain.services.seed_redesign import DEMO_CLUSTER_ID, DEMO_EVENT_ID
 from app.errors import LimitExceededError, NotFoundError, RevisionConflictError
-from app.repo.base import EventRepository
+from app.main import create_app
+from app.repo.base import ConditionFailed, EventRepository
 from app.repo.dynamodb import DynamoDBEventRepository
 from app.repo.memory import InMemoryEventRepository
 from moto import mock_aws
@@ -282,7 +295,18 @@ def test_round_trip_event_full_example(repo: EventRepository) -> None:
     repo.create("user-a", ev)
     stored = repo.get(ev.id)
     assert stored is not None
-    assert stored.event.model_dump(mode="json", by_alias=True) == raw
+    expected = {
+        **raw,
+        "settings": {
+            "bufferSeats": 0,
+            "sponsorLimit": 2,
+            "maxClusterSize": 12,
+            "deadline": None,
+            "phase": "draft",
+            **raw["settings"],
+        },
+    }
+    assert stored.event.model_dump(mode="json", by_alias=True) == expected
 
 
 def test_oversize_worst_case_raises_limit_exceeded(repo: EventRepository) -> None:
@@ -410,3 +434,408 @@ def test_metadata_and_blueprint_do_not_overwrite_concurrent_save_inputs(
     assert after_detach.revision == 1
     assert len(after_detach.tables) == 1 and after_detach.tables[0].id == "t_888888"
     assert after_detach.blueprint is None
+
+
+def _make_guest(
+    guest_id: str,
+    name: str = "Guest",
+    age: int = 30,
+    *,
+    claimed_at: dt.datetime | None = None,
+    cluster_id: str | None = None,
+    cluster_joined_at: dt.datetime | None = None,
+) -> Guest:
+    now = dt.datetime(2026, 12, 20, 10, 0, 0, tzinfo=dt.UTC)
+    return Guest(
+        id=guest_id,
+        name=name,
+        age=age,
+        source="csv",
+        status="invited",
+        claimedAt=claimed_at,
+        clusterId=cluster_id,
+        clusterJoinedAt=cluster_joined_at,
+        createdAt=now,
+        updatedAt=now,
+    )
+
+
+def _make_cluster(
+    cluster_id: str,
+    owner_id: str,
+    name: str = "Sharma Family",
+    *,
+    closed: bool = False,
+    version: int = 1,
+) -> Cluster:
+    now = dt.datetime(2026, 12, 20, 10, 0, 0, tzinfo=dt.UTC)
+    return Cluster(
+        id=cluster_id,
+        name=name,
+        ownerId=owner_id,
+        needs=ClusterNeeds(wheelchair=False, elders=False, kids=False),
+        closed=closed,
+        pinnedTableId=None,
+        version=version,
+        createdAt=now,
+    )
+
+
+def _make_event_with_cap(event_id: str = "e_123456", max_cluster_size: int = 12) -> Event:
+    ev = _make_event(event_id=event_id, revision=2)
+    return ev.model_copy(
+        update={
+            "settings": ev.settings.model_copy(
+                update={"max_cluster_size": max_cluster_size, "phase": Phase.COLLECTING}
+            )
+        }
+    )
+
+
+def test_guests_crud_batching_and_revision_unchanged(repo: EventRepository) -> None:
+    ev = _make_event_with_cap()
+    repo.create("user-a", ev)
+
+    guests = [_make_guest(f"g_{i:012x}", name=f"Guest {i}") for i in range(60)]
+    repo.put_guests(ev.id, [])
+    repo.put_guests(ev.id, guests)
+
+    listed = repo.list_guests(ev.id)
+    assert len(listed) == 60
+    assert listed[0].id == "g_000000000000"
+
+    now = dt.datetime(2026, 12, 21, 10, 0, 0, tzinfo=dt.UTC)
+    claimed = repo.update_guest(
+        ev.id,
+        guests[0].id,
+        {"phone": "+919876543210", "pinHash": "h", "pinSalt": "s", "claimedAt": now},
+        expect={"claimedAt": None},
+    )
+    assert claimed.phone == "+919876543210"
+    assert claimed.claimed_at == now
+
+    with pytest.raises(ConditionFailed):
+        repo.update_guest(
+            ev.id,
+            guests[0].id,
+            {"phone": "+910000000000"},
+            expect={"claimedAt": None},
+        )
+
+    # Matching non-null expect succeeds.
+    edited = repo.update_guest(
+        ev.id,
+        guests[0].id,
+        {"wheelchair": True, "note": "Need ramp"},
+        expect={"phone": "+919876543210"},
+    )
+    assert edited.wheelchair is True
+    assert edited.note == "Need ramp"
+
+    with pytest.raises(NotFoundError):
+        repo.update_guest(ev.id, "g_missing00001", {"wheelchair": True})
+
+    repo.delete_guest(ev.id, guests[1].id)
+    assert repo.get_guest(ev.id, guests[1].id) is None
+    repo.delete_guest(ev.id, guests[1].id)  # idempotent
+
+    # Guest writes never bump event.revision.
+    stored = repo.get(ev.id)
+    assert stored is not None
+    assert stored.event.revision == 2
+
+    with pytest.raises(NotFoundError):
+        repo.put_guests("e_missing1", [_make_guest("g_000000000001")])
+
+
+def test_dynamodb_batch_write_chunks_and_retries_unprocessed() -> None:
+    with mock_aws():
+        client = boto3.client("dynamodb", region_name="ap-south-1")
+        client.create_table(
+            TableName=TABLE_NAME,
+            BillingMode="PAY_PER_REQUEST",
+            AttributeDefinitions=[
+                {"AttributeName": "PK", "AttributeType": "S"},
+                {"AttributeName": "SK", "AttributeType": "S"},
+            ],
+            KeySchema=[
+                {"AttributeName": "PK", "KeyType": "HASH"},
+                {"AttributeName": "SK", "KeyType": "RANGE"},
+            ],
+        )
+        ddb_repo = DynamoDBEventRepository(TABLE_NAME, client=client)
+        ev = _make_event_with_cap()
+        ddb_repo.create("user-a", ev)
+
+        original_batch = client.batch_write_item
+        chunk_sizes: list[int] = []
+        injected_unprocessed = False
+
+        def intercept_batch(**kwargs: object) -> dict[str, object]:
+            nonlocal injected_unprocessed
+            req_items = kwargs["RequestItems"]  # type: ignore[index]
+            batch = req_items[TABLE_NAME]
+            chunk_sizes.append(len(batch))
+            if not injected_unprocessed and len(batch) > 1:
+                injected_unprocessed = True
+                resp = original_batch(RequestItems={TABLE_NAME: batch[:-1]})
+                resp["UnprocessedItems"] = {TABLE_NAME: [batch[-1]]}
+                return resp
+            return original_batch(**kwargs)
+
+        client.batch_write_item = intercept_batch  # type: ignore[method-assign]
+        guests = [_make_guest(f"g_{i:012x}", name=f"Guest {i}") for i in range(60)]
+        ddb_repo.put_guests(ev.id, guests)
+
+        assert injected_unprocessed is True
+        assert max(chunk_sizes) <= 25
+        assert len(chunk_sizes) >= 4  # 3 chunks + 1 retry
+        assert len(ddb_repo.list_guests(ev.id)) == 60
+
+
+def test_cluster_lifecycle_ownership_transfer_and_delete_empty(repo: EventRepository) -> None:
+    ev = _make_event_with_cap(max_cluster_size=3)
+    repo.create("user-a", ev)
+
+    g1 = _make_guest("g_000000000001", "Owner")
+    g2 = _make_guest("g_000000000002", "Second")
+    g3 = _make_guest("g_000000000003", "Third")
+    g4 = _make_guest("g_000000000004", "Fourth")
+    repo.put_guests(ev.id, [g1, g2, g3, g4])
+
+    c1 = _make_cluster("c_000000000001", owner_id=g1.id, name="Alpha")
+    created = repo.create_cluster(ev.id, c1, g1.id, [g2.id])
+    assert created.owner_id == g1.id
+    assert len(repo.list_clusters(ev.id)) == 1
+
+    # Duplicate cluster ID or already-clustered guest rolls back atomically.
+    with pytest.raises(ConditionFailed):
+        repo.create_cluster(ev.id, c1, g3.id, [])
+    c2 = _make_cluster("c_000000000002", owner_id=g3.id, name="Beta")
+    with pytest.raises(ConditionFailed):
+        repo.create_cluster(ev.id, c2, g3.id, [g2.id])
+    assert repo.get_cluster(ev.id, c2.id) is None
+    assert repo.get_guest(ev.id, g3.id).cluster_id is None  # type: ignore[union-attr]
+
+    # Over cap on create is rejected.
+    with pytest.raises(ConditionFailed):
+        repo.create_cluster(
+            ev.id,
+            _make_cluster("c_000000000003", owner_id=g3.id),
+            g3.id,
+            [g4.id, "g_000000000005", "g_000000000006"],
+        )
+
+    # Join brings cluster to cap (3).
+    joined = repo.join_cluster(ev.id, g3.id, c1.id)
+    assert joined.version == 2
+    assert repo.join_cluster(ev.id, g3.id, c1.id).version == 2  # idempotent same-cluster join
+
+    # Fourth guest cannot join full cluster.
+    with pytest.raises(ConditionFailed):
+        repo.join_cluster(ev.id, g4.id, c1.id)
+
+    # Update cluster with optimistic version lock.
+    updated = repo.update_cluster(
+        ev.id,
+        c1.id,
+        {"name": "Alpha Renamed", "needs": {"wheelchair": True, "elders": False, "kids": True}},
+        expected_version=2,
+    )
+    assert updated.name == "Alpha Renamed"
+    assert updated.needs.wheelchair is True
+    assert updated.version == 3
+    with pytest.raises(ConditionFailed):
+        repo.update_cluster(ev.id, c1.id, {"name": "Stale"}, expected_version=2)
+
+    # Closing blocks new joins even when there is room after g3 leaves.
+    repo.leave_cluster(ev.id, g3.id)
+    repo.update_cluster(ev.id, c1.id, {"closed": True}, expected_version=4)
+    with pytest.raises(ConditionFailed):
+        repo.join_cluster(ev.id, g4.id, c1.id)
+
+    # Re-open and test ownership transfer to earliest remaining clusterJoinedAt (g2).
+    repo.update_cluster(ev.id, c1.id, {"closed": False}, expected_version=5)
+    repo.join_cluster(ev.id, g3.id, c1.id)
+    repo.leave_cluster(ev.id, g1.id)
+    after_owner_left = repo.get_cluster(ev.id, c1.id)
+    assert after_owner_left is not None
+    assert after_owner_left.owner_id == g2.id
+
+    # Moving g2 directly into c2 leaves c1 (transfers ownership to g3).
+    repo.create_cluster(ev.id, c2, g4.id, [])
+    repo.join_cluster(ev.id, g2.id, c2.id)
+    assert repo.get_cluster(ev.id, c1.id).owner_id == g3.id  # type: ignore[union-attr]
+
+    # Last member leaving deletes the cluster.
+    repo.leave_cluster(ev.id, g3.id)
+    assert repo.get_cluster(ev.id, c1.id) is None
+
+    # No cluster operation bumped event.revision.
+    stored = repo.get(ev.id)
+    assert stored is not None
+    assert stored.event.revision == 2
+
+    repo.delete_cluster(ev.id, c2.id)
+    assert repo.get_cluster(ev.id, c2.id) is None
+
+
+def test_invites_disputes_published_plan_and_cascade_delete(repo: EventRepository) -> None:
+    ev = _make_event_with_cap()
+    repo.create("user-a", ev)
+
+    now = dt.datetime(2026, 12, 20, 10, 0, 0, tzinfo=dt.UTC)
+    inv1 = Invite(
+        id="i_000000000001",
+        clusterId="c_000000000001",
+        inviterId="g_000000000001",
+        inviteeId="g_000000000002",
+        status="pending",
+        createdAt=now,
+    )
+    inv2 = Invite(
+        id="i_000000000002",
+        clusterId="c_000000000002",
+        inviterId="g_000000000003",
+        inviteeId="g_000000000004",
+        status="accepted",
+        createdAt=now,
+        respondedAt=now,
+    )
+    repo.put_invite(ev.id, inv1)
+    repo.put_invite(ev.id, inv2)
+    assert repo.get_invite(ev.id, inv1.id) == inv1
+    assert [i.id for i in repo.list_invites(ev.id, guest_id="g_000000000002")] == [inv1.id]
+    assert [i.id for i in repo.list_invites(ev.id, cluster_id="c_000000000002")] == [inv2.id]
+    assert [i.id for i in repo.list_invites(ev.id, status="pending")] == [inv1.id]
+
+    updated_inv = repo.update_invite(ev.id, inv1.id, {"status": "rejected", "respondedAt": now})
+    assert updated_inv.status == "rejected"
+    with pytest.raises(NotFoundError):
+        repo.update_invite(ev.id, "i_missing00001", {"status": "cancelled"})
+
+    d1 = Dispute(
+        id="d_000000000001",
+        guestId="g_000000000001",
+        claimantPhone="+919876543210",
+        note="My name",
+        createdAt=now,
+    )
+    repo.put_dispute(ev.id, d1)
+    assert [d.id for d in repo.list_disputes(ev.id, status="open")] == [d1.id]
+    resolved = repo.update_dispute(
+        ev.id,
+        d1.id,
+        {"status": "resolved", "resolution": "incumbent", "resolvedAt": now},
+    )
+    assert resolved.resolution == "incumbent"
+    assert repo.list_disputes(ev.id, status="open") == []
+    assert [d.id for d in repo.list_disputes(ev.id, status="resolved")] == [d1.id]
+
+    plan_latest = Plan(
+        id="p_latest",
+        eventId=ev.id,
+        version=1,
+        basedOnRevision=2,
+        stale=False,
+        assignments=[],
+        unseated=[],
+        stats=PlanStats(status="optimal", objective=0.0, solveMs=5, notes="latest"),
+    )
+    plan_pub = plan_latest.model_copy(update={"id": "p_published"})
+    repo.save_plan(ev.id, plan_latest)
+    repo.save_published_plan(ev.id, plan_pub)
+    assert repo.get_latest_plan(ev.id).id == "p_latest"  # type: ignore[union-attr]
+    assert repo.get_published_plan(ev.id).id == "p_published"  # type: ignore[union-attr]
+
+    # Revision untouched by invites/disputes/plans.
+    assert repo.get(ev.id).event.revision == 2  # type: ignore[union-attr]
+
+    # Cascade delete removes all child items.
+    repo.put_guests(ev.id, [_make_guest("g_000000000001")])
+    assert repo.delete(ev.id) is True
+    assert repo.list_guests(ev.id) == []
+    assert repo.list_clusters(ev.id) == []
+    assert repo.list_invites(ev.id) == []
+    assert repo.list_disputes(ev.id) == []
+    assert repo.get_latest_plan(ev.id) is None
+    assert repo.get_published_plan(ev.id) is None
+
+
+def test_concurrent_claims_exactly_one_succeeds(repo: EventRepository) -> None:
+    ev = _make_event_with_cap()
+    repo.create("user-a", ev)
+    g = _make_guest("g_000000000001", "Race Guest")
+    repo.put_guests(ev.id, [g])
+
+    barrier = threading.Barrier(2)
+    now = dt.datetime(2026, 12, 20, 12, 0, 0, tzinfo=dt.UTC)
+
+    def attempt_claim(phone: str) -> str:
+        barrier.wait()
+        try:
+            repo.update_guest(
+                ev.id,
+                g.id,
+                {"phone": phone, "claimedAt": now},
+                expect={"claimedAt": None},
+            )
+            return "won"
+        except ConditionFailed:
+            return "lost"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(attempt_claim, ["+911111111111", "+912222222222"]))
+
+    assert sorted(results) == ["lost", "won"]
+    final_guest = repo.get_guest(ev.id, g.id)
+    assert final_guest is not None
+    assert final_guest.claimed_at == now
+    assert final_guest.phone in {"+911111111111", "+912222222222"}
+
+
+def test_concurrent_joins_with_one_free_slot_admit_only_one(repo: EventRepository) -> None:
+    ev = _make_event_with_cap(max_cluster_size=2)
+    repo.create("user-a", ev)
+    owner = _make_guest("g_000000000001", "Owner")
+    racer_a = _make_guest("g_000000000002", "Racer A")
+    racer_b = _make_guest("g_000000000003", "Racer B")
+    repo.put_guests(ev.id, [owner, racer_a, racer_b])
+
+    cluster = _make_cluster("c_000000000001", owner_id=owner.id, name="TwoMax")
+    repo.create_cluster(ev.id, cluster, owner.id, [])
+
+    barrier = threading.Barrier(2)
+
+    def attempt_join(guest_id: str) -> str:
+        barrier.wait()
+        try:
+            repo.join_cluster(ev.id, guest_id, cluster.id)
+            return "won"
+        except ConditionFailed:
+            return "lost"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(attempt_join, [racer_a.id, racer_b.id]))
+
+    assert sorted(results) == ["lost", "won"]
+    members = [g for g in repo.list_guests(ev.id) if g.cluster_id == cluster.id]
+    assert len(members) == 2
+
+
+def test_local_dev_mode_uses_memory_repo_with_seeded_collecting_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.main.seed_sample_event_4", lambda *args: None)
+    app = create_app(AppSettings(env="local", auth_mode="dev"))
+    repo = app.state.event_repo
+    assert isinstance(repo, InMemoryEventRepository)
+
+    stored = repo.get(DEMO_EVENT_ID)
+    assert stored is not None
+    assert stored.event.settings.phase is Phase.COLLECTING
+    guests = repo.list_guests(DEMO_EVENT_ID)
+    clusters = repo.list_clusters(DEMO_EVENT_ID)
+    assert len(guests) == 20
+    assert len(clusters) == 1
+    assert clusters[0].id == DEMO_CLUSTER_ID
