@@ -10,7 +10,6 @@ import {
   Lock,
   LogOut,
   RotateCcw,
-  Users,
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { redesignGuestApi } from '../api/attendeeApi';
@@ -20,6 +19,7 @@ import { GuestClaimForm } from '../components/attendee/GuestClaimForm';
 import { GuestDirectorySearch } from '../components/attendee/GuestDirectorySearch';
 import { GuestPinDisplay } from '../components/attendee/GuestPinDisplay';
 import { GuestPinLogin } from '../components/attendee/GuestPinLogin';
+import { SeatingGroupManager } from '../components/attendee/SeatingGroupManager';
 import { useGuestSession } from '../hooks/useGuestSession';
 import type { DirectoryEntry, EventPhase } from '../types/redesign';
 
@@ -200,7 +200,7 @@ export function AttendeeDashboardPage() {
       );
     }
 
-    const { guest, cluster } = meQuery.data;
+    const { guest, cluster, incomingInvites, outgoingInvites } = meQuery.data;
     const isLocked = overview.phase !== 'collecting';
 
     return (
@@ -252,26 +252,25 @@ export function AttendeeDashboardPage() {
           </div>
         </div>
 
-        {/* Group summary preview (full interactive manager in RF-3) */}
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-burgundy-700" aria-hidden="true" />
-            <h2 className="text-base font-bold text-stone-900">My seating group</h2>
-          </div>
-          {cluster ? (
-            <div className="mt-3 space-y-2">
-              <p className="text-sm font-semibold text-stone-900">{cluster.name}</p>
-              <p className="text-xs text-stone-600">
-                {cluster.members.length} member(s):{' '}
-                {cluster.members.map((m) => m.name).join(', ')}
-              </p>
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-stone-600">
-              You are not in a seating group yet.
-            </p>
-          )}
-        </div>
+        <SeatingGroupManager
+          eventId={eventId}
+          token={session.token!}
+          guest={guest}
+          cluster={cluster}
+          directory={overview.directory}
+          incomingInvites={incomingInvites}
+          outgoingInvites={outgoingInvites}
+          maxClusterSize={overview.maxClusterSize}
+          maxTableSeats={overview.maxTableSeats}
+          isLocked={isLocked}
+          onRefresh={async () => {
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['redesignMe', eventId] }),
+              queryClient.invalidateQueries({ queryKey: ['redesignOverview', eventId] }),
+            ]);
+          }}
+          onAuthError={session.handleAuthError}
+        />
 
         {/* Seat status teaser (full seat view in RF-6) */}
         <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
