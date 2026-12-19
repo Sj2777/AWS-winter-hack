@@ -12,16 +12,31 @@ import {
   X,
 } from 'lucide-react';
 import { api, type Event, type Family, type Member, type Plan } from '../../api/client';
+import type { ClusterWithMembers, Guest } from '../../types/redesign';
+
+const CLUSTER_COLORS = [
+  'bg-rose-100 text-rose-900 border-rose-200',
+  'bg-sky-100 text-sky-900 border-sky-200',
+  'bg-emerald-100 text-emerald-900 border-emerald-200',
+  'bg-amber-100 text-amber-900 border-amber-200',
+  'bg-violet-100 text-violet-900 border-violet-200',
+  'bg-teal-100 text-teal-900 border-teal-200',
+];
 
 interface SeatingMapProps {
   event: Event;
   plan: Plan;
+  guests?: Guest[];
+  clusters?: ClusterWithMembers[];
+  bufferSeats?: number;
 }
 
 interface SeatedGuestInfo {
   member: Member;
   familyName: string;
   tentative: boolean;
+  clusterId?: string | null;
+  clusterName?: string | null;
 }
 
 function inferBrideGroomRelation(name: string, familyName: string): string {
@@ -75,22 +90,75 @@ function inferPeerRelationship(
   return `Other family (${peerFamily})`;
 }
 
-export function SeatingMap({ event, plan }: SeatingMapProps) {
+export function SeatingMap({
+  event,
+  plan,
+  guests,
+  clusters,
+  bufferSeats = 0,
+}: SeatingMapProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTableId, setSelectedTableId] = useState<string>(
     () => event.tables[0]?.id ?? '',
   );
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
 
+  const clusterLookup = useMemo(() => {
+    const map = new Map<string, { name: string; colorClass: string }>();
+    (clusters ?? []).forEach((c, idx) => {
+      map.set(c.id, {
+        name: c.name,
+        colorClass: CLUSTER_COLORS[idx % CLUSTER_COLORS.length]!,
+      });
+    });
+    return map;
+  }, [clusters]);
+
   const memberLookup = useMemo(() => {
-    const map = new Map<string, { member: Member; family: Family; familyName: string }>();
+    const map = new Map<
+      string,
+      {
+        member: Member;
+        family: Family;
+        familyName: string;
+        clusterId?: string | null;
+        clusterName?: string | null;
+      }
+    >();
+    if (guests) {
+      for (const g of guests) {
+        const cl = g.clusterId ? clusterLookup.get(g.clusterId) : undefined;
+        const syntheticMember: Member = {
+          id: g.id,
+          name: g.name,
+          age: g.age,
+          gender: 'other',
+          wheelchair: g.wheelchair,
+          uncertain: g.status === 'pending',
+        };
+        const syntheticFamily: Family = {
+          id: g.clusterId ?? g.id,
+          name: cl?.name ?? (g.familySide ? `${g.familySide} side` : 'Individual'),
+          members: [syntheticMember],
+        };
+        map.set(g.id, {
+          member: syntheticMember,
+          family: syntheticFamily,
+          familyName: cl?.name ?? 'Individual',
+          clusterId: g.clusterId,
+          clusterName: cl?.name ?? null,
+        });
+      }
+    }
     for (const fam of event.families) {
       for (const m of fam.members) {
-        map.set(m.id, { member: m, family: fam, familyName: fam.name });
+        if (!map.has(m.id)) {
+          map.set(m.id, { member: m, family: fam, familyName: fam.name });
+        }
       }
     }
     return map;
-  }, [event.families]);
+  }, [event.families, guests, clusterLookup]);
 
   const guestsByTable = useMemo(() => {
     const map = new Map<string, SeatedGuestInfo[]>();
@@ -105,6 +173,8 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
           member: info.member,
           familyName: info.familyName,
           tentative: a.tentative,
+          clusterId: info.clusterId,
+          clusterName: info.clusterName,
         });
       }
     }
@@ -167,6 +237,12 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
 
   const activeTable = event.tables.find((t) => t.id === activeTableId);
   const activeGuests = activeTable ? guestsByTable.get(activeTable.id) ?? [] : [];
+  const clusterSplits =
+    (plan.stats as { clusterSplits?: string[] }).clusterSplits ?? [];
+  const bufferPerTable =
+    bufferSeats > 0 && event.tables.length > 0
+      ? Math.max(1, Math.round(bufferSeats / event.tables.length))
+      : 0;
 
   return (
     <section
@@ -205,6 +281,25 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
           />
         </div>
       </div>
+
+      {clusterSplits.length > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">
+              {clusterSplits.length} group(s) split across neighbouring tables
+            </p>
+            <p className="mt-0.5 text-amber-900">
+              {clusterSplits
+                .map((cid) => clusterLookup.get(cid)?.name ?? cid)
+                .join(', ')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {plan.unseated.length > 0 && (
         <div
@@ -280,9 +375,22 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
             <div className="rounded-2xl border border-stone-200 bg-ivory p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-stone-900">{activeTable.label}</h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className="text-base font-bold text-stone-900">{activeTable.label}</h3>
+                    {activeTable.tags.includes('accessible') && (
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-900">
+                        Accessible
+                      </span>
+                    )}
+                    {activeTable.tags.includes('warm') && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                        Warm
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-stone-600">
                     {activeGuests.length} of {activeTable.seats} seats filled
+                    {bufferPerTable > 0 ? ` · ~${bufferPerTable} buffer seat(s)` : ''}
                   </p>
                 </div>
                 <Users className="h-4 w-4 text-burgundy-700" aria-hidden="true" />
@@ -294,7 +402,8 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
                 </p>
               ) : (
                 <ul className="space-y-2 max-h-96 overflow-y-auto pr-1">
-                  {activeGuests.map(({ member, familyName, tentative }) => {
+                  {activeGuests.map(({ member, familyName, tentative, clusterId, clusterName }) => {
+                    const clusterMeta = clusterId ? clusterLookup.get(clusterId) : undefined;
                     const isSearchMatch =
                       normalizedQuery.length > 0 &&
                       (member.name.toLowerCase().includes(normalizedQuery) ||
@@ -389,6 +498,15 @@ export function SeatingMap({ event, plan }: SeatingMapProps) {
                           </div>
 
                           <div className="flex flex-wrap justify-end gap-1">
+                            {clusterName && (
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  clusterMeta?.colorClass ?? 'bg-stone-100 text-stone-800 border-stone-200'
+                                }`}
+                              >
+                                {clusterName}
+                              </span>
+                            )}
                             {member.wheelchair && (
                               <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-900">
                                 Wheelchair
