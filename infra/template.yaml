@@ -159,6 +159,8 @@ Resources:
           COGNITO_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
           COGNITO_CLIENT_ID: !Ref UserPoolClient
           GUEST_TOKEN_SECRET: !Ref GuestTokenSecret
+          SOLVER_TIME_LIMIT_SEC: "15"
+          SOLVER_WORKERS: "1"
       FunctionUrlConfig:
         AuthType: NONE
         Cors:

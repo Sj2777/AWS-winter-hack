@@ -76,9 +76,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else None
     )
 
-    if resolved_settings.debug_routes:
-        application.include_router(debug_router, prefix="/api/v1")
-
     register_exception_handlers(application)
     application.include_router(health_router, prefix="/api/v1")
     application.include_router(events_router, prefix="/api/v1")
