@@ -669,12 +669,33 @@ export function createRedesignHandlers(baseUrl: string) {
         g.status = body.decision === 'approve' ? 'approved' : 'rejected';
         if (body.decision === 'approve' && g.sponsorId) {
           const sponsor = state.guests.get(g.sponsorId);
-          if (sponsor?.clusterId) {
+          if (sponsor) {
+            let cid = sponsor.clusterId;
+            if (!cid) {
+              const now = nowIso();
+              cid = redesignMockDb.createId('c');
+              state.clusters.set(cid, {
+                id: cid,
+                name: `${sponsor.name.split(' ')[0]}'s Group`,
+                ownerId: sponsor.id,
+                needs: {
+                  wheelchair: sponsor.wheelchair,
+                  elders: sponsor.age >= 60,
+                  kids: sponsor.age < 10,
+                },
+                closed: false,
+                pinnedTableId: null,
+                version: 1,
+                createdAt: now,
+              });
+              sponsor.clusterId = cid;
+              sponsor.clusterJoinedAt = now;
+            }
             const count = Array.from(state.guests.values()).filter(
-              (m) => m.clusterId === sponsor.clusterId,
+              (m) => m.clusterId === cid,
             ).length;
             if (count < state.settings.maxClusterSize) {
-              g.clusterId = sponsor.clusterId;
+              g.clusterId = cid;
               g.clusterJoinedAt = nowIso();
             } else {
               clusterFull.push(g.id);
@@ -723,6 +744,21 @@ export function createRedesignHandlers(baseUrl: string) {
         .map((cid) => redesignMockDb.buildClusterWithMembers(state, cid))
         .filter(Boolean);
       return HttpResponse.json(list);
+    }),
+
+    http.patch(api('/events/:eventId/clusters/:cid'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const cluster = state.clusters.get(String(params.cid));
+      if (!cluster) return err(404, 'not_found', 'Cluster not found.');
+      const body = (await request.json()) as { closed?: boolean; pinnedTableId?: string | null };
+      if (body.closed !== undefined) cluster.closed = body.closed;
+      if (body.pinnedTableId !== undefined) cluster.pinnedTableId = body.pinnedTableId;
+      cluster.version += 1;
+      ev.revision += 1;
+      return HttpResponse.json(redesignMockDb.buildClusterWithMembers(state, cluster.id));
     }),
 
     http.post(api('/events/:eventId/publish'), ({ params }) => {
