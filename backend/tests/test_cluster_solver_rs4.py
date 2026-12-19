@@ -110,16 +110,26 @@ def test_cluster_larger_than_total_capacity_stays_unseated() -> None:
 
 
 def test_non_adjacent_fallback_and_checker_note() -> None:
-    # t1 and t2 are far apart (dx=0.7 -> 1.05 > 0.16).
+    # Two clusters of close tables (t1/t1b on left, t2/t2b on right) keep median NN small,
+    # while t1b and t2b are full with pinned guests so c_far MUST split across far tables t1 & t2.
     prob = {
         "eventId": "e_far",
         "revision": 1,
         "version": 1,
         "settings": {"seniorAge": 60, "bufferSeats": 0},
         "params": {"timeLimitSec": 5, "seed": 1},
-        "tables": [_table("t1", 5, 0.1, 0.5), _table("t2", 5, 0.8, 0.5)],
-        "guests": [_guest(f"g_{i}") for i in range(1, 9)],
-        "clusters": [_cluster("c_far", [f"g_{i}" for i in range(1, 9)])],
+        "tables": [
+            _table("t1", 5, 0.10, 0.50),
+            _table("t1b", 2, 0.15, 0.50),
+            _table("t2", 5, 0.90, 0.50),
+            _table("t2b", 2, 0.95, 0.50),
+        ],
+        "guests": [_guest(f"g_{i}") for i in range(1, 9)] + [_guest(f"p_{i}") for i in range(1, 5)],
+        "clusters": [
+            _cluster("c_far", [f"g_{i}" for i in range(1, 9)]),
+            _cluster("c_p1", ["p_1", "p_2"], pinned_table_id="t1b"),
+            _cluster("c_p2", ["p_3", "p_4"], pinned_table_id="t2b"),
+        ],
         "constraints": [],
         "pinnedAssignments": [],
     }
@@ -135,7 +145,7 @@ def test_non_adjacent_fallback_and_checker_note() -> None:
 
     # Without the note -> FAIL with cluster_split violation
     silent = copy.deepcopy(plan)
-    silent["stats"]["notes"] = "Seated 8 guest(s) across 2 table(s)."
+    silent["stats"]["notes"] = "Seated 12 guest(s) across 4 table(s)."
     res_bad = check_plan(prob, silent)
     assert res_bad.ok is False
     assert any(v.code == "cluster_split" for v in res_bad.violations)

@@ -8,6 +8,7 @@ by_alias=True)``) matching ``redesign_plan.md`` §7.2 (ProblemInput) and §7.3
 from __future__ import annotations
 
 import math
+import statistics
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
@@ -68,24 +69,66 @@ def buffer_share(tables: list[dict[str, Any]], buffer_seats: int) -> dict[str, i
 
 
 def table_neighbors(tables: list[dict[str, Any]]) -> dict[str, set[str]]:
-    """Compute neighbouring tables from ``position: {x, y}``.
+    """Independent copy of the scale-independent neighbour rule (guarded by parity test).
 
-    Mirrors ``backend/app/plans/generator.py:_compute_table_layout``:
-    ``hypot((x1 - x2) * 1.5, y1 - y2) <= 0.16``.
+    Scale independent: 1.5 x median NN distance includes direct grid neighbours
+    and, depending on aspect, some diagonals; guarantees every table at least
+    its nearest neighbour (when >= 2 tables exist).
     """
-    ids = [str(t["id"]) for t in tables]
-    pts = [
-        (float(t["position"]["x"]), float(t["position"]["y"]))
-        for t in tables
-    ]
+    sorted_tables = sorted(tables, key=lambda t: str(t["id"]))
+    ids = [str(t["id"]) for t in sorted_tables]
+    id_set = set(ids)
     nbrs: dict[str, set[str]] = {tid: set() for tid in ids}
-    for i in range(len(tables)):
-        for j in range(i + 1, len(tables)):
-            dx = (pts[i][0] - pts[j][0]) * 1.5
-            dy = pts[i][1] - pts[j][1]
-            if math.hypot(dx, dy) <= 0.16:
+
+    if len(ids) < 2:
+        return nbrs
+
+    if any("neighbors" in t and t["neighbors"] is not None for t in sorted_tables):
+        for t in sorted_tables:
+            tid = str(t["id"])
+            for other in t.get("neighbors") or []:
+                oid = str(other)
+                if oid in id_set and oid != tid:
+                    nbrs[tid].add(oid)
+                    nbrs[oid].add(tid)
+        return nbrs
+
+    pts = [(float(t["position"]["x"]), float(t["position"]["y"])) for t in sorted_tables]
+    n = len(ids)
+    dists: dict[tuple[int, int], float] = {}
+    nearest_idx: list[int] = [0] * n
+    nn_vals: list[float] = []
+
+    for i in range(n):
+        best_j = -1
+        best_d = math.inf
+        for j in range(n):
+            if i == j:
+                continue
+            key = (i, j) if i < j else (j, i)
+            d = dists.get(key)
+            if d is None:
+                d = math.hypot((pts[i][0] - pts[j][0]) * 1.5, pts[i][1] - pts[j][1])
+                dists[key] = d
+            if d < best_d or (d == best_d and ids[j] < ids[best_j]):
+                best_d = d
+                best_j = j
+        nearest_idx[i] = best_j
+        nn_vals.append(best_d)
+
+    pos_nn = [v for v in nn_vals if v > 0.0]
+    m = statistics.median(pos_nn) if pos_nn else 0.0
+    thr = 1.5 * m + 1e-9
+
+    for i in range(n):
+        ni = nearest_idx[i]
+        nbrs[ids[i]].add(ids[ni])
+        nbrs[ids[ni]].add(ids[i])
+        for j in range(i + 1, n):
+            if dists[(i, j)] <= thr:
                 nbrs[ids[i]].add(ids[j])
                 nbrs[ids[j]].add(ids[i])
+
     return nbrs
 
 
