@@ -13,6 +13,7 @@ import yaml
 from app.config import Settings
 from app.domain.models import (
     Event,
+    Phase,
     Plan,
     PlanAssignment,
     PlanStats,
@@ -21,8 +22,8 @@ from app.domain.models import (
 from app.domain.models import Settings as EventSettings
 from app.errors import PlanGenerationUnavailableError
 from app.main import create_app
-from app.repo.memory import InMemoryEventRepository
 from app.plans import NotAvailableGenerator
+from app.repo.memory import InMemoryEventRepository
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -92,6 +93,15 @@ def test_post_and_get_latest_plans_auth_ownership_and_responses() -> None:
     headers_b = {"X-Dev-User": "user-b"}
 
     event_id = client.post("/api/v1/events", headers=headers_a, json={"name": "Plans"}).json()["id"]
+    repo = app.state.event_repo
+    stored = repo.get(event_id)
+    assert stored is not None
+    frozen = stored.event.model_copy(
+        update={
+            "settings": stored.event.settings.model_copy(update={"phase": Phase.FROZEN}),
+        }
+    )
+    repo.save_inputs(frozen, stored.event.revision)
 
     # 401 when unauthenticated
     assert client.post(f"/api/v1/events/{event_id}/plans").status_code == 401
@@ -133,7 +143,7 @@ def test_post_and_get_latest_plans_auth_ownership_and_responses() -> None:
     # Updating event inputs bumps revision -> GET /plans/latest reports stale=True
     setup_resp = client.put(
         f"/api/v1/events/{event_id}/setup",
-        headers={**headers_a, "If-Match": "0"},
+        headers={**headers_a, "If-Match": "2"},
         json={
             "settings": {"expectedGuests": 10, "defaultSeatsPerTable": 10},
             "tables": [],
