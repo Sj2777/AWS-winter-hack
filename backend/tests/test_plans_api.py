@@ -21,6 +21,7 @@ from app.domain.models import (
 from app.domain.models import Settings as EventSettings
 from app.errors import PlanGenerationUnavailableError
 from app.main import create_app
+from app.repo.memory import InMemoryEventRepository
 from app.plans import NotAvailableGenerator
 from fastapi.testclient import TestClient
 
@@ -85,6 +86,7 @@ def test_is_plan_stale_computation() -> None:
 
 def test_post_and_get_latest_plans_auth_ownership_and_responses() -> None:
     app = create_app(Settings(env="local", auth_mode="dev"))
+    app.state.event_repo = InMemoryEventRepository()
     client = TestClient(app)
     headers_a = {"X-Dev-User": "user-a"}
     headers_b = {"X-Dev-User": "user-b"}

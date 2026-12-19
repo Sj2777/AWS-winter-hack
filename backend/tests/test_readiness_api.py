@@ -14,6 +14,7 @@ from app.domain.models import Event, Family, Member, Table
 from app.domain.models import Settings as EventSettings
 from app.domain.services.readiness import compute_readiness
 from app.main import create_app
+from app.repo.memory import InMemoryEventRepository
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -218,6 +219,7 @@ def test_all_warning_and_info_issues_fire_literally_without_guest_names() -> Non
 
 def test_readiness_endpoint_auth_ownership_and_config_constants() -> None:
     app = create_app(Settings(env="local", auth_mode="dev", senior_age=65, low_buffer_pct=10))
+    app.state.event_repo = InMemoryEventRepository()
     client = TestClient(app)
     headers_a = {"X-Dev-User": "user-a"}
     headers_b = {"X-Dev-User": "user-b"}
