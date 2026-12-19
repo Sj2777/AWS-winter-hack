@@ -1,6 +1,21 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import type { components, paths } from './schema';
 import { getAppConfig } from '../config/env';
+import type {
+  ClusterWithMembers,
+  Dispute,
+  EventPhase,
+  ExtendedEventSettings,
+  FamilySide,
+  Guest,
+  MovePlanResponse,
+  PhaseAction,
+  QueueDecideResponse,
+  QueueGroup,
+  RedesignConstraint,
+  ResponsesSummary,
+} from '../types/redesign';
+import { parseRedesignErrorResponse, RedesignApiError } from './errorMapping';
 
 export type ApiSchemas = components['schemas'];
 export type Event = ApiSchemas['Event'];
@@ -302,3 +317,226 @@ export function uploadToPresignedPost(
     xhr.send(formData);
   });
 }
+
+async function organiserRequest<T>(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    body?: unknown;
+    headers?: Record<string, string>;
+  } = {},
+): Promise<T> {
+  const { method = 'GET', body, headers: extraHeaders = {} } = options;
+  const headers: Record<string, string> = { ...extraHeaders };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const token = await deps.getAccessToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${getAppConfig().apiBaseUrl}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new RedesignApiError(0, 'network_error', 'Network error. Please check your connection.');
+  }
+
+  if (response.status === 401) {
+    deps.onUnauthorized?.();
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    throw parseRedesignErrorResponse(response.status, payload);
+  }
+  return payload as T;
+}
+
+export const redesignOrganiserApi = {
+  updateSetup(
+    eventId: string,
+    body: { settings: ExtendedEventSettings; tables: Table[] },
+    ifMatchRevision: number,
+  ): Promise<Event> {
+    return organiserRequest<Event>(`/events/${encodeURIComponent(eventId)}/setup`, {
+      method: 'PUT',
+      headers: { 'If-Match': String(ifMatchRevision) },
+      body,
+    });
+  },
+
+  transitionPhase(
+    eventId: string,
+    body: { action: PhaseAction; deadline?: string },
+  ): Promise<{ phase: EventPhase; settings: ExtendedEventSettings }> {
+    return organiserRequest<{ phase: EventPhase; settings: ExtendedEventSettings }>(
+      `/events/${encodeURIComponent(eventId)}/phase`,
+      { method: 'POST', body },
+    );
+  },
+
+  importPreview(
+    eventId: string,
+    csv: string,
+  ): Promise<{ rows: Array<{ name: string; age: number }>; warnings: string[] }> {
+    return organiserRequest(`/events/${encodeURIComponent(eventId)}/guests/import-preview`, {
+      method: 'POST',
+      body: { csv },
+    });
+  },
+
+  importGuests(
+    eventId: string,
+    rows: Array<{ name: string; age: number }>,
+  ): Promise<{ imported: number }> {
+    return organiserRequest(`/events/${encodeURIComponent(eventId)}/guests/import`, {
+      method: 'POST',
+      body: { rows },
+    });
+  },
+
+  listGuests(eventId: string): Promise<Guest[]> {
+    return organiserRequest<Guest[]>(`/events/${encodeURIComponent(eventId)}/guests`);
+  },
+
+  createGuest(
+    eventId: string,
+    body: {
+      name: string;
+      age: number;
+      familySide?: FamilySide | null;
+      vipTier?: number;
+      wheelchair?: boolean;
+    },
+  ): Promise<Guest> {
+    return organiserRequest<Guest>(`/events/${encodeURIComponent(eventId)}/guests`, {
+      method: 'POST',
+      body,
+    });
+  },
+
+  patchGuest(
+    eventId: string,
+    guestId: string,
+    body: Partial<{
+      name: string;
+      age: number;
+      familySide: FamilySide | null;
+      vipTier: number;
+      wheelchair: boolean;
+    }>,
+  ): Promise<Guest> {
+    return organiserRequest<Guest>(
+      `/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(guestId)}`,
+      { method: 'PATCH', body },
+    );
+  },
+
+  deleteGuest(eventId: string, guestId: string): Promise<void> {
+    return organiserRequest<void>(
+      `/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(guestId)}`,
+      { method: 'DELETE' },
+    );
+  },
+
+  getResponses(eventId: string): Promise<ResponsesSummary> {
+    return organiserRequest<ResponsesSummary>(`/events/${encodeURIComponent(eventId)}/responses`);
+  },
+
+  listDisputes(eventId: string): Promise<Dispute[]> {
+    return organiserRequest<Dispute[]>(`/events/${encodeURIComponent(eventId)}/disputes`);
+  },
+
+  resolveDispute(
+    eventId: string,
+    disputeId: string,
+    winner: 'incumbent' | 'claimant',
+  ): Promise<Dispute> {
+    return organiserRequest<Dispute>(
+      `/events/${encodeURIComponent(eventId)}/disputes/${encodeURIComponent(disputeId)}/resolve`,
+      { method: 'POST', body: { winner } },
+    );
+  },
+
+  getQueue(eventId: string): Promise<QueueGroup[]> {
+    return organiserRequest<QueueGroup[]>(`/events/${encodeURIComponent(eventId)}/queue`);
+  },
+
+  decideQueue(
+    eventId: string,
+    guestIds: string[],
+    decision: 'approve' | 'reject',
+  ): Promise<QueueDecideResponse> {
+    return organiserRequest<QueueDecideResponse>(`/events/${encodeURIComponent(eventId)}/queue/decide`, {
+      method: 'POST',
+      body: { guestIds, decision },
+    });
+  },
+
+  listClusters(eventId: string): Promise<ClusterWithMembers[]> {
+    return organiserRequest<ClusterWithMembers[]>(`/events/${encodeURIComponent(eventId)}/clusters`);
+  },
+
+  patchCluster(
+    eventId: string,
+    clusterId: string,
+    body: { closed?: boolean; pinnedTableId?: string | null },
+  ): Promise<ClusterWithMembers> {
+    return organiserRequest<ClusterWithMembers>(
+      `/events/${encodeURIComponent(eventId)}/clusters/${encodeURIComponent(clusterId)}`,
+      { method: 'PATCH', body },
+    );
+  },
+
+  replaceConstraints(
+    eventId: string,
+    constraints: RedesignConstraint[],
+  ): Promise<RedesignConstraint[]> {
+    return organiserRequest<RedesignConstraint[]>(
+      `/events/${encodeURIComponent(eventId)}/constraints`,
+      { method: 'PUT', body: { constraints } },
+    );
+  },
+
+  resolvePlan(
+    eventId: string,
+    body: { release?: string[]; pinAll?: boolean },
+  ): Promise<Plan> {
+    return organiserRequest<Plan>(`/events/${encodeURIComponent(eventId)}/plans/resolve`, {
+      method: 'POST',
+      body,
+    });
+  },
+
+  movePlanGuest(
+    eventId: string,
+    body: { guestId: string; tableId: string },
+  ): Promise<MovePlanResponse> {
+    return organiserRequest<MovePlanResponse>(`/events/${encodeURIComponent(eventId)}/plan/move`, {
+      method: 'POST',
+      body,
+    });
+  },
+
+  publishPlan(eventId: string): Promise<Plan> {
+    return organiserRequest<Plan>(`/events/${encodeURIComponent(eventId)}/publish`, {
+      method: 'POST',
+    });
+  },
+};
