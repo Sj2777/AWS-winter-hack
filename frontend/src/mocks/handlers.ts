@@ -44,6 +44,8 @@ export function createHandlers(baseUrl = getAppConfig().apiBaseUrl) {
   const api = (path: string) => `${baseUrl}${path}`;
 
   return [
+    ...createRedesignHandlers(baseUrl),
+
     http.get(api('/health'), () => {
       return HttpResponse.json({ status: 'ok' });
     }),
@@ -344,8 +346,6 @@ export function createHandlers(baseUrl = getAppConfig().apiBaseUrl) {
       }
       return HttpResponse.json(assignment);
     }),
-
-    ...createRedesignHandlers(baseUrl),
   ];
 }
 

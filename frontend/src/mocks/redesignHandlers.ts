@@ -1,12 +1,16 @@
 import { http, HttpResponse } from 'msw';
+import { LIMITS } from '../config/env';
 import type {
   Cluster,
   Dispute,
+  FamilySide,
   Invite,
   PhaseAction,
   QueueGroup,
+  RedesignConstraint,
   RedesignErrorCode,
 } from '../types/redesign';
+import { AGE_GROUP_TO_AGE, normalizeHeaderName } from '../utils/excelGuests';
 import { mockDb } from './db';
 import {
   decodeMockGuestToken,
@@ -752,6 +756,204 @@ export function createRedesignHandlers(baseUrl: string) {
       };
       state.settings.phase = 'published';
       return HttpResponse.json(state.publishedPlan);
+    }),
+
+    // Organiser: Name+Age import preview & commit
+    http.post(api('/events/:eventId/guests/import-preview'), async ({ params, request }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as { csv?: string };
+      const lines = (body.csv ?? '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) {
+        return HttpResponse.json({ rows: [], warnings: ['No rows found in file.'] });
+      }
+
+      const splitCsvLine = (line: string) =>
+        line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+
+      let headerIdx = 0;
+      let nameCol = 0;
+      let ageCol = 1;
+      for (let i = 0; i < Math.min(lines.length, 10); i++) {
+        const cols = splitCsvLine(lines[i]!).map(normalizeHeaderName);
+        const nIdx = cols.findIndex((c) => c === 'full name' || c === 'name');
+        if (nIdx !== -1) {
+          headerIdx = i;
+          nameCol = nIdx;
+          ageCol = cols.findIndex((c) => c === 'age' || c === 'age group');
+          break;
+        }
+      }
+
+      const rows: Array<{ name: string; age: number }> = [];
+      const warnings: string[] = [];
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const cols = splitCsvLine(lines[i]!);
+        const rawName = (cols[nameCol] ?? '').trim();
+        if (!rawName) continue;
+        const rawAge = ageCol >= 0 ? (cols[ageCol] ?? '').trim() : '';
+        let age = Number(rawAge);
+        if (!rawAge || Number.isNaN(age)) {
+          const mapped = AGE_GROUP_TO_AGE[rawAge.toLowerCase().replace(/\s+/g, '_')];
+          if (mapped !== undefined) {
+            age = mapped;
+          } else {
+            age = 35;
+            warnings.push(`Row ${i + 1} (${rawName}): age missing, defaulted to 35.`);
+          }
+        }
+        rows.push({
+          name: rawName.slice(0, LIMITS.MAX_NAME_LENGTH),
+          age: Math.max(LIMITS.MIN_AGE, Math.min(LIMITS.MAX_AGE, Math.round(age))),
+        });
+      }
+      return HttpResponse.json({ rows, warnings });
+    }),
+
+    http.post(api('/events/:eventId/guests/import'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as { rows?: Array<{ name: string; age: number }> };
+      const incoming = body.rows ?? [];
+      if (state.guests.size + incoming.length > LIMITS.MEMBERS_PER_EVENT) {
+        return err(
+          409,
+          'limit_exceeded',
+          `Cannot exceed ${LIMITS.MEMBERS_PER_EVENT} guests per event.`,
+        );
+      }
+      const now = nowIso();
+      for (const r of incoming) {
+        const gid = redesignMockDb.createId('g');
+        state.guests.set(gid, {
+          id: gid,
+          name: r.name.trim(),
+          age: r.age,
+          source: 'csv',
+          status: 'invited',
+          familySide: null,
+          vipTier: 0,
+          wheelchair: false,
+          note: '',
+          wantsToSitWith: [],
+          phone: null,
+          pin: null,
+          failedPinAttempts: 0,
+          pinLockedUntil: null,
+          claimedAt: null,
+          clusterId: null,
+          clusterJoinedAt: null,
+          sponsorId: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      ev.revision += 1;
+      return HttpResponse.json({ imported: incoming.length });
+    }),
+
+    // Organiser: guest CRUD + tags
+    http.get(api('/events/:eventId/guests'), ({ params }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      return HttpResponse.json(
+        Array.from(state.guests.values()).map((g) => redesignMockDb.sanitizeGuest(g, true)),
+      );
+    }),
+
+    http.post(api('/events/:eventId/guests'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as {
+        name: string;
+        age: number;
+        familySide?: FamilySide | null;
+        vipTier?: number;
+        wheelchair?: boolean;
+      };
+      const now = nowIso();
+      const gid = redesignMockDb.createId('g');
+      const created: RedesignGuestRecord = {
+        id: gid,
+        name: body.name.trim(),
+        age: Number(body.age),
+        source: 'csv',
+        status: 'invited',
+        familySide: body.familySide ?? null,
+        vipTier: body.vipTier ?? 0,
+        wheelchair: Boolean(body.wheelchair),
+        note: '',
+        wantsToSitWith: [],
+        phone: null,
+        pin: null,
+        failedPinAttempts: 0,
+        pinLockedUntil: null,
+        claimedAt: null,
+        clusterId: null,
+        clusterJoinedAt: null,
+        sponsorId: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      state.guests.set(gid, created);
+      ev.revision += 1;
+      return HttpResponse.json(redesignMockDb.sanitizeGuest(created, true), { status: 201 });
+    }),
+
+    http.patch(api('/events/:eventId/guests/:guestId'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const guest = state.guests.get(String(params.guestId));
+      if (!guest) return err(404, 'not_found', 'Guest not found.');
+      const body = (await request.json()) as Partial<{
+        name: string;
+        age: number;
+        familySide: FamilySide | null;
+        vipTier: number;
+        wheelchair: boolean;
+      }>;
+      if (body.name !== undefined) guest.name = body.name.trim();
+      if (body.age !== undefined) guest.age = Number(body.age);
+      if (body.familySide !== undefined) guest.familySide = body.familySide;
+      if (body.vipTier !== undefined) guest.vipTier = body.vipTier;
+      if (body.wheelchair !== undefined) guest.wheelchair = body.wheelchair;
+      guest.updatedAt = nowIso();
+      ev.revision += 1;
+      return HttpResponse.json(redesignMockDb.sanitizeGuest(guest, true));
+    }),
+
+    http.delete(api('/events/:eventId/guests/:guestId'), ({ params }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const guest = state.guests.get(String(params.guestId));
+      if (!guest) return err(404, 'not_found', 'Guest not found.');
+      leaveClusterInState(state, guest);
+      state.guests.delete(guest.id);
+      ev.revision += 1;
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    // Organiser: replace constraints (keep_apart | feud)
+    http.put(api('/events/:eventId/constraints'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as { constraints?: RedesignConstraint[] };
+      state.constraints = body.constraints ?? [];
+      ev.revision += 1;
+      return HttpResponse.json(state.constraints);
     }),
   ];
 }

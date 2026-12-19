@@ -1,5 +1,7 @@
 import * as XLSX from 'xlsx';
 
+export const NAME_AGE_HEADERS = ['Full Name', 'Age'] as const;
+
 export const EXTENDED_GUEST_HEADERS = [
   'Guest ID',
   'Full Name',
@@ -37,6 +39,7 @@ function sheetHasGuestHeaders(sheet: XLSX.WorkSheet): boolean {
     const headers = row.map((cell) => normalizeHeaderName(String(cell ?? '')));
     return (
       headers.includes('full name') ||
+      headers.includes('name') ||
       headers.includes('guest id') ||
       (headers.includes('family') && headers.includes('name'))
     );
