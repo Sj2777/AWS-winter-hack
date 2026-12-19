@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Inbox,
   Loader2,
   QrCode,
   RotateCcw,
@@ -180,8 +181,14 @@ export function EventWorkspaceLayout() {
       icon: Users,
     },
     {
+      to: `/events/${event.id}/manage`,
+      label: '3. Manage',
+      subtitle: 'Queue, disputes & groups',
+      icon: Inbox,
+    },
+    {
       to: `/events/${event.id}/plan`,
-      label: '3. Plan',
+      label: '4. Plan',
       subtitle: 'Readiness & generate',
       icon: ClipboardList,
     },
@@ -245,10 +252,10 @@ export function EventWorkspaceLayout() {
           onPhaseChanged={refreshEvent}
         />
 
-        {/* 3-Step Stepper */}
+        {/* 4-Step Stepper */}
         <nav
           aria-label="Event setup steps"
-          className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3"
+          className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
         >
           {steps.map((step) => {
             const Icon = step.icon;
