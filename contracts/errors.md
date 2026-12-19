@@ -30,6 +30,28 @@ All API errors use this envelope:
 | `precondition_required` | 428 | `If-Match` is missing from a setup or guests save. | `{}` |
 | `plan_generation_unavailable` | 501 | Phase 1 receives a plan-generation request. | `{}` |
 
+## Redesign errors
+
+| Code | HTTP status | Meaning |
+|---|---:|---|
+| `phase_closed` | 409 | Action is unavailable in the effective phase. |
+| `phase_published` | 409 | A full re-plan was requested after publication. |
+| `already_claimed` | 409 | The guest name is already claimed. |
+| `not_claimed` | 409 | A dispute was raised for an unclaimed name. |
+| `invalid_pin` | 401 | The supplied PIN is incorrect. |
+| `pin_locked` | 429 | Too many incorrect PIN attempts. |
+| `guest_token_required` | 401 | The guest token is missing or invalid. |
+| `already_in_cluster` | 409 | The guest already belongs to a cluster. |
+| `member_of_other_cluster` | 409 | An unclaimed guest belongs to another cluster. |
+| `cluster_full` | 409 | The cluster has reached its size limit. |
+| `cluster_closed` | 409 | The cluster is closed to new members. |
+| `not_cluster_owner` | 403 | The action requires the cluster owner. |
+| `not_cluster_member` | 403 | The action requires cluster membership. |
+| `not_invitee` | 403 | The caller is not the invitee. |
+| `name_on_list` | 409 | A walk-in matches a listed guest. Details include `guestId`. |
+| `sponsor_limit_reached` | 409 | The sponsor has reached the plus-one limit. |
+| `not_published` | 409 | No published plan is available for seat lookup. |
+
 ## Examples
 
 ### Unauthorized

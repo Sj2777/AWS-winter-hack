@@ -52,8 +52,10 @@ class UnauthorizedError(AppError):
     status_code = status.HTTP_401_UNAUTHORIZED
     code = "unauthorized"
 
-    def __init__(self, message: str = "A valid bearer token is required.") -> None:
-        super().__init__(message)
+    def __init__(
+        self, message: str = "A valid bearer token is required.", *, code: str | None = None
+    ) -> None:
+        super().__init__(message, code=code)
 
 
 class NotFoundError(AppError):
@@ -159,12 +161,26 @@ def _format_loc(loc: tuple[Any, ...]) -> str:
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Register global exception handlers producing the contract error envelope."""
+    from app.repo.base import ConditionFailed
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
             content=error_envelope(exc.code, exc.message, exc.details),
+        )
+
+    @app.exception_handler(ConditionFailed)
+    async def handle_condition_failed(_request: Request, exc: ConditionFailed) -> JSONResponse:
+        code = {
+            "cluster_full": "cluster_full",
+            "cluster_closed": "cluster_closed",
+            "already_in_cluster": "already_in_cluster",
+            "member_of_other_cluster": "member_of_other_cluster",
+        }.get(exc.reason or "", "condition_failed")
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content=error_envelope(code, exc.message, {}),
         )
 
     @app.exception_handler(RequestValidationError)

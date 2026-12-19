@@ -1,0 +1,16 @@
+{
+  "method": "POST",
+  "path": "/public/events/{eventId}/guests/{guestId}/disputes",
+  "status": 201,
+  "pathParameters": {
+    "eventId": "e_abc123",
+    "guestId": "g_000000000001"
+  },
+  "request": {
+    "phone": "+919876543210"
+  },
+  "response": {
+    "id": "d_000000000001",
+    "status": "open"
+  }
+}

@@ -1,33 +1,74 @@
 # Backend Data Model & Concurrency
 
-## DynamoDB Single-Table Layout
+Same table (`PK`, `SK`), no GSIs. **Stay on DynamoDB** (see section 12). All new entities are separate items so the 400 KB single-item limit stops being a problem.
 
-The Phase 1 backend stores all event data in a single DynamoDB table (`<stack-name>-events`, `PAY_PER_REQUEST`, string `PK` and `SK`):
-
-| Item | `PK` | `SK` | Purpose |
+| Item | PK | SK | Notes |
 |---|---|---|---|
-| **User summary** | `USER#<userId>` | `EVENT#<eventId>` | Dashboard list item (`id`, `name`, `date`, `updatedAt`, `revision`, `memberCount`, `tableCount`). Queried via `PK = USER#<userId>` (`Query`, never `Scan`). |
-| **Event inputs** | `EVENT#<eventId>` | `INPUTS` | Full event document (`id`, `userId`, `name`, `date`, `revision`, `createdAt`, `updatedAt`, `settings`, `tables`, `families`, `constraints`, `blueprint`). Read with `ConsistentRead=True`. |
-| **Phase 2 plan (reserved)** | `EVENT#<eventId>` | `PLAN#<version>` | Reserved for Phase 2 generated seating plans (`basedOnRevision`, `status`, `assignments`, `stats`). |
+| Event inputs (existing) | `EVENT#<eventId>` | `INPUTS` | settings, tables, blueprint, constraints. **`families[]` is legacy and no longer written** |
+| Guest | `EVENT#<eventId>` | `GUEST#<guestId>` | see Guest below |
+| Cluster | `EVENT#<eventId>` | `CLUSTER#<clusterId>` | metadata only; membership = guests whose `clusterId` matches |
+| Invite | `EVENT#<eventId>` | `INVITE#<inviteId>` | |
+| Dispute | `EVENT#<eventId>` | `DISPUTE#<disputeId>` | |
+| Latest plan (existing) | `EVENT#<eventId>` | `PLAN#LATEST` | |
+| Published plan (new) | `EVENT#<eventId>` | `PLAN#PUBLISHED` | what guests see |
+| User event summary (existing) | `USER#<userId>` | `EVENT#<eventId>` | unchanged |
 
-### Atomicity & User Limit
+**Access patterns**
+- Directory, queue, responses, builder: `Query PK=EVENT#id, SK begins_with GUEST#` (about 250 small items, one page). Group and filter in code.
+- Cluster members: from the guest list, filter by `clusterId`.
+- Invites / disputes / clusters: `Query SK begins_with INVITE#` etc., filter in code.
 
-- `create`, `save_inputs`, and `delete` update both the `EVENT#<eventId> / INPUTS` item and the `USER#<userId> / EVENT#<eventId>` summary item together via `TransactWriteItems`.
-- Each user is limited to **25 events** (enforced on create; exceeding it returns `409 limit_exceeded`).
+**Event settings (extended)**
 
-## Revision & `If-Match` Concurrency
+```json
+{
+  "expectedGuests": 250,
+  "defaultSeatsPerTable": 10,
+  "bufferSeats": 10,
+  "sponsorLimit": 2,
+  "maxClusterSize": 12,
+  "deadline": "2027-01-10T18:00:00+05:30",
+  "phase": "draft"
+}
+```
 
-- New events start at `revision = 0`.
-- `PUT /api/v1/events/{id}/setup` and `PUT /api/v1/events/{id}/guests` require an `If-Match` header matching the stored `revision` (integer or quoted integer, e.g. `3` or `"3"`):
-  - Missing `If-Match` → `428 precondition_required`
-  - Malformed `If-Match` → `422 validation_error`
-  - Stale `If-Match` → `409 revision_conflict` with `details.currentRevision`
-- Every successful setup or guests save increments `revision` by 1 and updates `updatedAt` and the summary item's `tableCount` or `memberCount`.
-- **Non-revision-bumping operations** (`PATCH /api/v1/events/{id}` for `name`/`date`, and `PUT`/`DELETE /api/v1/events/{id}/blueprint` for attaching/detaching the blueprint) use targeted DynamoDB `UpdateExpression`s on only their own attributes (`#name`, `#date`, `blueprint`, `updatedAt`), so they never overwrite concurrent setup/guests saves and never bump `revision`.
+**Guest**
 
-## Accepted 400 KB DynamoDB Item-Size Caveat
+| Field | Type | Notes |
+|---|---|---|
+| `id` | `g_<12 hex>` | |
+| `name` | str | 1 to 80 chars |
+| `age` | int | 0 to 120; default 35 with a warning if missing on import |
+| `source` | `csv` \| `walkin` \| `plusone` | |
+| `status` | `invited` \| `pending` \| `approved` \| `rejected` | |
+| `familySide` | `bride` \| `groom` \| null | organiser tag |
+| `vipTier` | int 0 to 5 | organiser tag, default 0 |
+| `wheelchair` | bool | own need |
+| `note` | str | max 200 |
+| `wantsToSitWith` | list of guest ids | soft hints, max 10 |
+| `phone` | str \| null | **never public** |
+| `pinHash`, `pinSalt` | str \| null | PBKDF2 or scrypt, never returned |
+| `failedPinAttempts`, `pinLockedUntil` | int, ISO time | |
+| `claimedAt` | ISO time \| null | null means unclaimed |
+| `clusterId`, `clusterJoinedAt` | str \| null | |
+| `sponsorId` | guest id \| null | plus-ones only |
+| `createdAt`, `updatedAt` | ISO time | |
 
-- DynamoDB enforces a hard **400 KB** item size limit on `EVENT#<eventId> / INPUTS`.
-- Realistic 1,000-member events (~100–130 KB) fit comfortably within 400 KB.
-- However, a contract-extreme payload (e.g., 1,000 members with 80-character multi-byte UTF-8 names + 300 tables with 80-character labels) can exceed 400 KB.
-- Rather than splitting events across multiple items in Phase 1, `DynamoDBEventRepository` measures the encoded item size before writing (and catches DynamoDB item-size `ClientError`s) and returns **`409 limit_exceeded`** (`limit: "item_size_bytes"`) instead of a 500 error.
+**Cluster:** `id` (`c_<hex>`), `name`, `ownerId`, `needs {wheelchair, elders, kids}`, `closed`, `pinnedTableId`, `version` (int, bumped on every change), `createdAt`.
+
+**Invite:** `id` (`i_<hex>`), `clusterId`, `inviterId`, `inviteeId`, `status` (`pending`/`accepted`/`rejected`/`cancelled`), `createdAt`, `respondedAt`. Invites are only created for **claimed** guests and are cancelled automatically when the phase leaves `collecting`.
+
+**Dispute:** `id` (`d_<hex>`), `guestId`, `claimantPhone`, `note`, `status` (`open`/`resolved`), `resolution` (`incumbent`/`claimant`/null), `createdAt`, `resolvedAt`.
+
+**Revision / staleness rule:** do **not** bump `event.revision` on guest-side actions (that would make the `INPUTS` item a hot spot). `revision` is bumped only by organiser-side changes (setup, tables, constraints, guest CRUD and tags, queue decisions, cluster controls, dispute resolution, phase changes). A plan is stale when `plan.basedOnRevision != event.revision`. Guest edits cannot happen after the freeze, so this is enough.
+
+**Atomic operations (use `TransactWriteItems` with conditions):**
+- Claim: `update_item` on the guest with condition `attribute_not_exists(claimedAt) OR claimedAt = :null`.
+- Join cluster: guest `clusterId` condition (must equal expected old value), cluster `version` condition, `closed = false`, member count below cap.
+- Leave cluster: clear guest `clusterId`; if owner, transfer or delete the cluster in the same transaction.
+
+**Limits (keep existing and add):** max 1000 guests per event; max 200 clusters per event; guest `note` 200 chars.
+
+## Existing revision preconditions
+
+Organizer setup updates use If-Match and return revision_conflict for stale revisions. Guest-side changes do not bump the event revision.

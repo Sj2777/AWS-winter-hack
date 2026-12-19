@@ -1,0 +1,36 @@
+{
+  "method": "GET",
+  "path": "/public/events/{eventId}",
+  "status": 200,
+  "pathParameters": {
+    "eventId": "e_abc123"
+  },
+  "response": {
+    "eventId": "e_abc123",
+    "eventName": "example",
+    "eventDate": "2027-01-10",
+    "phase": "draft",
+    "deadline": "2027-01-10T18:00:00+05:30",
+    "sponsorLimit": 1,
+    "maxClusterSize": 1,
+    "blueprintUrl": "example",
+    "tables": [
+      {
+        "id": "t_abc123",
+        "label": "example",
+        "seats": 1,
+        "tags": [
+          "warm"
+        ]
+      }
+    ],
+    "directory": [
+      {
+        "guestId": "g_000000000001",
+        "name": "Asha",
+        "age": 1,
+        "claimed": false
+      }
+    ]
+  }
+}

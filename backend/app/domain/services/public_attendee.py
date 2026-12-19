@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 import math
+from typing import Literal
 from urllib.parse import quote
 
-from app.domain.models import Event, Family, Member, Table, TableTag
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.models import Event, Guest, Plan, Table, TableTag
 from app.domain.public_models import (
-    AttendeeSeatAssignment,
     EventScheduleItem,
     GuestDirectoryEntry,
     PublicEventOverview,
     PublicHallTable,
     PublicPosition,
-    TablemateEntry,
     VenueHall,
 )
-from app.errors import NotFoundError
+from app.errors import AppError, NotFoundError
 from app.repo.base import EventRepository
 from app.storage.base import BlueprintStorage
 
@@ -257,115 +258,65 @@ def get_public_event_overview(
     )
 
 
-def lookup_guest_seat(
-    repo: EventRepository,
-    blueprint_storage: BlueprintStorage,
-    event_id: str,
-    member_id: str,
-    hall_id: str = "hall_wedding",
-    *,
-    senior_age: int = 60,
-) -> AttendeeSeatAssignment:
-    """Resolve a guest's table, seat number, tablemates, and walking directions."""
-    stored = repo.get(event_id)
-    if stored is None:
-        raise NotFoundError("Event not found.")
+class SeatTablemate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
-    event = stored.event
-    halls = build_venue_halls(event, blueprint_storage)
-    hall = next((h for h in halls if h.id == hall_id), None) or halls[1]
+    name: str
 
-    target_family: Family | None = None
-    target_member: Member | None = None
-    for family in event.families:
-        for member in family.members:
-            if member.id == member_id:
-                target_family = family
-                target_member = member
-                break
-        if target_member is not None:
-            break
 
-    if target_family is None or target_member is None or not hall.tables:
-        raise NotFoundError("Guest assignment not found.")
+class SeatView(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    table_assignments: dict[str, list[tuple[str, str, str]]] = {t.id: [] for t in hall.tables}
-    warm_tables = [t for t in hall.tables if "warm" in t.tags]
-    acc_tables = [t for t in hall.tables if "accessible" in t.tags]
+    status: Literal["seated", "unseated", "rejected"]
+    table_id: str | None = Field(default=None, alias="tableId")
+    table_label: str | None = Field(default=None, alias="tableLabel")
+    tablemates: list[SeatTablemate] = Field(default_factory=list)
 
-    for fam_idx, fam in enumerate(event.families):
-        needs_acc = any(m.wheelchair for m in fam.members)
-        has_senior = any(m.age >= senior_age for m in fam.members)
 
-        if needs_acc and acc_tables:
-            chosen = acc_tables[fam_idx % len(acc_tables)]
-        elif has_senior and warm_tables:
-            chosen = warm_tables[fam_idx % len(warm_tables)]
-        else:
-            chosen = hall.tables[fam_idx % len(hall.tables)]
-
-        bucket = table_assignments[chosen.id]
-        for m in fam.members:
-            bucket.append((m.id, m.name, fam.name))
-
-    assigned_table = hall.tables[0]
-    assigned_list: list[tuple[str, str, str]] = []
-    for table in hall.tables:
-        members_at_table = table_assignments[table.id]
-        if any(mid == member_id for mid, _, _ in members_at_table):
-            assigned_table = table
-            assigned_list = members_at_table
-            break
-
-    seat_idx = next(
-        (idx for idx, (mid, _, _) in enumerate(assigned_list) if mid == member_id),
-        0,
-    )
-    seat_number = (seat_idx % assigned_table.seats) + 1
-
-    if assigned_table.position.x < 0.4:
-        zone_hint = "to the left side of the hall"
-    elif assigned_table.position.x > 0.6:
-        zone_hint = "to the right side of the hall"
-    else:
-        zone_hint = "towards the centre aisle"
-
-    depth_hint = (
-        "near the front stage"
-        if assigned_table.position.y < 0.45
-        else "in the middle-back seating zone"
-    )
-
-    navigation_steps = [
-        hall.directions_from_entrance,
-        f"Enter {hall.name} ({hall.floor}) from the main marked entrance.",
-        f"Walk {zone_hint}, {depth_hint} to reach {assigned_table.label} (Seat {seat_number}).",
-    ]
-
-    tablemates = [
-        TablemateEntry(
-            memberId=mid,
-            name=name,
-            familyName=fam_name,
-            seatNumber=(idx % assigned_table.seats) + 1,
+def get_guest_seat(
+    event: Event,
+    published_plan: Plan | None,
+    guest: Guest,
+    guests: list[Guest],
+) -> SeatView:
+    """Return a caller's seat from the published plan only."""
+    if guest.status == "rejected":
+        return SeatView(status="rejected")
+    if published_plan is None:
+        raise AppError(
+            "not_published",
+            code="conflict",
+            status_code=409,
         )
-        for idx, (mid, name, fam_name) in enumerate(assigned_list)
-    ]
 
-    return AttendeeSeatAssignment(
-        memberId=target_member.id,
-        memberName=target_member.name,
-        familyId=target_family.id,
-        familyName=target_family.name,
-        age=target_member.age,
-        uncertain=target_member.uncertain,
-        wheelchair=target_member.wheelchair,
-        hallId=hall.id,
-        tableId=assigned_table.id,
-        tableLabel=assigned_table.label,
-        seatNumber=seat_number,
-        tableSeats=assigned_table.seats,
-        tableTags=list(assigned_table.tags),
-        tablemates=tablemates,
-        navigationSteps=navigation_steps,
+    assignment = next(
+        (
+            item
+            for item in published_plan.assignments
+            if item.member_id == guest.id
+        ),
+        None,
+    )
+    if assignment is None:
+        return SeatView(status="unseated")
+
+    table = next(
+        (item for item in event.tables if item.id == assignment.table_id),
+        None,
+    )
+    table_label = table.label if table is not None and table.label else assignment.table_id
+    guest_by_id = {item.id: item for item in guests}
+    tablemate_names = sorted(
+        guest_by_id[item.member_id].name
+        for item in published_plan.assignments
+        if item.table_id == assignment.table_id
+        and item.member_id != guest.id
+        and item.member_id in guest_by_id
+        and guest_by_id[item.member_id].status != "rejected"
+    )
+    return SeatView(
+        status="seated",
+        tableId=assignment.table_id,
+        tableLabel=table_label,
+        tablemates=[SeatTablemate(name=name) for name in tablemate_names],
     )

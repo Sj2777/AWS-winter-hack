@@ -111,7 +111,15 @@ def test_setup_save_reload_position_bump_and_summary(
     _validate_openapi_schema("Event", body1)
     assert body1["revision"] == 1
     assert len(body1["tables"]) == 2
-    assert body1["settings"] == {"expectedGuests": 120, "defaultSeatsPerTable": 10}
+    assert body1["settings"] == {
+        "expectedGuests": 120,
+        "defaultSeatsPerTable": 10,
+        "bufferSeats": 0,
+        "sponsorLimit": 2,
+        "maxClusterSize": 12,
+        "deadline": None,
+        "phase": "draft",
+    }
 
     # Reload returns identical data, summary tableCount is 2
     reloaded = client.get(f"/api/v1/events/{event_id}", headers=headers)
@@ -339,14 +347,10 @@ def test_setup_validation_boundaries() -> None:
             "settings": {"expectedGuests": None, "defaultSeatsPerTable": 10},
             "tables": [make_table(label="A" * 41)],
         },
-        # duplicate tags and unknown tag
+        # duplicate tags
         {
             "settings": {"expectedGuests": None, "defaultSeatsPerTable": 10},
             "tables": [make_table(tags=["warm", "warm"])],
-        },
-        {
-            "settings": {"expectedGuests": None, "defaultSeatsPerTable": 10},
-            "tables": [make_table(tags=["vip"])],
         },
         # position out of 0..1
         {

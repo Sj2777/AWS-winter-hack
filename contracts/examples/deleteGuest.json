@@ -1,0 +1,9 @@
+{
+  "method": "DELETE",
+  "path": "/events/{id}/guests/{guestId}",
+  "status": 204,
+  "pathParameters": {
+    "guestId": "g_000000000001",
+    "id": "e_abc123"
+  }
+}

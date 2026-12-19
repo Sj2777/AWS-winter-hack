@@ -68,8 +68,8 @@ _MAX_TIME_LIMIT_SEC = 20.0
 _SPLIT_RE = re.compile(r"[,;/|]+")
 
 _W_UNSEATED = 1_000_000
-_W_DISPUTE_NEIGHBOR = 1_500
-_W_DISPUTE_DIST = 25
+_W_FEUD_NEIGHBOR = 1_500
+_W_FEUD_DIST = 25
 _W_LANG_ISOLATED = 80
 _W_FAMILY_SPLIT = 3000
 _W_FAMILY_SINGLETON = 5000
@@ -230,7 +230,7 @@ def _build_greedy_assignment(
     tables: list[_SolverTable],
     coords: list[tuple[int, int]],
     neighbors: list[set[int]],
-    dispute_adj: dict[int, set[int]],
+    feud_adj: dict[int, set[int]],
     near_adj: dict[int, set[int]],
     strict_groups: list[list[int]],
     child_mothers: dict[int, list[int]],
@@ -283,7 +283,7 @@ def _build_greedy_assignment(
                     assigned[m] == t or m in staged for m in child_mothers[g]
                 ):
                     continue
-                if any(assigned[o] == t for o in dispute_adj.get(g, ())):
+                if any(assigned[o] == t for o in feud_adj.get(g, ())):
                     continue
                 if any(assigned[o] is not None and assigned[o] not in nearby
                        for o in near_adj.get(g, ())):
@@ -297,7 +297,7 @@ def _build_greedy_assignment(
                     guests[o].is_womenizer for o in nearby_guests + staged
                 ):
                     continue
-                if any(o in dispute_adj.get(g, ()) for o in staged):
+                if any(o in feud_adj.get(g, ()) for o in staged):
                     continue
                 staged.append(g)
 
@@ -351,7 +351,7 @@ def _valid_assignment(
     guests: list[_SolverGuest],
     tables: list[_SolverTable],
     neighbors: list[set[int]],
-    disputes: set[tuple[int, int]],
+    feuds: set[tuple[int, int]],
     near_pairs: set[tuple[int, int]],
     child_mothers: dict[int, list[int]],
 ) -> bool:
@@ -370,7 +370,7 @@ def _valid_assignment(
             separated_tables.add(t)
         elif guest.gender in {"female", None}:
             protected_tables.add(t)
-    for a, b in disputes:
+    for a, b in feuds:
         if assigned[a] is not None and assigned[a] == assigned[b]:
             return False
     for a, b in near_pairs:
@@ -389,7 +389,7 @@ def _unseated_reason(
     guests: list[_SolverGuest],
     tables: list[_SolverTable],
     neighbors: list[set[int]],
-    disputes: set[tuple[int, int]],
+    feuds: set[tuple[int, int]],
     near_pairs: set[tuple[int, int]],
     child_mothers: dict[int, list[int]],
 ) -> str:
@@ -403,7 +403,7 @@ def _unseated_reason(
         reasons: set[str] = set()
         if g in child_mothers and not any(assigned[m] == t for m in child_mothers[g]):
             reasons.add("the recorded accompanying adult is seated elsewhere")
-        for a, b in disputes:
+        for a, b in feuds:
             if g == a and assigned[b] == t or g == b and assigned[a] == t:
                 reasons.add("a keep-apart request")
         for a, b in near_pairs:
@@ -430,7 +430,7 @@ def _assignment_score(
     neighbors: list[set[int]],
     max_manhattan: int,
     families: list[list[int]],
-    disputes: set[tuple[int, int]],
+    feuds: set[tuple[int, int]],
 ) -> int:
     """Evaluate the same seating costs for a greedy fallback plan."""
     score = 0
@@ -472,14 +472,15 @@ def _assignment_score(
             if ta is not None and tb is not None:
                 score += 3 * abs(coords[ta][0] - coords[tb][0]) + 2 * abs(coords[ta][1] - coords[tb][1])
 
-    for a, b in disputes:
+    for a, b in feuds:
         ta, tb = assigned[a], assigned[b]
         if ta is None or tb is None:
             continue
-        score += _W_DISPUTE_NEIGHBOR * (tb in neighbors[ta])
+        score += 2 * _W_FEUD_NEIGHBOR * (ta == tb)
+        score += _W_FEUD_NEIGHBOR * (tb in neighbors[ta])
         distance = abs(coords[ta][0] - coords[tb][0]) + abs(coords[ta][1] - coords[tb][1])
         if max_manhattan > 0:
-            score += _W_DISPUTE_DIST * max(0, max(1, round(0.75 * max_manhattan)) - distance)
+            score += _W_FEUD_DIST * max(0, max(1, round(0.75 * max_manhattan)) - distance)
 
     protected_tables = {t for g, t in enumerate(assigned) if t is not None
                         and guests[g].gender in {"female", None} and not guests[g].is_womenizer}
@@ -519,6 +520,14 @@ class OrToolsCpSatPlanGenerator:
     """Google OR-Tools CP-SAT seating solver adapting ProblemInput to Plan."""
 
     def generate(self, problem: dict[str, Any]) -> Plan:
+        if "clusters" in problem:
+            from .cluster_solver import solve_problem
+
+            params = problem.get("params") or {}
+            seed = int(params["seed"]) if params.get("seed") is not None else 1
+            return solve_problem(problem, seed=seed)  # type: ignore[return-value]
+
+        # legacy path to be removed in RS-6
         started = time.perf_counter()
 
         event_id = str(problem.get("eventId") or "e_000000")
@@ -676,10 +685,11 @@ class OrToolsCpSatPlanGenerator:
 
         objective_terms: list[cp_model.LinearExpr] = []
 
-        # 3. Hard keep_apart / dispute constraints + distance enforcement across tables
-        dispute_pairs: set[tuple[int, int]] = set()
+        # 3. Hard keep_apart constraints and soft feud distance preferences.
+        hard_pairs: set[tuple[int, int]] = set()
+        soft_feuds: set[tuple[int, int]] = set()
         for c in problem.get("constraints") or []:
-            if c.get("type") in {"keep_apart", "dispute"}:
+            if c.get("type") in {"keep_apart", "feud"}:
                 pair = c.get("memberIds") or []
                 if len(pair) == 2:
                     a_id, b_id = str(pair[0]), str(pair[1])
@@ -687,7 +697,8 @@ class OrToolsCpSatPlanGenerator:
                         ga = member_idx_by_id[a_id]
                         gb = member_idx_by_id[b_id]
                         if ga != gb:
-                            dispute_pairs.add((min(ga, gb), max(ga, gb)))
+                            target = hard_pairs if c.get("type") == "keep_apart" else soft_feuds
+                            target.add((min(ga, gb), max(ga, gb)))
 
         guest_coord_cache: dict[int, tuple[cp_model.LinearExpr, cp_model.LinearExpr]] = {}
 
@@ -698,9 +709,14 @@ class OrToolsCpSatPlanGenerator:
                 guest_coord_cache[g_idx] = (gx, gy)
             return guest_coord_cache[g_idx]
 
-        for p_idx, (ga, gb) in enumerate(sorted(dispute_pairs)):
+        for p_idx, (ga, gb) in enumerate(sorted(hard_pairs | soft_feuds)):
             for t in range(num_tables):
-                model.add(x[ga][t] + x[gb][t] <= 1)
+                if (ga, gb) in hard_pairs:
+                    model.add(x[ga][t] + x[gb][t] <= 1)
+                else:
+                    shared = model.new_bool_var(f"feud_shared_{p_idx}_{t}")
+                    model.add(x[ga][t] + x[gb][t] - 1 <= shared)
+                    objective_terms.append(2 * _W_FEUD_NEIGHBOR * shared)
 
             if num_tables >= 2:
                 for t1 in range(num_tables):
@@ -709,7 +725,7 @@ class OrToolsCpSatPlanGenerator:
                         model.add(
                             x[ga][t1] + sum(x[gb][t2] for t2 in neighbors[t1]) - 1 <= adj_pen
                         )
-                        objective_terms.append(_W_DISPUTE_NEIGHBOR * adj_pen)
+                        objective_terms.append(_W_FEUD_NEIGHBOR * adj_pen)
 
                 if max_manhattan > 0:
                     gx_a, gy_a = _guest_coords(ga)
@@ -724,7 +740,7 @@ class OrToolsCpSatPlanGenerator:
                         shortfall
                         >= d_target * (1 - unseated_vars[ga] - unseated_vars[gb]) - (dx + dy)
                     )
-                    objective_terms.append(_W_DISPUTE_DIST * shortfall)
+                    objective_terms.append(_W_FEUD_DIST * shortfall)
 
         # 4. Explicit separation requests prohibit sharing or neighboring tables.
         # Guests without a recorded gender are protected conservatively.
@@ -798,7 +814,7 @@ class OrToolsCpSatPlanGenerator:
             if len(fam_members) <= 1:
                 continue
             member_set = set(fam_members)
-            has_conflict = any(a in member_set and b in member_set for a, b in dispute_pairs)
+            has_conflict = any(a in member_set and b in member_set for a, b in hard_pairs)
             has_conflict |= any(guests[g].is_womenizer for g in fam_members) and any(
                 guests[g].gender in {"female", None} and not guests[g].is_womenizer
                 for g in fam_members
@@ -824,7 +840,7 @@ class OrToolsCpSatPlanGenerator:
             for senior in (g for g in fam_members if guests[g].is_senior):
                 for relative in fam_members:
                     pair = (min(senior, relative), max(senior, relative))
-                    if senior == relative or pair in dispute_pairs or pair in near_pairs:
+                    if senior == relative or pair in hard_pairs or pair in near_pairs:
                         continue
                     if (guests[senior].is_womenizer and guests[relative].gender in {"female", None}) or (
                         guests[relative].is_womenizer and guests[senior].gender in {"female", None}
@@ -952,7 +968,7 @@ class OrToolsCpSatPlanGenerator:
         # Only tables with identical effects on the model may be exchanged.
         # Position and adjacency matter whenever a spatial rule is active.
         spatial_rules = bool(
-            dispute_pairs or (protected and separated)
+            hard_pairs or soft_feuds or (protected and separated)
             or any(len(group) > 1 for group in family_member_indices)
             or any(len(group) > 1 for group in by_community.values())
             or any(len(group) > 1 for group in by_language.values())
@@ -968,17 +984,17 @@ class OrToolsCpSatPlanGenerator:
                 model.add(sum(x[g][a] for g in range(num_guests)) >=
                           sum(x[g][b] for g in range(num_guests)))
 
-        dispute_adj: dict[int, set[int]] = defaultdict(set)
-        for ga, gb in dispute_pairs:
-            dispute_adj[ga].add(gb)
-            dispute_adj[gb].add(ga)
+        feud_adj: dict[int, set[int]] = defaultdict(set)
+        for ga, gb in hard_pairs:
+            feud_adj[ga].add(gb)
+            feud_adj[gb].add(ga)
         near_adj: dict[int, set[int]] = defaultdict(set)
         for ga, gb in near_pairs:
             near_adj[ga].add(gb)
             near_adj[gb].add(ga)
 
         greedy_tables = _build_greedy_assignment(
-            guests, tables, coords, neighbors, dispute_adj, near_adj, preferred_groups, child_mothers
+            guests, tables, coords, neighbors, feud_adj, near_adj, preferred_groups, child_mothers
         )
         # Canonicalize equivalent tables so the hint also satisfies load ordering.
         for group in interchangeable:
@@ -986,7 +1002,7 @@ class OrToolsCpSatPlanGenerator:
             remap = dict(zip(by_load, group))
             greedy_tables = [remap.get(t, t) if t is not None else None for t in greedy_tables]
         if not _valid_assignment(
-            greedy_tables, guests, tables, neighbors, dispute_pairs, near_pairs, child_mothers
+            greedy_tables, guests, tables, neighbors, hard_pairs, near_pairs, child_mothers
         ):
             raise RuntimeError("Greedy seating violated a hard constraint.")
         greedy_complete = all(table is not None for table in greedy_tables)
@@ -1017,11 +1033,11 @@ class OrToolsCpSatPlanGenerator:
             ]
             chosen_score = _assignment_score(
                 chosen, guests, tables, coords, neighbors, max_manhattan,
-                family_member_indices, dispute_pairs,
+                family_member_indices, hard_pairs | soft_feuds,
             )
             greedy_score = _assignment_score(
                 greedy_tables, guests, tables, coords, neighbors, max_manhattan,
-                family_member_indices, dispute_pairs,
+                family_member_indices, hard_pairs | soft_feuds,
             )
             use_greedy = (
                 solve_status == cp_model.FEASIBLE and greedy_score < chosen_score
@@ -1039,7 +1055,7 @@ class OrToolsCpSatPlanGenerator:
             chosen = greedy_tables
             chosen_score = _assignment_score(
                 chosen, guests, tables, coords, neighbors, max_manhattan,
-                family_member_indices, dispute_pairs,
+                family_member_indices, hard_pairs | soft_feuds,
             )
             use_greedy = True
             status_str = "feasible"
@@ -1127,7 +1143,7 @@ class OrToolsCpSatPlanGenerator:
             unseated=unseated,
             unseatedReasons={
                 guests[g].member_id: _unseated_reason(
-                    g, chosen, guests, tables, neighbors, dispute_pairs, near_pairs, child_mothers
+                    g, chosen, guests, tables, neighbors, hard_pairs, near_pairs, child_mothers
                 )
                 for g, table in enumerate(chosen) if table is None
             },

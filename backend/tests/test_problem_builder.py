@@ -21,6 +21,7 @@ from app.domain.models import (
 from app.domain.models import Settings as EventSettings
 from app.domain.services.problem_builder import build_problem
 from app.main import create_app
+from app.repo.memory import InMemoryEventRepository
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -54,7 +55,7 @@ def test_build_problem_empty_event() -> None:
         constraints=[],
     )
     problem = build_problem(ev, Settings(env="local", auth_mode="dev"))
-    _validate_openapi_schema("ProblemInput", problem)
+    _validate_openapi_schema("LegacyProblemInput", problem)
     assert problem == {
         "families": [],
         "constraints": [],
@@ -119,7 +120,7 @@ def test_build_problem_populated_with_custom_config() -> None:
         solver_seed=7,
     )
     problem = build_problem(ev, settings)
-    _validate_openapi_schema("ProblemInput", problem)
+    _validate_openapi_schema("LegacyProblemInput", problem)
     assert problem["settings"] == {"seniorAge": 65}
     assert problem["params"] == {"timeLimitSec": 30, "seed": 7}
     assert problem["tables"] == [
@@ -134,13 +135,14 @@ def test_build_problem_matches_solver_input_example() -> None:
 
     ev = Event.model_validate(event_raw)
     problem = build_problem(ev, Settings(env="local", auth_mode="dev"))
-    _validate_openapi_schema("ProblemInput", problem)
+    _validate_openapi_schema("LegacyProblemInput", problem)
     assert problem == expected
 
 
 def test_debug_problem_route_enabled_and_disabled() -> None:
     # 1. DEBUG_ROUTES=false (default) -> 404 even for valid owner & event
     app_off = create_app(Settings(env="local", auth_mode="dev", debug_routes=False))
+    app_off.state.event_repo = InMemoryEventRepository()
     client_off = TestClient(app_off)
     headers_a = {"X-Dev-User": "user-a"}
     ev_off = client_off.post("/api/v1/events", headers=headers_a, json={"name": "Off"}).json()["id"]
@@ -151,6 +153,7 @@ def test_debug_problem_route_enabled_and_disabled() -> None:
 
     # 2. DEBUG_ROUTES=true -> 200 for owner, 404 for non-owner/missing, 401 when unauth
     app_on = create_app(Settings(env="local", auth_mode="dev", debug_routes=True))
+    app_on.state.event_repo = InMemoryEventRepository()
     client_on = TestClient(app_on)
     headers_b = {"X-Dev-User": "user-b"}
     ev_on = client_on.post("/api/v1/events", headers=headers_a, json={"name": "On"}).json()["id"]
@@ -166,6 +169,6 @@ def test_debug_problem_route_enabled_and_disabled() -> None:
 
     ok = client_on.get(f"/api/v1/events/{ev_on}/debug/problem", headers=headers_a)
     assert ok.status_code == 200
-    _validate_openapi_schema("ProblemInput", ok.json())
+    _validate_openapi_schema("LegacyProblemInput", ok.json())
     assert ok.json()["settings"] == {"seniorAge": 60}
     assert ok.json()["params"] == {"timeLimitSec": 15, "seed": 42}

@@ -8,6 +8,7 @@ import { LandingPage } from './pages/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { EventWorkspaceLayout } from './pages/workspace/EventWorkspaceLayout';
 import { GuestsPage } from './pages/workspace/GuestsPage';
+import { OrganiserManagePage } from './pages/workspace/OrganiserManagePage';
 import { PlanPage } from './pages/workspace/PlanPage';
 import { SetupPage } from './pages/workspace/SetupPage';
 
@@ -31,6 +32,7 @@ export const appRoutes: RouteObject[] = [
               { index: true, element: <Navigate to="setup" replace /> },
               { path: 'setup', element: <SetupPage /> },
               { path: 'guests', element: <GuestsPage /> },
+              { path: 'manage', element: <OrganiserManagePage /> },
               { path: 'plan', element: <PlanPage /> },
             ],
           },

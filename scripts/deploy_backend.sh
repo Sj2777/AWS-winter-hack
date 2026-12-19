@@ -12,6 +12,11 @@ sam build \
   --build-dir "${REPO_ROOT}/.aws-sam/build"
 
 PARAM_OVERRIDES=("ReservedConcurrency=${RESERVED_CONCURRENCY}")
+if [[ -z "${GUEST_TOKEN_SECRET:-}" ]]; then
+  echo "GUEST_TOKEN_SECRET must be set to a strong secret before deployment." >&2
+  exit 1
+fi
+PARAM_OVERRIDES+=("GuestTokenSecret=${GUEST_TOKEN_SECRET}")
 if [[ -n "${ALLOWED_ORIGINS:-}" ]]; then
   PARAM_OVERRIDES+=("AllowedOrigins=${ALLOWED_ORIGINS}")
 fi

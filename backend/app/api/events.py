@@ -8,12 +8,14 @@ from fastapi import APIRouter, Depends, Path, Request, Response, status
 
 from app.auth import CurrentUser
 from app.domain.models import (
+    ChangePhaseRequest,
     CreateEventRequest,
     Event,
     EventSummary,
     UpdateEventRequest,
 )
 from app.domain.services import events as event_service
+from app.domain.services import phase as phase_service
 from app.repo.base import EventRepository
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -55,6 +57,18 @@ def get_event(
     return event_service.get_event_for_user(repo, user_id, event_id)
 
 
+@router.post("/{event_id}/phase", response_model=Event)
+def change_event_phase(
+    event_id: EventIdPath,
+    body: ChangePhaseRequest,
+    user_id: CurrentUser,
+    repo: EventRepoDep,
+) -> Event:
+    """Open, freeze, or reopen guest responses for an event."""
+    event = event_service.get_event_for_user(repo, user_id, event_id)
+    return phase_service.change_phase(repo, event, body.action, body.deadline)
+
+
 @router.patch("/{event_id}", response_model=Event)
 def update_event(
     event_id: EventIdPath,
@@ -75,10 +89,17 @@ def delete_event(
 ) -> Response:
     """Delete an event owned by the authenticated user and all its blueprint objects."""
     storage = request.app.state.blueprint_storage
+    csv_storage = getattr(request.app.state, "guest_csv_storage", None)
+
+    def cleanup(_blueprint) -> None:
+        storage.delete_prefix(f"blueprints/{event_id}/")
+        if csv_storage is not None:
+            csv_storage.delete(event_id)
+
     event_service.delete_event(
         repo,
         user_id,
         event_id,
-        on_delete_blueprint=lambda _bp: storage.delete_prefix(f"blueprints/{event_id}/"),
+        on_delete_blueprint=cleanup,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

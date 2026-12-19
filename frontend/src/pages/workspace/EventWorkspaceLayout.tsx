@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Inbox,
   Loader2,
   QrCode,
   RotateCcw,
@@ -20,6 +21,8 @@ import { EventQrModal } from '../../components/plan/EventQrModal';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/toastContext';
+import { PhaseControlPanel } from '../../components/workspace/PhaseControlPanel';
+import { computeEffectivePhase, getExtendedSettings } from '../../utils/eventSettings';
 import { WorkspaceContext, type SaveBarConfig } from './WorkspaceContext';
 
 export function EventWorkspaceLayout() {
@@ -160,6 +163,9 @@ export function EventWorkspaceLayout() {
   }
 
   const event = eventQuery.data;
+  const extendedSettings = getExtendedSettings(event.settings);
+  const effectivePhase = computeEffectivePhase(extendedSettings);
+  const hasGuests = event.families.some((f) => f.members.length > 0);
 
   const steps = [
     {
@@ -175,8 +181,14 @@ export function EventWorkspaceLayout() {
       icon: Users,
     },
     {
+      to: `/events/${event.id}/manage`,
+      label: '3. Manage',
+      subtitle: 'Queue, disputes & groups',
+      icon: Inbox,
+    },
+    {
       to: `/events/${event.id}/plan`,
-      label: '3. Plan',
+      label: '4. Plan',
       subtitle: 'Readiness & generate',
       icon: ClipboardList,
     },
@@ -212,20 +224,38 @@ export function EventWorkspaceLayout() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setQrOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-burgundy-200 bg-burgundy-50 px-3.5 py-2 text-xs font-semibold text-burgundy-800 transition hover:bg-burgundy-100"
-          >
-            <QrCode className="h-4 w-4" aria-hidden="true" />
-            <span>Guest QR &amp; Live View</span>
-          </button>
+          {effectivePhase !== 'draft' ? (
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-burgundy-200 bg-burgundy-50 px-3.5 py-2 text-xs font-semibold text-burgundy-800 transition hover:bg-burgundy-100"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span>Guest QR &amp; Live View</span>
+            </button>
+          ) : (
+            <span
+              className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs font-medium text-stone-500"
+              title="Open the event to share the guest QR and link"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span>Open event to share guest QR</span>
+            </span>
+          )}
         </div>
 
-        {/* 3-Step Stepper */}
+        <PhaseControlPanel
+          eventId={event.id}
+          settings={extendedSettings}
+          hasTables={event.tables.length > 0}
+          hasGuests={hasGuests}
+          onPhaseChanged={refreshEvent}
+        />
+
+        {/* 4-Step Stepper */}
         <nav
           aria-label="Event setup steps"
-          className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3"
+          className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
         >
           {steps.map((step) => {
             const Icon = step.icon;

@@ -9,13 +9,13 @@ from fastapi import APIRouter, Request
 from app.api.events import EventIdPath, EventRepoDep
 from app.auth import CurrentUser
 from app.config import Settings
-from app.domain.models import ProblemInput
+from app.domain.models import LegacyProblemInput as ProblemInput
 from app.domain.services import problem_builder
 
 router = APIRouter(prefix="/events/{event_id}/debug", tags=["debug"])
 
 
-@router.get("/problem", response_model=ProblemInput)
+@router.get("/problem", response_model=ProblemInput, response_model_exclude_unset=True)
 def get_problem_debug(
     event_id: EventIdPath,
     user_id: CurrentUser,

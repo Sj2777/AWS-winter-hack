@@ -1,0 +1,11 @@
+{
+  "method": "GET",
+  "path": "/public/events/{eventId}/seat",
+  "status": 200,
+  "pathParameters": {
+    "eventId": "e_abc123"
+  },
+  "response": {
+    "status": "seated"
+  }
+}
