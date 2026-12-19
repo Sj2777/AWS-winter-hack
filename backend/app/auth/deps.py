@@ -6,9 +6,12 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from app.auth.guest_token import verify_guest_token
 from app.auth.jwt import CognitoJwtVerifier
 from app.config import Settings
+from app.domain.models import Guest
 from app.errors import UnauthorizedError
+from app.repo.base import EventRepository
 
 _UNAUTHORIZED_MSG = "A valid bearer token is required."
 
@@ -45,3 +48,22 @@ def current_user(request: Request) -> str:
 
 
 CurrentUser = Annotated[str, Depends(current_user)]
+
+
+def current_guest(request: Request) -> Guest:
+    """Resolve the event-scoped guest identified by X-Guest-Token."""
+    token = request.headers.get("X-Guest-Token", "")
+    settings: Settings = request.app.state.settings
+    claims = verify_guest_token(token, settings.guest_token_secret)
+    if claims["eid"] != request.path_params.get("event_id"):
+        raise UnauthorizedError(
+            "Guest token is for a different event.", code="guest_token_required"
+        )
+    repo: EventRepository = request.app.state.event_repo
+    guest = repo.get_guest(claims["eid"], claims["gid"])
+    if guest is None or guest.claimed_at is None:
+        raise UnauthorizedError("A valid guest token is required.", code="guest_token_required")
+    return guest
+
+
+CurrentGuest = Annotated[Guest, Depends(current_guest)]
