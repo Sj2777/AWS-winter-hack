@@ -1,12 +1,24 @@
 """Buffer-seat distribution helper for the cluster seating solver.
 
-PROVISIONAL formula (shared contract with RS-1's ``plan_checker.buffer_share``):
+Formula (shared contract with RS-1's ``plan_checker.buffer_share``):
     base = buffer_seats // num_tables
     rem  = buffer_seats % num_tables
-    first ``rem`` tables in problem order get ``base + 1``, the rest get ``base``.
+    The first ``rem`` tables in PROBLEM order receive ``base + 1`` buffer seats;
+    the remaining ``num_tables - rem`` tables receive ``base``.
 
-Normal-priority guests may occupy at most ``seats - buffer_share[table_id]``
-seats at a table; low-priority guests may use the full ``seats`` capacity.
+Worked example:
+    ``buffer_seats = 10`` across ``25`` tables (``t1..t25``):
+        base = 10 // 25 = 0, rem = 10 % 25 = 10
+        ``t1..t10`` each reserve 1 buffer seat (normal cap = seats - 1).
+        ``t11..t25`` each reserve 0 buffer seats (normal cap = seats).
+
+This sequential split is acceptable for MVP; revisit if buffer should be spread
+spatially across the floor plan.
+
+Normal-priority (non-pinned) guests may occupy at most
+``seats - buffer_share[table_id]`` seats at a table; low-priority guests may use
+the full ``seats`` capacity. Pinned guests are exempt from the buffer cap (they
+still consume physical table capacity).
 """
 
 from __future__ import annotations

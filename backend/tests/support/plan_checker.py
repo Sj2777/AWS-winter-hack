@@ -127,9 +127,16 @@ def check_plan(
     table_by_id = {str(t["id"]): t for t in tables}
     guest_by_id = {str(g["id"]): g for g in guests}
     seatable_ids: set[str] = set()
+    guest_to_cluster: dict[str, str] = {}
+    pinned_guest_ids: set[str] = {str(p["guestId"]) for p in pinned_assignments}
     for c in clusters:
+        cid = str(c["id"])
         for mid in c.get("memberIds") or []:
-            seatable_ids.add(str(mid))
+            mid_s = str(mid)
+            seatable_ids.add(mid_s)
+            guest_to_cluster[mid_s] = cid
+            if c.get("pinnedTableId") is not None:
+                pinned_guest_ids.add(mid_s)
 
     buf_shares = buffer_share(tables, int(settings.get("bufferSeats", 0)))
     nbrs = table_neighbors(tables)
@@ -168,7 +175,8 @@ def check_plan(
             continue
         assigned[gid] = tid
         table_total[tid] += 1
-        if guest_by_id[gid].get("priority", "normal") == "normal":
+        # Buffer policy excludes pinned guests (they still count toward physical capacity).
+        if guest_by_id[gid].get("priority", "normal") == "normal" and gid not in pinned_guest_ids:
             table_normal[tid] += 1
 
     # --- Missing / overlapping guests ---------------------------------------
@@ -214,6 +222,7 @@ def check_plan(
             )
 
     # --- keep_apart (hard) --------------------------------------------------
+    notes_text = str(stats.get("notes") or "")
     for con in constraints:
         ctype = str(con.get("type") or "")
         mids = [str(m) for m in (con.get("memberIds") or [])]
@@ -222,13 +231,23 @@ def check_plan(
         a, b = mids
         if ctype == "keep_apart":
             if a in assigned and b in assigned and assigned[a] == assigned[b]:
-                violations.append(
-                    Violation(
-                        "keep_apart",
-                        f"Constraint {con.get('id', '')} violated: {a} and {b} at {assigned[a]}.",
-                        (a, b, assigned[a]),
-                    )
+                same_cluster = (
+                    a in guest_to_cluster
+                    and b in guest_to_cluster
+                    and guest_to_cluster[a] == guest_to_cluster[b]
                 )
+                if same_cluster and "keep_apart_inside_cluster" in notes_text:
+                    soft_notes.append(
+                        f"keep_apart_inside_cluster {con.get('id', '')}: {a} and {b} share cluster {guest_to_cluster[a]} (reported)"
+                    )
+                else:
+                    violations.append(
+                        Violation(
+                            "keep_apart",
+                            f"Constraint {con.get('id', '')} violated: {a} and {b} at {assigned[a]}.",
+                            (a, b, assigned[a]),
+                        )
+                    )
         elif ctype == "feud":
             if a in assigned and b in assigned and assigned[a] == assigned[b]:
                 soft_notes.append(f"feud {con.get('id', '')}: {a} and {b} share {assigned[a]}")

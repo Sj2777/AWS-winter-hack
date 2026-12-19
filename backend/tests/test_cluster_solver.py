@@ -127,9 +127,10 @@ def test_keep_apart_inside_cluster_reports_note_without_crash() -> None:
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert "keep_apart_inside_cluster" in plan["stats"]["notes"]
     assert "g_1" in plan["stats"]["notes"] and "g_2" in plan["stats"]["notes"]
-    # Per RS-2 decision: cluster is left seated (not crashed or split).
+    # Per RS-3 Part E: reported keep_apart_inside_cluster is a soft_note, not a violation.
     result = check_plan(prob, plan)
-    assert any(v.code == "keep_apart" for v in result.violations)
+    assert result.ok is True
+    assert any("keep_apart_inside_cluster" in n for n in result.soft_notes)
 
 
 def test_feud_separated_when_spare_capacity_exists() -> None:
