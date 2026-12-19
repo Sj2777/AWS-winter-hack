@@ -1,5 +1,5 @@
 {
-  "eventId": "e_edge_oversized",
+  "eventId": "e_000001",
   "revision": 1,
   "version": 1,
   "settings": {
@@ -12,7 +12,7 @@
   },
   "tables": [
     {
-      "id": "t1",
+      "id": "t_000001",
       "label": "T1",
       "seats": 10,
       "tags": [
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "t2",
+      "id": "t_000002",
       "label": "T2",
       "seats": 10,
       "tags": [
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "t3",
+      "id": "t_000003",
       "label": "T3",
       "seats": 10,
       "tags": [],
@@ -49,7 +49,7 @@
   ],
   "guests": [
     {
-      "id": "g_1",
+      "id": "g_000000000001",
       "name": "BigFam 1",
       "age": 65,
       "priority": "normal",
@@ -58,7 +58,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_2",
+      "id": "g_000000000002",
       "name": "BigFam 2",
       "age": 30,
       "priority": "normal",
@@ -67,7 +67,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_3",
+      "id": "g_000000000003",
       "name": "BigFam 3",
       "age": 30,
       "priority": "normal",
@@ -76,7 +76,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_4",
+      "id": "g_000000000004",
       "name": "BigFam 4",
       "age": 30,
       "priority": "normal",
@@ -85,7 +85,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_5",
+      "id": "g_000000000005",
       "name": "BigFam 5",
       "age": 30,
       "priority": "normal",
@@ -94,7 +94,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_6",
+      "id": "g_000000000006",
       "name": "BigFam 6",
       "age": 30,
       "priority": "normal",
@@ -103,7 +103,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_7",
+      "id": "g_000000000007",
       "name": "BigFam 7",
       "age": 30,
       "priority": "normal",
@@ -112,7 +112,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_8",
+      "id": "g_000000000008",
       "name": "BigFam 8",
       "age": 30,
       "priority": "normal",
@@ -121,7 +121,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_9",
+      "id": "g_000000000009",
       "name": "BigFam 9",
       "age": 30,
       "priority": "normal",
@@ -130,7 +130,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_10",
+      "id": "g_000000000010",
       "name": "BigFam 10",
       "age": 30,
       "priority": "normal",
@@ -139,7 +139,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_11",
+      "id": "g_000000000011",
       "name": "BigFam 11",
       "age": 30,
       "priority": "normal",
@@ -148,7 +148,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_12",
+      "id": "g_000000000012",
       "name": "BigFam 12",
       "age": 30,
       "priority": "normal",
@@ -157,7 +157,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_13",
+      "id": "g_000000000013",
       "name": "BigFam 13",
       "age": 30,
       "priority": "normal",
@@ -166,7 +166,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_14",
+      "id": "g_000000000014",
       "name": "BigFam 14",
       "age": 30,
       "priority": "normal",
@@ -175,7 +175,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_15",
+      "id": "g_000000000015",
       "name": "Small A1",
       "age": 32,
       "priority": "normal",
@@ -184,7 +184,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_16",
+      "id": "g_000000000016",
       "name": "Small A2",
       "age": 32,
       "priority": "normal",
@@ -193,7 +193,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_17",
+      "id": "g_000000000017",
       "name": "Small B1",
       "age": 32,
       "priority": "normal",
@@ -202,7 +202,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_18",
+      "id": "g_000000000018",
       "name": "Small B2",
       "age": 32,
       "priority": "normal",
@@ -213,22 +213,22 @@
   ],
   "clusters": [
     {
-      "id": "c_big",
+      "id": "c_000000000001",
       "memberIds": [
-        "g_1",
-        "g_2",
-        "g_3",
-        "g_4",
-        "g_5",
-        "g_6",
-        "g_7",
-        "g_8",
-        "g_9",
-        "g_10",
-        "g_11",
-        "g_12",
-        "g_13",
-        "g_14"
+        "g_000000000001",
+        "g_000000000002",
+        "g_000000000003",
+        "g_000000000004",
+        "g_000000000005",
+        "g_000000000006",
+        "g_000000000007",
+        "g_000000000008",
+        "g_000000000009",
+        "g_000000000010",
+        "g_000000000011",
+        "g_000000000012",
+        "g_000000000013",
+        "g_000000000014"
       ],
       "needs": {
         "wheelchair": false,
@@ -239,10 +239,10 @@
       "closed": false
     },
     {
-      "id": "c_small_a",
+      "id": "c_000000000002",
       "memberIds": [
-        "g_15",
-        "g_16"
+        "g_000000000015",
+        "g_000000000016"
       ],
       "needs": {
         "wheelchair": false,
@@ -253,10 +253,10 @@
       "closed": false
     },
     {
-      "id": "c_small_b",
+      "id": "c_000000000003",
       "memberIds": [
-        "g_17",
-        "g_18"
+        "g_000000000017",
+        "g_000000000018"
       ],
       "needs": {
         "wheelchair": false,

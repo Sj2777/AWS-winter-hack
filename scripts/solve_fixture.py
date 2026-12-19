@@ -23,9 +23,7 @@ BACKEND_DIR = REPO_ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-# Isolated import of the temporary mirror model from RS-0.
-# Replace this single line with the real ProblemInput import when Step 0 stubs land.
-from tests.test_problem_input_fixtures import _RedesignProblemInput as ProblemInputModel  # noqa: E402
+from app.domain.models import ProblemInput as ProblemInputModel  # noqa: E402
 from tests.support.naive_solver import solve_naive  # noqa: E402
 from tests.support.plan_checker import check_plan  # noqa: E402
 
@@ -65,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw = json.loads(fixture_path.read_text(encoding="utf-8"))
         validated = ProblemInputModel.model_validate(raw)
-        problem = validated.model_dump(mode="json")
+        problem = validated.model_dump(mode="json", by_alias=True)
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: failed to load/validate fixture: {exc}", file=sys.stderr)
         return 2

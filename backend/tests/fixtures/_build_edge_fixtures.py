@@ -42,9 +42,14 @@ files, which must remain strict ``ProblemInput`` payloads per redesign_plan.md Â
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 OUT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = OUT_DIR.parents[2]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from remap_fixture_ids import remap  # noqa: E402
 
 
 def _guest(
@@ -99,6 +104,7 @@ def _table(tid: str, label: str, seats: int, x: float, y: float, tags: list[str]
 
 def _write(name: str, payload: dict) -> None:
     path = OUT_DIR / name
+    payload = remap(payload, event_index=1)
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {path.name}")
 

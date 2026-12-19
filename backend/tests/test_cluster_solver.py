@@ -55,7 +55,7 @@ def test_250_fixture_solves_and_respects_buffer_and_clusters() -> None:
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     # RS-4: oversized cluster c_1 is now split across neighbouring tables.
-    assert "c_1" in plan["stats"]["clusterSplits"]
+    assert "c_000000000001" in plan["stats"]["clusterSplits"]
 
 
 def test_generator_dispatch_routes_cluster_problem() -> None:
@@ -120,7 +120,8 @@ def test_keep_apart_inside_cluster_reports_note_without_crash() -> None:
     prob = _load(EDGE_DIR / "edge-keepapart-conflict.json")
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert "keep_apart_inside_cluster" in plan["stats"]["notes"]
-    assert "g_1" in plan["stats"]["notes"] and "g_2" in plan["stats"]["notes"]
+    assert "g_000000000001" in plan["stats"]["notes"]
+    assert "g_000000000002" in plan["stats"]["notes"]
     # Per RS-3 Part E: reported keep_apart_inside_cluster is a soft_note, not a violation.
     result = check_plan(prob, plan)
     assert result.ok is True

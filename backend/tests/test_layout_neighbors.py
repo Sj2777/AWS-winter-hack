@@ -125,5 +125,5 @@ def test_250_fixture_adjacent_split_without_fallback_note() -> None:
     plan = cluster_solver.solve_problem(data, seed=1, workers=1)
     assert_plan_ok(data, plan)
     assert plan["unseated"] == []
-    assert plan["stats"]["clusterSplits"] == ["c_1"]
+    assert plan["stats"]["clusterSplits"] == ["c_000000000001"]
     assert "split_not_adjacent" not in plan["stats"]["notes"]

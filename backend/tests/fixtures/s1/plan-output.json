@@ -1,22 +1,70 @@
 {
   "id": "p_small01",
-  "eventId": "e_small1",
+  "eventId": "e_000001",
   "version": 1,
   "basedOnRevision": 3,
   "stale": false,
   "assignments": [
-    { "memberId": "g_1", "tableId": "t1", "tentative": false },
-    { "memberId": "g_2", "tableId": "t1", "tentative": false },
-    { "memberId": "g_3", "tableId": "t1", "tentative": false },
-    { "memberId": "g_4", "tableId": "t1", "tentative": false },
-    { "memberId": "g_12", "tableId": "t1", "tentative": true },
-    { "memberId": "g_5", "tableId": "t2", "tentative": false },
-    { "memberId": "g_6", "tableId": "t2", "tentative": false },
-    { "memberId": "g_7", "tableId": "t2", "tentative": false },
-    { "memberId": "g_8", "tableId": "t2", "tentative": false },
-    { "memberId": "g_9", "tableId": "t3", "tentative": false },
-    { "memberId": "g_10", "tableId": "t3", "tentative": false },
-    { "memberId": "g_11", "tableId": "t3", "tentative": false }
+    {
+      "memberId": "g_000000000001",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000002",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000003",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000004",
+      "tableId": "t_000001",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000012",
+      "tableId": "t_000001",
+      "tentative": true
+    },
+    {
+      "memberId": "g_000000000005",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000006",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000007",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000008",
+      "tableId": "t_000002",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000009",
+      "tableId": "t_000003",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000010",
+      "tableId": "t_000003",
+      "tentative": false
+    },
+    {
+      "memberId": "g_000000000011",
+      "tableId": "t_000003",
+      "tentative": false
+    }
   ],
   "unseated": [],
   "unseatedReasons": {},

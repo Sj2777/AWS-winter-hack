@@ -84,9 +84,9 @@ def test_250_fixture_splits_oversized_cluster_c1() -> None:
     prob = _load(S1_DIR / "problem-input-250.json")
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
-    assert "c_1" in plan["stats"]["clusterSplits"]
+    assert "c_000000000001" in plan["stats"]["clusterSplits"]
     by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
-    c1 = next(c for c in prob["clusters"] if c["id"] == "c_1")
+    c1 = next(c for c in prob["clusters"] if c["id"] == "c_000000000001")
     assert all(m in by_guest for m in c1["memberIds"])
 
 

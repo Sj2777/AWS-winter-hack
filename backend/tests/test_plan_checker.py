@@ -8,16 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from app.domain.models import ProblemInput
 from tests.support.naive_solver import solve_naive
 from tests.support.plan_checker import (
     assert_plan_ok,
     buffer_share,
     check_plan,
 )
-# Isolated import of the temporary mirror model from RS-0.
-# Replace this single line with the real ProblemInput import when Step 0 stubs land.
-from tests.test_problem_input_fixtures import _RedesignProblemInput as ProblemInputModel
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 S1_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "s1"
 EDGE_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -62,7 +59,7 @@ def test_buffer_share_not_divisible() -> None:
 @pytest.mark.parametrize("filename", EDGE_FIXTURES)
 def test_edge_fixture_validates_against_problem_input(filename: str) -> None:
     data = _load(EDGE_DIR / filename)
-    ProblemInputModel.model_validate(data)
+    ProblemInput.model_validate(data)
 
 
 # --- RS-0 plan-output.json passes checker -----------------------------------
@@ -100,7 +97,7 @@ def test_oversized_cluster_is_split_and_reported() -> None:
     prob = _load(EDGE_DIR / "edge-oversized-cluster.json")
     plan = solve_naive(prob)
     assert_plan_ok(prob, plan)
-    assert "c_big" in plan["stats"]["clusterSplits"]
+    assert "c_000000000001" in plan["stats"]["clusterSplits"]
     assert plan["unseated"] == []
 
 
@@ -119,12 +116,12 @@ def test_pinned_fixture_honors_fit_and_unseats_impossible() -> None:
     plan = solve_naive(prob)
     assert_plan_ok(prob, plan)
     by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
-    assert by_guest["g_1"] == "t1"
-    assert by_guest["g_2"] == "t2"
-    assert by_guest["g_3"] == "t2"
-    assert by_guest["g_4"] == "t2"
-    assert by_guest["g_5"] == "t2"
-    for gid in ("g_6", "g_7", "g_8", "g_9", "g_10", "g_11"):
+    assert by_guest["g_000000000001"] == "t_000001"
+    assert by_guest["g_000000000002"] == "t_000002"
+    assert by_guest["g_000000000003"] == "t_000002"
+    assert by_guest["g_000000000004"] == "t_000002"
+    assert by_guest["g_000000000005"] == "t_000002"
+    for gid in ("g_000000000006", "g_000000000007", "g_000000000008", "g_000000000009", "g_000000000010", "g_000000000011"):
         assert gid in plan["unseated"]
         assert plan["unseatedReasons"][gid]
 
@@ -156,13 +153,13 @@ def _codes(prob: dict, plan: dict, *, allow_split_clusters: bool = True) -> set[
 
 def test_violation_unknown_guest() -> None:
     prob, plan = _base_small()
-    plan["assignments"].append({"memberId": "g_999", "tableId": "t3", "tentative": False})
+    plan["assignments"].append({"memberId": "g_000000000999", "tableId": "t_000003", "tentative": False})
     assert "unknown_guest" in _codes(prob, plan)
 
 
 def test_violation_unknown_table() -> None:
     prob, plan = _base_small()
-    plan["assignments"][0]["tableId"] = "t999"
+    plan["assignments"][0]["tableId"] = "t_999999"
     assert "unknown_table" in _codes(prob, plan)
 
 
@@ -195,8 +192,8 @@ def test_violation_capacity() -> None:
     prob, plan = _base_small()
     # Move g_11 onto t1 (already has 5 guests, seats=5 -> 6 > 5).
     for a in plan["assignments"]:
-        if a["memberId"] == "g_11":
-            a["tableId"] = "t1"
+        if a["memberId"] == "g_000000000011":
+            a["tableId"] = "t_000001"
     assert "capacity" in _codes(prob, plan)
 
 
@@ -204,8 +201,8 @@ def test_violation_buffer() -> None:
     prob, plan = _base_small()
     # Move g_11 (normal) onto t2 (already 4 normal, normal_cap = 5 - 1 = 4 -> 5 > 4).
     for a in plan["assignments"]:
-        if a["memberId"] == "g_11":
-            a["tableId"] = "t2"
+        if a["memberId"] == "g_000000000011":
+            a["tableId"] = "t_000002"
     assert "buffer" in _codes(prob, plan)
 
 
@@ -213,18 +210,18 @@ def test_violation_keep_apart() -> None:
     prob, plan = _base_small()
     # k1 keeps g_1 and g_8 apart; put g_8 at t1 with g_1.
     for a in plan["assignments"]:
-        if a["memberId"] == "g_8":
-            a["tableId"] = "t1"
+        if a["memberId"] == "g_000000000008":
+            a["tableId"] = "t_000001"
     assert "keep_apart" in _codes(prob, plan)
 
 
 def test_violation_pins_guest_and_cluster() -> None:
     prob, plan = _base_small()
-    prob["pinnedAssignments"] = [{"guestId": "g_11", "tableId": "t2"}]
+    prob["pinnedAssignments"] = [{"guestId": "g_000000000011", "tableId": "t_000002"}]
     assert "pins" in _codes(prob, plan)
 
     prob2, plan2 = _base_small()
-    prob2["clusters"][0]["pinnedTableId"] = "t3"
+    prob2["clusters"][0]["pinnedTableId"] = "t_000003"
     assert "pins" in _codes(prob2, plan2)
 
 
@@ -232,15 +229,15 @@ def test_violation_cluster_split_unlisted_disallowed_and_stale() -> None:
     prob, plan = _base_small()
     # Split c_3 (g_9, g_10) across t3 and t2 without listing it.
     for a in plan["assignments"]:
-        if a["memberId"] == "g_10":
-            a["tableId"] = "t2"
+        if a["memberId"] == "g_000000000010":
+            a["tableId"] = "t_000002"
     assert "cluster_split" in _codes(prob, plan)
 
     # Listed, but allow_split_clusters=False.
-    plan["stats"]["clusterSplits"] = ["c_3"]
+    plan["stats"]["clusterSplits"] = ["c_000000000003"]
     assert "cluster_split" in _codes(prob, plan, allow_split_clusters=False)
 
     # Stale entry when no cluster is split.
     prob2, plan2 = _base_small()
-    plan2["stats"]["clusterSplits"] = ["c_1"]
+    plan2["stats"]["clusterSplits"] = ["c_000000000001"]
     assert "cluster_split" in _codes(prob2, plan2)

@@ -1,5 +1,5 @@
 {
-  "eventId": "e_edge_keepapart_conflict",
+  "eventId": "e_000001",
   "revision": 1,
   "version": 1,
   "settings": {
@@ -12,7 +12,7 @@
   },
   "tables": [
     {
-      "id": "t1",
+      "id": "t_000001",
       "label": "T1",
       "seats": 6,
       "tags": [],
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "t2",
+      "id": "t_000002",
       "label": "T2",
       "seats": 6,
       "tags": [],
@@ -34,7 +34,7 @@
   ],
   "guests": [
     {
-      "id": "g_1",
+      "id": "g_000000000001",
       "name": "Conflict A",
       "age": 32,
       "priority": "normal",
@@ -43,7 +43,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_2",
+      "id": "g_000000000002",
       "name": "Conflict B",
       "age": 32,
       "priority": "normal",
@@ -52,7 +52,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_3",
+      "id": "g_000000000003",
       "name": "Conflict C",
       "age": 32,
       "priority": "normal",
@@ -61,7 +61,7 @@
       "wheelchair": false
     },
     {
-      "id": "g_4",
+      "id": "g_000000000004",
       "name": "Other D",
       "age": 32,
       "priority": "normal",
@@ -72,11 +72,11 @@
   ],
   "clusters": [
     {
-      "id": "c_conflict",
+      "id": "c_000000000001",
       "memberIds": [
-        "g_1",
-        "g_2",
-        "g_3"
+        "g_000000000001",
+        "g_000000000002",
+        "g_000000000003"
       ],
       "needs": {
         "wheelchair": false,
@@ -87,9 +87,9 @@
       "closed": false
     },
     {
-      "id": "s_g_4",
+      "id": "s_g_000000000004",
       "memberIds": [
-        "g_4"
+        "g_000000000004"
       ],
       "needs": {
         "wheelchair": false,
@@ -102,11 +102,11 @@
   ],
   "constraints": [
     {
-      "id": "k1",
+      "id": "c_000001",
       "type": "keep_apart",
       "memberIds": [
-        "g_1",
-        "g_2"
+        "g_000000000001",
+        "g_000000000002"
       ]
     }
   ],

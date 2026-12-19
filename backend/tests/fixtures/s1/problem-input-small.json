@@ -1,39 +1,265 @@
 {
-  "eventId": "e_small1",
+  "eventId": "e_000001",
   "revision": 3,
   "version": 1,
-  "settings": { "seniorAge": 60, "bufferSeats": 2 },
-  "params": { "timeLimitSec": 15, "seed": 1 },
+  "settings": {
+    "seniorAge": 60,
+    "bufferSeats": 2
+  },
+  "params": {
+    "timeLimitSec": 15,
+    "seed": 1
+  },
   "tables": [
-    { "id": "t1", "label": "T1", "seats": 5, "tags": ["warm", "accessible"], "position": { "x": 0.2, "y": 0.5 } },
-    { "id": "t2", "label": "T2", "seats": 5, "tags": ["kids"], "position": { "x": 0.5, "y": 0.5 } },
-    { "id": "t3", "label": "T3", "seats": 5, "tags": [], "position": { "x": 0.8, "y": 0.5 } }
+    {
+      "id": "t_000001",
+      "label": "T1",
+      "seats": 5,
+      "tags": [
+        "warm",
+        "accessible"
+      ],
+      "position": {
+        "x": 0.2,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t_000002",
+      "label": "T2",
+      "seats": 5,
+      "tags": [
+        "kids"
+      ],
+      "position": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "id": "t_000003",
+      "label": "T3",
+      "seats": 5,
+      "tags": [],
+      "position": {
+        "x": 0.8,
+        "y": 0.5
+      }
+    }
   ],
   "guests": [
-    { "id": "g_1", "name": "Asha Mehta", "age": 72, "priority": "normal", "familySide": "bride", "vipTier": 2, "wheelchair": true },
-    { "id": "g_2", "name": "Rohan Mehta", "age": 45, "priority": "normal", "familySide": "bride", "vipTier": 1, "wheelchair": false },
-    { "id": "g_3", "name": "Kavita Mehta", "age": 40, "priority": "normal", "familySide": "bride", "vipTier": 1, "wheelchair": false },
-    { "id": "g_4", "name": "Diya Mehta", "age": 7, "priority": "normal", "familySide": "bride", "vipTier": 0, "wheelchair": false },
-    { "id": "g_5", "name": "Vikram Shah", "age": 38, "priority": "normal", "familySide": "groom", "vipTier": 0, "wheelchair": false },
-    { "id": "g_6", "name": "Neha Shah", "age": 35, "priority": "normal", "familySide": "groom", "vipTier": 0, "wheelchair": false },
-    { "id": "g_7", "name": "Aarav Shah", "age": 5, "priority": "normal", "familySide": "groom", "vipTier": 0, "wheelchair": false },
-    { "id": "g_8", "name": "Suresh Verma", "age": 52, "priority": "normal", "familySide": "groom", "vipTier": 0, "wheelchair": false },
-    { "id": "g_9", "name": "Priya Nair", "age": 33, "priority": "normal", "familySide": "bride", "vipTier": 0, "wheelchair": false },
-    { "id": "g_10", "name": "Arjun Nair", "age": 34, "priority": "normal", "familySide": "bride", "vipTier": 0, "wheelchair": false },
-    { "id": "g_11", "name": "Meera Joshi", "age": 29, "priority": "normal", "familySide": null, "vipTier": 0, "wheelchair": false },
-    { "id": "g_12", "name": "Kabir Rao", "age": 26, "priority": "low", "familySide": null, "vipTier": 0, "wheelchair": false }
+    {
+      "id": "g_000000000001",
+      "name": "Asha Mehta",
+      "age": 72,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 2,
+      "wheelchair": true
+    },
+    {
+      "id": "g_000000000002",
+      "name": "Rohan Mehta",
+      "age": 45,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 1,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000003",
+      "name": "Kavita Mehta",
+      "age": 40,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 1,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000004",
+      "name": "Diya Mehta",
+      "age": 7,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000005",
+      "name": "Vikram Shah",
+      "age": 38,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000006",
+      "name": "Neha Shah",
+      "age": 35,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000007",
+      "name": "Aarav Shah",
+      "age": 5,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000008",
+      "name": "Suresh Verma",
+      "age": 52,
+      "priority": "normal",
+      "familySide": "groom",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000009",
+      "name": "Priya Nair",
+      "age": 33,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000010",
+      "name": "Arjun Nair",
+      "age": 34,
+      "priority": "normal",
+      "familySide": "bride",
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000011",
+      "name": "Meera Joshi",
+      "age": 29,
+      "priority": "normal",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    },
+    {
+      "id": "g_000000000012",
+      "name": "Kabir Rao",
+      "age": 26,
+      "priority": "low",
+      "familySide": null,
+      "vipTier": 0,
+      "wheelchair": false
+    }
   ],
   "clusters": [
-    { "id": "c_1", "memberIds": ["g_1", "g_2", "g_3", "g_4"], "needs": { "wheelchair": true, "elders": true, "kids": true }, "pinnedTableId": null, "closed": false },
-    { "id": "c_2", "memberIds": ["g_5", "g_6", "g_7"], "needs": { "wheelchair": false, "elders": false, "kids": true }, "pinnedTableId": null, "closed": false },
-    { "id": "c_3", "memberIds": ["g_9", "g_10"], "needs": { "wheelchair": false, "elders": false, "kids": false }, "pinnedTableId": null, "closed": false },
-    { "id": "s_g_8", "memberIds": ["g_8"], "needs": { "wheelchair": false, "elders": false, "kids": false }, "pinnedTableId": null, "closed": false },
-    { "id": "s_g_11", "memberIds": ["g_11"], "needs": { "wheelchair": false, "elders": false, "kids": false }, "pinnedTableId": null, "closed": false },
-    { "id": "s_g_12", "memberIds": ["g_12"], "needs": { "wheelchair": false, "elders": false, "kids": false }, "pinnedTableId": null, "closed": false }
+    {
+      "id": "c_000000000001",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000002",
+        "g_000000000003",
+        "g_000000000004"
+      ],
+      "needs": {
+        "wheelchair": true,
+        "elders": true,
+        "kids": true
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "c_000000000002",
+      "memberIds": [
+        "g_000000000005",
+        "g_000000000006",
+        "g_000000000007"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": true
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "c_000000000003",
+      "memberIds": [
+        "g_000000000009",
+        "g_000000000010"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_000000000008",
+      "memberIds": [
+        "g_000000000008"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_000000000011",
+      "memberIds": [
+        "g_000000000011"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    },
+    {
+      "id": "s_g_000000000012",
+      "memberIds": [
+        "g_000000000012"
+      ],
+      "needs": {
+        "wheelchair": false,
+        "elders": false,
+        "kids": false
+      },
+      "pinnedTableId": null,
+      "closed": false
+    }
   ],
   "constraints": [
-    { "id": "k1", "type": "keep_apart", "memberIds": ["g_1", "g_8"] },
-    { "id": "k2", "type": "feud", "memberIds": ["g_5", "g_9"] }
+    {
+      "id": "c_000001",
+      "type": "keep_apart",
+      "memberIds": [
+        "g_000000000001",
+        "g_000000000008"
+      ]
+    },
+    {
+      "id": "c_000002",
+      "type": "feud",
+      "memberIds": [
+        "g_000000000005",
+        "g_000000000009"
+      ]
+    }
   ],
   "pinnedAssignments": []
 }

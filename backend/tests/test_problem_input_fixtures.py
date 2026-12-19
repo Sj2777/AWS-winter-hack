@@ -1,9 +1,6 @@
 """Validation tests for redesign ProblemInput fixtures and example Plan output.
 
-NOTE: Member 1's Step 0 cluster-based ProblemInput Pydantic stubs do not exist in
-``app.domain.models`` yet (the existing ``ProblemInput`` still uses ``families[]``).
-This test defines a temporary mirror model matching ``redesign_plan.md`` §7.2.
-Replace it with the real ``ProblemInput`` import once Step 0 stubs merge.
+Validate redesign fixtures with the real domain models.
 """
 
 from __future__ import annotations
@@ -15,6 +12,8 @@ from typing import Literal
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.models import Plan, ProblemInput
 
 S1_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "s1"
 
@@ -89,52 +88,6 @@ class _PinnedAssignment(BaseModel):
     tableId: str = Field(min_length=1)
 
 
-class _RedesignProblemInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    eventId: str = Field(min_length=1)
-    revision: int = Field(ge=0)
-    version: Literal[1]
-    settings: _ProblemSettings
-    params: _ProblemParams
-    tables: list[_ProblemTable] = Field(min_length=1)
-    guests: list[_ProblemGuest] = Field(min_length=1)
-    clusters: list[_ProblemCluster] = Field(min_length=1)
-    constraints: list[_ProblemConstraint]
-    pinnedAssignments: list[_PinnedAssignment]
-
-
-# --- Mirror of Plan output shape (redesign_plan.md §7.3) ---------------------
-
-
-class _PlanAssignment(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    memberId: str
-    tableId: str
-    tentative: bool
-
-
-class _PlanStats(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    status: Literal["optimal", "feasible", "infeasible", "timeout"]
-    objective: float
-    solveMs: int = Field(ge=0)
-    notes: str
-    clusterSplits: list[str]
-
-
-class _RedesignPlanOutput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    id: str
-    eventId: str
-    version: int = Field(ge=1)
-    basedOnRevision: int = Field(ge=0)
-    stale: bool
-    assignments: list[_PlanAssignment]
-    unseated: list[str]
-    unseatedReasons: dict[str, str]
-    stats: _PlanStats
-
-
 def _buffer_shares(tables: list[_ProblemTable], total_buffer: int) -> dict[str, int]:
     """Spread bufferSeats evenly across tables (largest remainder / index tie-break)."""
     n = len(tables)
@@ -152,7 +105,7 @@ def _load(name: str) -> dict:
 )
 def test_problem_input_fixture_valid(filename: str) -> None:
     data = _load(filename)
-    prob = _RedesignProblemInput.model_validate(data)
+    prob = ProblemInput.model_validate(data)
 
     guest_ids = [g.id for g in prob.guests]
     assert len(guest_ids) == len(set(guest_ids)), "duplicate guest ids"
@@ -168,13 +121,13 @@ def test_problem_input_fixture_valid(filename: str) -> None:
     membership_counts: Counter[str] = Counter()
     guest_to_cluster: dict[str, str] = {}
     for c in prob.clusters:
-        for mid in c.memberIds:
+        for mid in c.member_ids:
             assert mid in guest_by_id, f"cluster {c.id} references unknown guest {mid}"
             membership_counts[mid] += 1
             guest_to_cluster[mid] = c.id
-        if c.pinnedTableId is not None:
-            assert c.pinnedTableId in table_ids
-        if any(guest_by_id[mid].wheelchair for mid in c.memberIds):
+        if c.pinned_table_id is not None:
+            assert c.pinned_table_id in table_ids
+        if any(guest_by_id[mid].wheelchair for mid in c.member_ids):
             assert c.needs.wheelchair is True, f"cluster {c.id} missing effective wheelchair need"
 
     for gid in guest_ids:
@@ -186,7 +139,7 @@ def test_problem_input_fixture_valid(filename: str) -> None:
 
     # Constraints reference real guests; keep_apart not inside one cluster
     for con in prob.constraints:
-        a, b = con.memberIds
+        a, b = con.member_ids
         assert a in guest_by_id and b in guest_by_id
         assert a != b
         if con.type == "keep_apart":
@@ -203,14 +156,14 @@ def test_problem_input_fixture_valid(filename: str) -> None:
 
 
 def test_problem_input_250_requirements() -> None:
-    prob = _RedesignProblemInput.model_validate(_load("problem-input-250.json"))
+    prob = ProblemInput.model_validate(_load("problem-input-250.json"))
     assert len(prob.guests) == 250
     assert len(prob.tables) == 25
     assert all(t.seats == 10 for t in prob.tables)
-    assert prob.settings.bufferSeats == 10
-    assert prob.params.timeLimitSec == 15
+    assert prob.settings.buffer_seats == 10
+    assert prob.params.time_limit_sec == 15
     assert prob.params.seed == 1
-    assert prob.pinnedAssignments == []
+    assert prob.pinned_assignments == []
 
     normal_count = sum(1 for g in prob.guests if g.priority == "normal")
     low_count = sum(1 for g in prob.guests if g.priority == "low")
@@ -220,37 +173,37 @@ def test_problem_input_250_requirements() -> None:
     accessible_tables = [t for t in prob.tables if "accessible" in t.tags]
     assert 1 <= len(accessible_tables) <= 2
 
-    multi_clusters = [c for c in prob.clusters if len(c.memberIds) > 1]
+    multi_clusters = [c for c in prob.clusters if len(c.member_ids) > 1]
     assert len(multi_clusters) == 40
-    oversized = [c for c in prob.clusters if len(c.memberIds) > max(t.seats for t in prob.tables)]
+    oversized = [c for c in prob.clusters if len(c.member_ids) > max(t.seats for t in prob.tables)]
     assert len(oversized) == 1
-    assert len(oversized[0].memberIds) == 12
+    assert len(oversized[0].member_ids) == 12
     assert any(c.needs.wheelchair for c in prob.clusters)
 
 
 def test_plan_output_matches_small_fixture_and_hard_rules() -> None:
-    prob = _RedesignProblemInput.model_validate(_load("problem-input-small.json"))
-    plan = _RedesignPlanOutput.model_validate(_load("plan-output.json"))
+    prob = ProblemInput.model_validate(_load("problem-input-small.json"))
+    plan = Plan.model_validate(_load("plan-output.json"))
 
-    assert plan.eventId == prob.eventId
-    assert plan.basedOnRevision == prob.revision
-    assert plan.stats.clusterSplits == []
+    assert plan.event_id == prob.event_id
+    assert plan.based_on_revision == prob.revision
+    assert plan.stats.cluster_splits == []
 
     guest_by_id = {g.id: g for g in prob.guests}
     table_by_id = {t.id: t for t in prob.tables}
-    buf_shares = _buffer_shares(prob.tables, prob.settings.bufferSeats)
+    buf_shares = _buffer_shares(prob.tables, prob.settings.buffer_seats)
 
     assigned: dict[str, str] = {}
     table_total: Counter[str] = Counter()
     table_normal: Counter[str] = Counter()
     for a in plan.assignments:
-        assert a.memberId in guest_by_id
-        assert a.tableId in table_by_id
-        assert a.memberId not in assigned
-        assigned[a.memberId] = a.tableId
-        table_total[a.tableId] += 1
-        if guest_by_id[a.memberId].priority == "normal":
-            table_normal[a.tableId] += 1
+        assert a.member_id in guest_by_id
+        assert a.table_id in table_by_id
+        assert a.member_id not in assigned
+        assigned[a.member_id] = a.table_id
+        table_total[a.table_id] += 1
+        if guest_by_id[a.member_id].priority == "normal":
+            table_normal[a.table_id] += 1
 
     # All guests accounted for (seated or unseated)
     assert set(assigned) | set(plan.unseated) == set(guest_by_id)
@@ -264,13 +217,13 @@ def test_plan_output_matches_small_fixture_and_hard_rules() -> None:
     # keep_apart respected
     for con in prob.constraints:
         if con.type == "keep_apart":
-            a, b = con.memberIds
+            a, b = con.member_ids
             if a in assigned and b in assigned:
                 assert assigned[a] != assigned[b]
 
     # Clusters sit together & wheelchair cluster on accessible table
     for c in prob.clusters:
-        tables_used = {assigned[mid] for mid in c.memberIds if mid in assigned}
+        tables_used = {assigned[mid] for mid in c.member_ids if mid in assigned}
         assert len(tables_used) <= 1, f"cluster {c.id} split across {tables_used}"
         if c.needs.wheelchair and tables_used:
             tid = next(iter(tables_used))

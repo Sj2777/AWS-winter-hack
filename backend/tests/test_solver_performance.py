@@ -86,14 +86,14 @@ def test_250_without_oversized_cluster_never_worse_than_greedy() -> None:
     prob = deepcopy(_load(S1_DIR / "problem-input-250.json"))
     prob["eventId"] = "e_variant_250_no_oversized"
     prob["settings"]["bufferSeats"] = 0
-    c1 = next(c for c in prob["clusters"] if c["id"] == "c_1")
-    c1["id"] = "c_1a"
+    c1 = next(c for c in prob["clusters"] if c["id"] == "c_000000000001")
+    c1["id"] = "c_000000000101"
     c1["memberIds"] = c1["memberIds"][:6]
     prob["clusters"].insert(
         prob["clusters"].index(c1) + 1,
         {
-            "id": "c_1b",
-            "memberIds": ["g_7", "g_8", "g_9", "g_10", "g_11", "g_12"],
+            "id": "c_000000000102",
+            "memberIds": ["g_000000000007", "g_000000000008", "g_000000000009", "g_000000000010", "g_000000000011", "g_000000000012"],
             "needs": deepcopy(c1["needs"]),
             "pinnedTableId": None,
             "closed": False,

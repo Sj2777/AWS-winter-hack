@@ -103,12 +103,12 @@ def test_edge_pinned_passes_and_unseats_impossible_cluster() -> None:
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
     by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
-    assert by_guest["g_1"] == "t1"
-    assert by_guest["g_2"] == "t2"
-    assert by_guest["g_3"] == "t2"
-    assert by_guest["g_4"] == "t2"
-    assert by_guest["g_5"] == "t2"
-    for gid in ("g_6", "g_7", "g_8", "g_9", "g_10", "g_11"):
+    assert by_guest["g_000000000001"] == "t_000001"
+    assert by_guest["g_000000000002"] == "t_000002"
+    assert by_guest["g_000000000003"] == "t_000002"
+    assert by_guest["g_000000000004"] == "t_000002"
+    assert by_guest["g_000000000005"] == "t_000002"
+    for gid in ("g_000000000006", "g_000000000007", "g_000000000008", "g_000000000009", "g_000000000010", "g_000000000011"):
         assert gid in plan["unseated"]
         assert "pin_exceeds_capacity" in plan["unseatedReasons"][gid]
 
@@ -246,7 +246,7 @@ def test_checker_buffer_excludes_pinned_guests() -> None:
 
 def test_determinism_and_fallback_with_pins(monkeypatch) -> None:
     prob = _load(S1_DIR / "problem-input-small.json")
-    prob["pinnedAssignments"] = [{"guestId": "g_1", "tableId": "t1"}]
+    prob["pinnedAssignments"] = [{"guestId": "g_000000000001", "tableId": "t_000001"}]
     p1 = cluster_solver.solve_problem(prob, seed=9, workers=1)
     p2 = cluster_solver.solve_problem(prob, seed=9, workers=1)
     assert p1["assignments"] == p2["assignments"]
@@ -260,4 +260,4 @@ def test_determinism_and_fallback_with_pins(monkeypatch) -> None:
     assert_plan_ok(prob, fb)
     assert fb["stats"]["solver"] == "greedy_fallback"
     by_guest = {a["memberId"]: a["tableId"] for a in fb["assignments"]}
-    assert by_guest["g_1"] == "t1"
+    assert by_guest["g_000000000001"] == "t_000001"
