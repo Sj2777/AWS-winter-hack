@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -78,3 +79,29 @@ def test_short_wall_cap_stays_valid_and_never_worse_than_greedy() -> None:
         or plan["stats"]["solver"] == "greedy_fallback"
         or plan["stats"]["status"] == "optimal"
     )
+
+
+@pytest.mark.skipif(_SKIP_SLOW, reason="SKIP_SLOW is set")
+def test_250_without_oversized_cluster_never_worse_than_greedy() -> None:
+    prob = deepcopy(_load(EXAMPLES_DIR / "problem-input-250.json"))
+    prob["eventId"] = "e_variant_250_no_oversized"
+    prob["settings"]["bufferSeats"] = 0
+    c1 = next(c for c in prob["clusters"] if c["id"] == "c_1")
+    c1["id"] = "c_1a"
+    c1["memberIds"] = c1["memberIds"][:6]
+    prob["clusters"].insert(
+        prob["clusters"].index(c1) + 1,
+        {
+            "id": "c_1b",
+            "memberIds": ["g_7", "g_8", "g_9", "g_10", "g_11", "g_12"],
+            "needs": deepcopy(c1["needs"]),
+            "pinnedTableId": None,
+            "closed": False,
+        },
+    )
+
+    greedy = cluster_solver.greedy_place(prob, seed=1)
+    plan = cluster_solver.solve_problem(prob, seed=1, time_limit_sec=15.0, workers=1)
+
+    assert_plan_ok(prob, plan)
+    assert plan["stats"]["objective"] <= greedy["stats"]["objective"]

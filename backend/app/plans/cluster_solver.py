@@ -57,13 +57,13 @@ _W_ONE_EMPTY_SEAT = 3
 
 _DEFAULT_TIME_LIMIT_SEC = 15.0
 _MAX_TIME_LIMIT_SEC = 20.0
-# Primary machine-independent stopping rule (RS-11a calibration):
-# On problem-input-250.json, optimality with gap=0.005 finishes in ~5.0s wall time
-# (~2.5-3.0 det time). Setting max_deterministic_time = 15.0 gives generous headroom
-# for harder events while keeping plans reproducible across fast and slow machines.
-_DEFAULT_MAX_DET_TIME = 15.0
-# Cuts 250-guest solve time nearly in half (9.3s -> 5.03s) with exact optimum 20200.
-# Worst-case cost on 20200 is ~101 pts (~12x _W_TABLE_USED or ~33x _W_ONE_EMPTY_SEAT).
+# Primary machine-independent stopping rule. On problem-input-250.json,
+# gap=0.005 reached the gap stop at 1.582 det seconds and 5.098 wall seconds
+# (wall/det = 3.22). To bind before the 15s wall cap on a machine 3x slower,
+# D * 3.22 * 3 <= 15 requires D <= 1.55, which is below the 1.582 det seconds
+# needed for this fixture's gap stop. Keep 15.0 rather than force a conflict.
+# On this machine, gap=0.005 cuts the 250 solve from 8.552s to 5.098s
+# with exact optimum 20200. Worst-case cost on 20200 is ~101 pts.
 _DEFAULT_RELATIVE_GAP_LIMIT = 0.005
 
 _LEGACY_GUEST_FIELDS = frozenset({"languages", "community", "womenizer", "isWomenizer", "is_womenizer"})

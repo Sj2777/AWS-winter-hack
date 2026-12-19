@@ -48,13 +48,54 @@ Dominance guard (asserted at import time): `_W_UNSEATED_NORMAL > _MAX_GUESTS * _
 - If a whole-cluster pin cannot fit, all its members stay unseated with `pin_exceeds_capacity`.
 - If members of one cluster are pinned to different tables (`pins_span_tables`), each valid pin is honoured per guest, unpinned members fill pinned tables (else `no_seat_at_pinned_table`), and the cluster id appears in `stats.clusterSplits`.
 
-## Chosen Parameters (RS-11a Calibration)
+## Chosen Parameters (RS-11a2 Calibration)
 | Parameter | Value | Reason |
 |---|---|---|
-| `_DEFAULT_MAX_DET_TIME` | `15.0` | **Primary** stopping rule — machine-speed independent |
-| `_DEFAULT_RELATIVE_GAP_LIMIT` | `0.005` (0.5%) | Cuts `250` solve time from ~9.3s → ~5.0s with exact optimum `20200` (worst-case cost on `20200` is ~101 pts) |
+| `_DEFAULT_MAX_DET_TIME` | `15.0` | **Primary** stopping rule — machine-speed independent; retained because the 3x-slower guard conflicts with the measured gap-stop |
+| `_DEFAULT_RELATIVE_GAP_LIMIT` | `0.005` (0.5%) | Kept because it never worsened an objective in the comparison; fixture-dependent, not a general speedup claim |
 | `_DEFAULT_TIME_LIMIT_SEC` | `15.0` (max `20.0`) | **Safety** wall cap (`SOLVER_TIME_LIMIT_SEC` override) |
 | Default `num_workers` | `1` | Deterministic; Lambda 1024 MB has < 2 vCPUs (`SOLVER_WORKERS` override) |
+
+RS-11a2 measured `problem-input-250.json` with workers=1 and seed=1:
+
+| Run | Wall s | Deterministic s | Objective | Bound | Stop |
+|---|---:|---:|---:|---:|---|
+| gap=0 | 8.552 | 3.323 | 20200 | 20200 | optimality |
+| gap=0.005 | 5.098 | 1.582 | 20200 | 20112 | gap |
+| wall=2s | 2.009 | 0.512 | 20200 | 4128 | wall |
+| wall=5s | 5.010 | 1.527 | 20200 | 4128 | wall |
+
+The gap-stop run's wall/deterministic ratio is **3.22**. A deterministic limit
+that binds before the 15s wall cap on a machine up to 3x slower would need
+`D * 3.22 * 3 <= 15`, so `D <= 1.55`. The 250 fixture needs 1.582 det seconds
+to reach its gap stop, so forcing that smaller D would conflict with the
+requested gap-stop behavior. `_DEFAULT_MAX_DET_TIME` therefore remains `15.0`.
+
+The 0.5% gap did not show a speedup beyond the oversized fixture. It was
+retained only because every objective comparison stayed equal: small, 250,
+all five edge fixtures, and the 250/400/1000 variants. The benefit is
+fixture-dependent and should not be generalized from the 250 objective.
+
+### RS-11a2 400/1000-guest timings
+
+These throwaway variants use 10 seats/table, the requested buffer, two
+accessible tables, a few keep-apart/feud constraints, and 15 low-priority
+guests. The 400 variants have 16 multi-member clusters; the 1000 variants
+have 40. The oversized variants replace one four-member cluster with one
+12-member cluster.
+
+| Variant | Status | Objective | Bound | Wall s | Deterministic s | Stop | Checker |
+|---|---|---:|---:|---:|---:|---|---|
+| 400 / 40, no oversized | optimal | 1000323 | 1000320 | 8.457 | 2.848 | gap | PASS |
+| 400 / 40, oversized | feasible | 1020323 | 1003987 | 15.025 | 5.062 | wall | PASS |
+| 1000 / 100, no oversized | UNKNOWN/fallback | 25000875 | 0 | 15.416 | 6.493 | wall | PASS |
+| 1000 / 100, oversized | UNKNOWN/fallback | 25020875 | 0 | 14.766 | 6.891 | wall | PASS |
+
+The 1000 cases returned `UNKNOWN` before a feasible CP-SAT solution and used
+the greedy fallback. Greedy-only objectives were 25000875 (no oversized) and
+25020875 (oversized), with ~0.04s greedy time. Three 60s gap=0 runs for each
+1000 variant also returned `UNKNOWN` and kept the same objectives. The 400
+variants' three gap=0 runs likewise kept the current objectives.
 
 ## `stats.notes` & Reason Codes
 - `stopped_by_time_cap` — wall safety cap terminated search before proving optimality/det limit
