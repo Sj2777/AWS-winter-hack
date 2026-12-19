@@ -117,6 +117,12 @@ def _is_oversized(c: _Cluster, tables: list[_Table]) -> bool:
     return not any(c.size <= t.seats and c.normal_count <= t.normal_cap for t in tables)
 
 
+def oversized_cluster_ids(problem: dict[str, Any]) -> list[str]:
+    """Return oversized cluster ids using the solver's RS-4 definition."""
+    clusters, tables, *_ = _prepare(problem)
+    return sorted(c.cid for c in clusters if _is_oversized(c, tables))
+
+
 def _resolve_time_limit_sec(params: dict[str, Any], override: float | None) -> float:
     if override is not None:
         return max(0.05, float(override))
