@@ -31,13 +31,14 @@ from tests.support.plan_checker import check_plan  # noqa: E402
 
 
 def solve_with_current_generator(problem: dict[str, Any], *, seed: int = 1) -> dict[str, Any]:
-    """Adapter for ``app.plans.generator.OrToolsCpSatPlanGenerator``.
+    """Adapter for ``app.plans.generator.OrToolsCpSatPlanGenerator``."""
+    from app.plans.generator import OrToolsCpSatPlanGenerator
 
-    The current generator expects the legacy per-guest ``families[]`` schema,
-    not the redesign cluster-based ``ProblemInput``. RS-2 replaces it.
-    """
-    del problem, seed
-    raise NotImplementedError("current generator is per-guest; RS-2 replaces it")
+    prob = dict(problem)
+    params = dict(prob.get("params") or {})
+    params["seed"] = seed
+    prob["params"] = params
+    return OrToolsCpSatPlanGenerator().generate(prob)  # type: ignore[return-value]
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -45,7 +46,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("fixture", help="Path to ProblemInput JSON fixture.")
     parser.add_argument(
         "--solver",
-        choices=("naive", "current"),
+        choices=("naive", "cluster", "current"),
         default="naive",
         help="Solver to run (default: naive).",
     )
@@ -75,6 +76,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.solver == "naive":
             plan = solve_naive(problem, seed=seed)
+        elif args.solver == "cluster":
+            from app.plans.cluster_solver import solve_problem
+
+            plan = solve_problem(problem, seed=seed)
         else:
             plan = solve_with_current_generator(problem, seed=seed)
     except Exception as exc:  # noqa: BLE001
@@ -83,14 +88,19 @@ def main(argv: list[str] | None = None) -> int:
     elapsed_sec = time.perf_counter() - t0
 
     result = check_plan(problem, plan)
-    splits = list((plan.get("stats") or {}).get("clusterSplits") or [])
+    stats = plan.get("stats") or {}
+    splits = list(stats.get("clusterSplits") or [])
     seated_count = len(plan.get("assignments") or [])
     unseated_count = len(plan.get("unseated") or [])
+    solver_used = stats.get("solver", args.solver)
+    solve_status = stats.get("status", "unknown")
 
     if args.json:
         out = {
             "fixture": fixture_path.name,
-            "solver": args.solver,
+            "solver": solver_used,
+            "status": solve_status,
+            "objective": stats.get("objective"),
             "seed": seed,
             "guests": len(problem["guests"]),
             "clusters": len(problem["clusters"]),
@@ -100,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
             "clusterSplits": splits,
             "solveTimeSec": round(elapsed_sec, 4),
             "ok": result.ok,
+            "notes": stats.get("notes", ""),
             "violations": [
                 {"code": v.code, "message": v.message, "ids": list(v.ids)}
                 for v in result.violations
@@ -109,11 +120,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(out, indent=2))
     else:
         print(f"Fixture:  {fixture_path.name}")
-        print(f"Solver:   {args.solver} (seed={seed})")
+        print(f"Solver:   {solver_used} (status={solve_status}, seed={seed})")
         print(f"Size:     {len(problem['guests'])} guests, {len(problem['clusters'])} clusters, {len(problem['tables'])} tables")
         print(f"Result:   {seated_count} seated, {unseated_count} unseated")
         print(f"Splits:   {splits if splits else 'none'}")
         print(f"Time:     {elapsed_sec:.4f}s")
+        if stats.get("notes"):
+            print(f"Notes:    {stats['notes']}")
         print(str(result))
 
     return 0 if result.ok else 1
@@ -121,3 +134,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
