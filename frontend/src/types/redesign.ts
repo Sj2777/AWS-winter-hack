@@ -135,6 +135,7 @@ export interface DirectoryEntry {
   name: string;
   age: number;
   claimed: boolean;
+  inCluster?: boolean;
 }
 
 export interface RedesignPublicOverview {
@@ -145,6 +146,7 @@ export interface RedesignPublicOverview {
   deadline: string | null;
   sponsorLimit: number;
   maxClusterSize: number;
+  maxTableSeats?: number;
   blueprintUrl: string | null;
   directory: DirectoryEntry[];
 }

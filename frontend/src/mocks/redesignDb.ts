@@ -199,7 +199,12 @@ class RedesignMockStore {
         name: g.name,
         age: g.age,
         claimed: Boolean(g.claimedAt),
+        inCluster: Boolean(g.clusterId),
       }));
+
+    const maxTableSeats = base.tables.length
+      ? Math.max(...base.tables.map((t) => t.seats))
+      : state.settings.defaultSeatsPerTable;
 
     return {
       eventId,
@@ -209,6 +214,7 @@ class RedesignMockStore {
       deadline: state.settings.deadline,
       sponsorLimit: state.settings.sponsorLimit,
       maxClusterSize: state.settings.maxClusterSize,
+      maxTableSeats,
       blueprintUrl: null,
       directory,
     };
