@@ -189,7 +189,26 @@ export const api = {
       params: { path: { id } },
       body: { csv },
     });
-    return unwrap(res);
+    const preview = unwrap(res);
+    // Older servers and the existing CSV editor still use family-shaped previews.
+    if ('families' in preview) return preview as ImportPreviewResponse;
+    return {
+      families: preview.guests.map((guest) => ({
+        id: `f_${guest.id.slice(2)}`,
+        name: guest.name,
+        members: [
+          {
+            id: `m_${guest.id.slice(2)}`,
+            name: guest.name,
+            age: guest.age,
+            uncertain: guest.status === 'pending',
+            wheelchair: guest.wheelchair,
+          },
+        ],
+      })),
+      errors: preview.errors,
+      warnings: preview.warnings,
+    };
   },
 
   async createBlueprintUpload(
