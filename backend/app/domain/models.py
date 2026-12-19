@@ -11,6 +11,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SerializerFunctionWrapHandler,
+    StringConstraints,
     field_validator,
     model_serializer,
     model_validator,
@@ -28,6 +29,8 @@ Gender = Literal["male", "female", "other"]
 WeddingSide = Literal["bride", "groom"]
 ConstraintType = Literal["keep_apart", "feud"]
 GuestId = Annotated[str, Field(pattern=r"^g_[0-9a-f]{12}$")]
+GuestName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+GuestNote = Annotated[str, Field(max_length=200)]
 
 
 class Phase(StrEnum):
@@ -40,6 +43,8 @@ class Phase(StrEnum):
 
 MAX_TABLES_PER_EVENT = 300
 MAX_MEMBERS_PER_EVENT = 1000
+MAX_GUESTS_PER_EVENT = 1000
+MAX_CLUSTERS_PER_EVENT = 200
 MAX_MEMBERS_PER_FAMILY = 30
 MAX_EVENTS_PER_USER = 25
 MAX_BLUEPRINT_BYTES = 5 * 1024 * 1024
@@ -74,14 +79,14 @@ class Guest(ContractModel):
     """Stored guest. Public responses must use a redacted view."""
 
     id: GuestId
-    name: str = Field(min_length=1, max_length=80)
+    name: GuestName
     age: int = Field(default=35, ge=0, le=120)
     source: Literal["csv", "walkin", "plusone"]
     status: Literal["invited", "pending", "approved", "rejected"]
     family_side: WeddingSide | None = Field(default=None, alias="familySide")
     vip_tier: int = Field(default=0, alias="vipTier", ge=0, le=5)
     wheelchair: bool = False
-    note: str = Field(default="", max_length=200)
+    note: GuestNote = ""
     wants_to_sit_with: list[GuestId] = Field(
         default_factory=list, alias="wantsToSitWith", max_length=10
     )
@@ -106,7 +111,7 @@ class ClusterNeeds(ContractModel):
 
 class Cluster(ContractModel):
     id: str
-    name: str
+    name: GuestName
     owner_id: GuestId = Field(alias="ownerId")
     needs: ClusterNeeds = Field(default_factory=ClusterNeeds)
     closed: bool = False
@@ -128,12 +133,26 @@ class Invite(ContractModel):
 class Dispute(ContractModel):
     id: str
     guest_id: GuestId = Field(alias="guestId")
-    claimant_phone: str = Field(alias="claimantPhone")
-    note: str = Field(default="", max_length=200)
+    claimant_phone: str = Field(alias="claimantPhone", repr=False)
+    note: GuestNote = ""
     status: Literal["open", "resolved"] = "open"
     resolution: Literal["incumbent", "claimant"] | None = None
     created_at: dt.datetime = Field(alias="createdAt")
     resolved_at: dt.datetime | None = Field(default=None, alias="resolvedAt")
+
+
+class EventRoster(ContractModel):
+    """Validated event collections for bulk operations and repository snapshots."""
+
+    guests: list[Guest] = Field(default_factory=list, max_length=MAX_GUESTS_PER_EVENT)
+    clusters: list[Cluster] = Field(default_factory=list, max_length=MAX_CLUSTERS_PER_EVENT)
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> EventRoster:
+        for collection in (self.guests, self.clusters):
+            if len({item.id for item in collection}) != len(collection):
+                raise ValueError("Duplicate IDs in event roster.")
+        return self
 
 
 class HealthResponse(ContractModel):
@@ -649,8 +668,8 @@ class ProblemInput(ContractModel):
     settings: ProblemSettings
     params: ProblemParams
     tables: list[ClusterProblemTable]
-    guests: list[ProblemGuest]
-    clusters: list[ProblemCluster]
+    guests: list[ProblemGuest] = Field(max_length=MAX_GUESTS_PER_EVENT)
+    clusters: list[ProblemCluster] = Field(max_length=MAX_CLUSTERS_PER_EVENT)
     constraints: list[Constraint]
     pinned_assignments: list[PinnedAssignment] = Field(
         default_factory=list, alias="pinnedAssignments"
