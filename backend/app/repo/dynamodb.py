@@ -805,7 +805,6 @@ class DynamoDBEventRepository:
             **stored_cluster.model_dump(mode="json", by_alias=True),
         }
 
-        now = utc_now_precise()
         tx_items: list[dict[str, Any]] = [
             {
                 "Put": {
@@ -815,8 +814,8 @@ class DynamoDBEventRepository:
                 }
             }
         ]
-        for offset, gid in enumerate(member_ids):
-            joined_iso = _format_utc_iso(now + dt.timedelta(microseconds=offset))
+        for gid in member_ids:
+            joined_iso = _format_utc_iso(utc_now_precise())
             tx_items.append(
                 {
                     "Update": {

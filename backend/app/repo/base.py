@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -52,9 +53,19 @@ class StoredEvent:
     event: Event
 
 
+_UTC_LOCK = threading.Lock()
+_LAST_UTC_NOW: dt.datetime | None = None
+
+
 def utc_now_precise() -> dt.datetime:
-    """Return current UTC datetime with microsecond precision for stable ordering."""
-    return dt.datetime.now(dt.UTC)
+    """Return strictly monotonic UTC datetime with microsecond precision for stable ordering."""
+    global _LAST_UTC_NOW
+    with _UTC_LOCK:
+        now = dt.datetime.now(dt.UTC)
+        if _LAST_UTC_NOW is not None and now <= _LAST_UTC_NOW:
+            now = _LAST_UTC_NOW + dt.timedelta(microseconds=1)
+        _LAST_UTC_NOW = now
+        return now
 
 
 def serialize_patch_value(value: Any) -> Any:

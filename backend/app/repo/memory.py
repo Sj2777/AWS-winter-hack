@@ -348,13 +348,12 @@ class InMemoryEventRepository:
                         reason="already_in_cluster",
                     )
 
-            now = utc_now_precise()
             stored_cluster = copy.deepcopy(cluster).model_copy(
                 update={"owner_id": owner_id, "version": cluster.version}
             )
             clusters[stored_cluster.id] = stored_cluster
-            for offset, gid in enumerate(member_ids):
-                joined_at = now + dt.timedelta(microseconds=offset)
+            for gid in member_ids:
+                joined_at = utc_now_precise()
                 guests[gid] = guests[gid].model_copy(
                     update={
                         "cluster_id": stored_cluster.id,
