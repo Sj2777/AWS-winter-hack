@@ -46,13 +46,14 @@ export class RedesignApiError extends Error {
     code: RedesignErrorCode | 'network_error' | 'unknown_error',
     message: string,
     details: Record<string, unknown> = {},
+    overrideUserMessage?: string,
   ) {
     super(message);
     this.name = 'RedesignApiError';
     this.status = status;
     this.code = code;
     this.details = details;
-    this.userMessage = mapErrorCodeToMessage(code, message);
+    this.userMessage = overrideUserMessage ?? mapErrorCodeToMessage(code, message);
   }
 }
 
@@ -71,7 +72,18 @@ export function parseRedesignErrorResponse(status: number, body: unknown): Redes
     };
     const code = err.code ?? 'unknown_error';
     const message = err.message ?? `Request failed (${status})`;
-    return new RedesignApiError(status, code, message, err.details ?? {});
+    const details = err.details ?? {};
+    const apiErr = new RedesignApiError(status, code, message, details);
+    if (code === 'validation_error' && err.message) {
+      const fields = Array.isArray(details.fields)
+        ? (details.fields as Array<{ path?: string; message?: string }>)
+        : [];
+      const fieldMsg = fields.find((f) => f?.message)?.message;
+      const specific =
+        err.message === 'Request validation failed.' && fieldMsg ? fieldMsg : err.message;
+      return new RedesignApiError(status, code, specific, details, specific);
+    }
+    return apiErr;
   }
   return new RedesignApiError(status, 'unknown_error', `Request failed with status ${status}`);
 }
