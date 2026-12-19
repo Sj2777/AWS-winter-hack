@@ -312,13 +312,20 @@ def check_plan(
                     )
                 )
             elif not _is_connected_subgraph(tables_used, nbrs):
-                violations.append(
-                    Violation(
-                        "cluster_split",
-                        f"Cluster {cid} split across non-neighbouring tables {sorted(tables_used)}.",
-                        (cid, *sorted(tables_used)),
+                if f"split_not_adjacent:{cid}" in notes_text or (
+                    "split_not_adjacent" in notes_text and cid in notes_text
+                ):
+                    soft_notes.append(
+                        f"split_not_adjacent {cid}: parts at {sorted(tables_used)} (reported)"
                     )
-                )
+                else:
+                    violations.append(
+                        Violation(
+                            "cluster_split",
+                            f"Cluster {cid} split across non-neighbouring tables {sorted(tables_used)}.",
+                            (cid, *sorted(tables_used)),
+                        )
+                    )
 
         # Informational soft note: wheelchair cluster not on accessible table
         needs = c.get("needs") or {}

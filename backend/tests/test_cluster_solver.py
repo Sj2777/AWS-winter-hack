@@ -54,14 +54,8 @@ def test_250_fixture_solves_and_respects_buffer_and_clusters() -> None:
     prob = _load(EXAMPLES_DIR / "problem-input-250.json")
     plan = cluster_solver.solve_problem(prob, seed=1, workers=1)
     assert_plan_ok(prob, plan)
-    assert plan["stats"]["clusterSplits"] == []
-
-    # Oversized cluster c_1 is explicitly unseated with cluster_larger_than_table in RS-2.
-    assert "cluster_larger_than_table" in plan["stats"]["notes"]
-    oversized = next(c for c in prob["clusters"] if c["id"] == "c_1")
-    for mid in oversized["memberIds"]:
-        assert mid in plan["unseated"]
-        assert "cluster_larger_than_table" in plan["unseatedReasons"][mid]
+    # RS-4: oversized cluster c_1 is now split across neighbouring tables.
+    assert "c_1" in plan["stats"]["clusterSplits"]
 
 
 def test_generator_dispatch_routes_cluster_problem() -> None:
