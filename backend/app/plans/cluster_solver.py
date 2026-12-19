@@ -64,6 +64,7 @@ _MAX_TIME_LIMIT_SEC = 20.0
 # needed for this fixture's gap stop. Keep 15.0 rather than force a conflict.
 # On this machine, gap=0.005 cuts the 250 solve from 8.552s to 5.098s
 # with exact optimum 20200. Worst-case cost on 20200 is ~101 pts.
+_DEFAULT_MAX_DET_TIME = 15.0
 _DEFAULT_RELATIVE_GAP_LIMIT = 0.005
 
 _LEGACY_GUEST_FIELDS = frozenset({"languages", "community", "womenizer", "isWomenizer", "is_womenizer"})

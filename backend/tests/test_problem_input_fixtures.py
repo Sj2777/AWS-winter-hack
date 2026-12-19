@@ -16,7 +16,7 @@ from typing import Literal
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
 
-S1_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "s1"
+S1_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "s1"
 
 
 # --- Temporary mirror of redesign_plan.md §7.2 ProblemInput ------------------
