@@ -184,6 +184,152 @@ def test_low_buffer_guest_does_not_reduce_free_normal_seats(monkeypatch) -> None
     assert low_id in {a["memberId"] for a in plan["assignments"]}
 
 
+def test_relocates_low_squatters_into_free_buffer_seats(monkeypatch) -> None:
+    normal_ids = [f"g_{i:012d}" for i in range(1, 5)]
+    low_ids = [f"g_{i:012d}" for i in range(5, 7)]
+    clusters = [
+        _cluster("c_000000000001", normal_ids),
+        _cluster("s_g_000000000005", [low_ids[0]]),
+        _cluster("s_g_000000000006", [low_ids[1]]),
+    ]
+    problem = _problem(
+        clusters=clusters,
+        guests=[_guest(gid) for gid in normal_ids]
+        + [_guest(gid, priority="low") for gid in low_ids],
+    )
+    problem["settings"]["bufferSeats"] = 3
+    problem["tables"][0]["seats"] = 6
+    problem["tables"][1]["seats"] = 6
+    problem["tables"][2]["seats"] = 6
+    problem["tables"][0]["position"]["x"] = 0.1
+    problem["tables"][1]["position"]["x"] = 0.2
+    problem["tables"][2]["position"]["x"] = 0.3
+
+    def _fake_solve(self, model):  # noqa: ARG001
+        return cp_model.UNKNOWN
+
+    def _low_squat(clusters, tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, whole_indices, split_indices):  # noqa: ARG001
+        del tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, split_indices
+        return cluster_solver._Solution(
+            whole_placement={0: None, 1: 0, 2: 0},
+            split_quotas={},
+            split_anchors={},
+        )
+
+    monkeypatch.setattr(cp_model.CpSolver, "solve", _fake_solve)
+    monkeypatch.setattr(cluster_solver, "_greedy_place_prepared", _low_squat)
+    plan = cluster_solver.solve_problem(problem, seed=1, workers=1)
+
+    assert_plan_ok(problem, plan)
+    assert set(normal_ids).issubset({a["memberId"] for a in plan["assignments"]})
+    assert set(low_ids).issubset({a["memberId"] for a in plan["assignments"]})
+    assert "low_relocated:" in plan["stats"]["notes"]
+    by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
+    assert by_guest[low_ids[0]] == "t_000002"
+    assert by_guest[low_ids[1]] == "t_000001"
+
+
+def test_pinned_low_guest_not_relocated(monkeypatch) -> None:
+    normal_ids = [f"g_{i:012d}" for i in range(1, 5)]
+    low_id = "g_000000000005"
+    clusters = [
+        _cluster("c_000000000001", normal_ids),
+        _cluster("s_g_000000000005", [low_id]),
+    ]
+    problem = _problem(
+        clusters=clusters,
+        guests=[_guest(gid) for gid in normal_ids]
+        + [_guest(low_id, priority="low")],
+        pins=[{"guestId": low_id, "tableId": "t_000001"}],
+    )
+    problem["settings"]["bufferSeats"] = 3
+    problem["tables"][0]["seats"] = 6
+    problem["tables"][1]["seats"] = 6
+    problem["tables"][2]["seats"] = 6
+
+    def _fake_solve(self, model):  # noqa: ARG001
+        return cp_model.UNKNOWN
+
+    def _low_squat(clusters, tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, whole_indices, split_indices):  # noqa: ARG001
+        del tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, split_indices
+        return cluster_solver._Solution(
+            whole_placement={0: None, 1: 0},
+            split_quotas={},
+            split_anchors={},
+        )
+
+    monkeypatch.setattr(cp_model.CpSolver, "solve", _fake_solve)
+    monkeypatch.setattr(cluster_solver, "_greedy_place_prepared", _low_squat)
+    plan = cluster_solver.solve_problem(problem, seed=1, workers=1)
+
+    assert_plan_ok(problem, plan)
+    assert next(a for a in plan["assignments"] if a["memberId"] == low_id)["tableId"] == "t_000001"
+    assert "low_relocated:" not in plan["stats"]["notes"]
+
+
+def test_keep_apart_low_guest_not_relocated_into_violation(monkeypatch) -> None:
+    normal_ids = [f"g_{i:012d}" for i in range(1, 5)]
+    low_id = "g_000000000005"
+    other_low_id = "g_000000000007"
+    keep_id = "g_000000000006"
+    clusters = [
+        _cluster("c_000000000001", normal_ids),
+        _cluster("s_g_000000000005", [low_id]),
+        _cluster("s_g_000000000006", [keep_id]),
+        _cluster("s_g_000000000007", [other_low_id]),
+    ]
+    problem = _problem(
+        clusters=clusters,
+        guests=[_guest(gid) for gid in normal_ids]
+        + [_guest(low_id, priority="low"), _guest(keep_id), _guest(other_low_id, priority="low")],
+    )
+    problem["settings"]["bufferSeats"] = 3
+    problem["constraints"] = [
+        {"id": "c_000001", "type": "keep_apart", "memberIds": [low_id, keep_id]}
+    ]
+    problem["tables"][0]["seats"] = 6
+    problem["tables"][1]["seats"] = 6
+    problem["tables"][2]["seats"] = 6
+    problem["tables"][0]["position"]["x"] = 0.1
+    problem["tables"][1]["position"]["x"] = 0.2
+    problem["tables"][2]["position"]["x"] = 0.3
+
+    def _fake_solve(self, model):  # noqa: ARG001
+        return cp_model.UNKNOWN
+
+    def _low_squat(clusters, tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, whole_indices, split_indices):  # noqa: ARG001
+        del tables, nbrs_idx, keep_apart_pairs, feud_pairs, fixed, split_indices
+        return cluster_solver._Solution(
+            whole_placement={0: None, 1: 0, 2: 1, 3: 0},
+            split_quotas={},
+            split_anchors={},
+        )
+
+    monkeypatch.setattr(cp_model.CpSolver, "solve", _fake_solve)
+    monkeypatch.setattr(cluster_solver, "_greedy_place_prepared", _low_squat)
+    plan = cluster_solver.solve_problem(problem, seed=1, workers=1)
+
+    assert_plan_ok(problem, plan)
+    by_guest = {a["memberId"]: a["tableId"] for a in plan["assignments"]}
+    assert by_guest[low_id] != by_guest[keep_id]
+    assert by_guest[low_id] == "t_000003"
+
+
+def test_no_relocation_when_no_normal_cluster_unseated(monkeypatch) -> None:
+    problem = _problem(
+        clusters=[
+            _cluster("c_000000000001", ["g_000000000001"]),
+            _cluster("s_g_000000000002", ["g_000000000002"]),
+        ],
+        guests=[
+            _guest("g_000000000001"),
+            _guest("g_000000000002", priority="low"),
+        ],
+    )
+    plan = cluster_solver.solve_problem(problem, seed=1, workers=1)
+    assert "low_relocated:" not in plan["stats"]["notes"]
+
+
 def test_contract_250_fixture_seats_all_guests_possible() -> None:
     path = REPO_ROOT / "contracts" / "examples" / "problem-input-250.json"
     problem = json.loads(path.read_text(encoding="utf-8"))

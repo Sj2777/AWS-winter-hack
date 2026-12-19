@@ -696,6 +696,131 @@ def _split_fallback(
     return objective
 
 
+def _relocate_low_to_buffer(
+    *,
+    problem: dict[str, Any],
+    clusters: list[_Cluster],
+    tables: list[_Table],
+    fixed: _FixedState,
+    assignments: list[dict[str, Any]],
+    unseated: list[str],
+    unseated_reasons: dict[str, str],
+    extra_notes: list[str],
+) -> int:
+    """Move seated low singleton guests from normal seats into free buffer seats."""
+    if not any(
+        c.normal_count > 0 and c.size > 0 and all(m in unseated for m in c.member_ids)
+        for c in clusters
+    ):
+        return 0
+
+    raw_tables = list(problem.get("tables") or [])
+    buffer_by_id = buffer_share(
+        raw_tables,
+        int((problem.get("settings") or {}).get("bufferSeats") or 0),
+    )
+    table_idx_by_id = {t.tid: i for i, t in enumerate(tables)}
+    guest_priority = {
+        str(g.get("id")): str(g.get("priority") or "normal")
+        for g in problem.get("guests") or []
+    }
+    keep_apart_pairs = {
+        tuple(sorted((str(pair["memberIds"][0]), str(pair["memberIds"][1]))))
+        for pair in problem.get("constraints") or []
+        if pair.get("type") == "keep_apart" and len(pair.get("memberIds") or []) == 2
+    }
+
+    physical_used = [0] * len(tables)
+    low_used = [0] * len(tables)
+    guests_by_table: list[set[str]] = [set() for _ in tables]
+    assignment_by_guest: dict[str, dict[str, Any]] = {}
+    for assignment in assignments:
+        guest_id = str(assignment["memberId"])
+        tid = str(assignment["tableId"])
+        if tid not in table_idx_by_id:
+            continue
+        tidx = table_idx_by_id[tid]
+        physical_used[tidx] += 1
+        if guest_priority.get(guest_id, "normal") == "low":
+            low_used[tidx] += 1
+        guests_by_table[tidx].add(guest_id)
+        assignment_by_guest[guest_id] = assignment
+
+    candidates = sorted(
+        (
+            c
+            for c in clusters
+            if c.size == 1
+            and c.normal_count == 0
+            and c.pinned_table_id is None
+            and c.member_ids[0] in assignment_by_guest
+            and c.member_ids[0] not in fixed.fixed_guest_table
+            and c.member_ids[0] not in fixed.fixed_guest_unseated
+        ),
+        key=lambda c: c.cid,
+    )
+    multi_low = sorted(
+        c.cid
+        for c in clusters
+        if c.normal_count == 0 and c.size > 1
+    )
+    if multi_low:
+        extra_notes.append(f"low_multi_member:{','.join(multi_low)}")
+    targets = sorted(
+        (
+            tidx
+            for tidx, table in enumerate(tables)
+            if buffer_by_id.get(table.tid, 0) > low_used[tidx]
+            and table.seats > physical_used[tidx]
+        ),
+        key=lambda tidx: tables[tidx].tid,
+    )
+
+    moved = 0
+    for candidate in candidates:
+        guest_id = candidate.member_ids[0]
+        source = assignment_by_guest[guest_id]
+        source_tidx = table_idx_by_id[str(source["tableId"])]
+        if low_used[source_tidx] <= buffer_by_id.get(tables[source_tidx].tid, 0):
+            continue
+
+        for target_tidx in targets:
+            target_table = tables[target_tidx]
+            target_tid = target_table.tid
+            if low_used[target_tidx] >= buffer_by_id.get(target_tid, 0):
+                continue
+            if physical_used[target_tidx] >= target_table.seats:
+                continue
+            if any(
+                (guest_id == a and b in guests_by_table[target_tidx])
+                or (guest_id == b and a in guests_by_table[target_tidx])
+                for a, b in keep_apart_pairs
+            ):
+                continue
+
+            source["tableId"] = target_tid
+            source["tentative"] = True
+            physical_used[source_tidx] -= 1
+            low_used[source_tidx] -= 1
+            guests_by_table[source_tidx].remove(guest_id)
+            physical_used[target_tidx] += 1
+            low_used[target_tidx] += 1
+            guests_by_table[target_tidx].add(guest_id)
+            moved += 1
+            break
+
+        if not any(
+            c.normal_count > 0
+            and all(m in unseated for m in c.member_ids)
+            for c in clusters
+        ):
+            break
+
+    if moved:
+        extra_notes.append(f"low_relocated:{moved}")
+    return moved
+
+
 def _greedy_place_prepared(
     clusters: list[_Cluster],
     tables: list[_Table],
@@ -965,18 +1090,32 @@ def _assemble_plan(
                 unseated.append(mid)
                 unseated_reasons[mid] = reason
 
-    objective = _split_fallback(
+    _relocate_low_to_buffer(
         problem=problem,
         clusters=clusters,
         tables=tables,
-        nbrs_idx=nbrs_idx,
         fixed=fixed,
         assignments=assignments,
         unseated=unseated,
         unseated_reasons=unseated_reasons,
-        objective=objective,
         extra_notes=extra_notes,
     )
+    if any(
+        c.normal_count > 0 and all(m in unseated for m in c.member_ids)
+        for c in clusters
+    ):
+        objective = _split_fallback(
+            problem=problem,
+            clusters=clusters,
+            tables=tables,
+            nbrs_idx=nbrs_idx,
+            fixed=fixed,
+            assignments=assignments,
+            unseated=unseated,
+            unseated_reasons=unseated_reasons,
+            objective=objective,
+            extra_notes=extra_notes,
+        )
 
     assignments.sort(key=lambda a: a["memberId"])
     unseated.sort()
