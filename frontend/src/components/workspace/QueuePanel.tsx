@@ -82,7 +82,15 @@ export function QueuePanel({ eventId, groups, onUpdated }: QueuePanelProps) {
                 className="rounded-2xl border border-stone-200 bg-ivory p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-stone-900">{heading}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-stone-900">{heading}</p>
+                    {grp.clusterFull && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                        Group full / closed
+                      </span>
+                    )}
+                  </div>
                   {grp.guests.length > 1 && (
                     <div className="flex gap-1.5">
                       <button

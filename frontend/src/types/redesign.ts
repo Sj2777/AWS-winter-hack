@@ -217,6 +217,8 @@ export interface QueueGroup {
   sponsorId: string | null;
   sponsorName: string;
   guests: Guest[];
+  plusOneCount?: number;
+  clusterFull?: boolean;
 }
 
 export interface QueueDecideResponse {
