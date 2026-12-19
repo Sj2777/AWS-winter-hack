@@ -1,0 +1,756 @@
+import { http, HttpResponse } from 'msw';
+import type {
+  Cluster,
+  Dispute,
+  Invite,
+  PhaseAction,
+  QueueGroup,
+  RedesignErrorCode,
+} from '../types/redesign';
+import { mockDb } from './db';
+import {
+  decodeMockGuestToken,
+  encodeMockGuestToken,
+  redesignMockDb,
+  type RedesignEventState,
+  type RedesignGuestRecord,
+} from './redesignDb';
+
+function err(
+  status: number,
+  code: RedesignErrorCode,
+  message: string,
+  details: Record<string, unknown> = {},
+) {
+  return HttpResponse.json({ error: { code, message, details } }, { status });
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function requireGuestSession(
+  request: Request,
+  eventId: string,
+): { state: RedesignEventState; guest: RedesignGuestRecord } | Response {
+  const state = redesignMockDb.getOrCreate(eventId);
+  if (!state) return err(404, 'not_found', 'Event not found.');
+
+  const decoded = decodeMockGuestToken(request.headers.get('X-Guest-Token'));
+  if (!decoded || decoded.eventId !== eventId) {
+    return err(401, 'guest_token_required', 'A valid guest session token is required.');
+  }
+  const guest = state.guests.get(decoded.guestId);
+  if (!guest || !guest.claimedAt) {
+    return err(401, 'guest_token_required', 'Guest session is no longer valid.');
+  }
+  return { state, guest };
+}
+
+function leaveClusterInState(state: RedesignEventState, guest: RedesignGuestRecord): void {
+  const cid = guest.clusterId;
+  if (!cid) return;
+  guest.clusterId = null;
+  guest.clusterJoinedAt = null;
+  guest.updatedAt = nowIso();
+
+  const cluster = state.clusters.get(cid);
+  if (!cluster) return;
+
+  const remaining = Array.from(state.guests.values())
+    .filter((m) => m.clusterId === cid)
+    .sort((a, b) => (a.clusterJoinedAt ?? '').localeCompare(b.clusterJoinedAt ?? ''));
+
+  if (remaining.length === 0) {
+    state.clusters.delete(cid);
+    return;
+  }
+  const nextOwner = remaining[0];
+  if (cluster.ownerId === guest.id && nextOwner) {
+    cluster.ownerId = nextOwner.id;
+    cluster.version += 1;
+  }
+}
+
+export function createRedesignHandlers(baseUrl: string) {
+  const api = (path: string) => `${baseUrl}${path}`;
+
+  return [
+    // Guest: directory & overview (v2 redesign path + legacy-compatible params)
+    http.get(api('/public/events/:eventId/overview'), ({ params }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      return HttpResponse.json(redesignMockDb.buildOverview(String(params.eventId), state));
+    }),
+
+    // Guest: claim name
+    http.post(api('/public/events/:eventId/guests/:guestId/claim'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const guestId = String(params.guestId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Guest responses are currently closed.');
+      }
+
+      const guest = state.guests.get(guestId);
+      if (!guest) return err(404, 'not_found', 'Guest not found.');
+      if (guest.claimedAt) {
+        return err(409, 'already_claimed', 'This name has already been claimed.');
+      }
+
+      const body = (await request.json()) as {
+        phone?: string;
+        wheelchair?: boolean;
+        note?: string;
+        wantsToSitWith?: string[];
+      };
+      const pin = redesignMockDb.createPin();
+      const now = nowIso();
+      guest.phone = body.phone?.trim() || null;
+      guest.wheelchair = Boolean(body.wheelchair);
+      guest.note = body.note?.trim() ?? '';
+      guest.wantsToSitWith = Array.isArray(body.wantsToSitWith) ? body.wantsToSitWith.slice(0, 10) : [];
+      guest.pin = pin;
+      guest.claimedAt = now;
+      guest.updatedAt = now;
+
+      return HttpResponse.json(
+        { guestToken: encodeMockGuestToken(eventId, guestId), pin },
+        { status: 201 },
+      );
+    }),
+
+    // Guest: login with PIN
+    http.post(api('/public/events/:eventId/guests/:guestId/login'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const guestId = String(params.guestId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      if (!state) return err(404, 'not_found', 'Event not found.');
+
+      const guest = state.guests.get(guestId);
+      if (!guest || !guest.claimedAt) {
+        return err(409, 'not_claimed', 'This name has not been claimed yet.');
+      }
+      if (guest.pinLockedUntil && new Date() < new Date(guest.pinLockedUntil)) {
+        return err(429, 'pin_locked', 'Too many wrong PIN attempts. Try again in 15 minutes.');
+      }
+
+      const body = (await request.json()) as { pin?: string };
+      if (!body.pin || body.pin !== guest.pin) {
+        guest.failedPinAttempts += 1;
+        if (guest.failedPinAttempts >= 5) {
+          guest.pinLockedUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+          return err(429, 'pin_locked', 'Too many wrong PIN attempts. Try again in 15 minutes.');
+        }
+        return err(401, 'invalid_pin', 'Incorrect 4-digit PIN.');
+      }
+
+      guest.failedPinAttempts = 0;
+      guest.pinLockedUntil = null;
+      return HttpResponse.json({ guestToken: encodeMockGuestToken(eventId, guestId) });
+    }),
+
+    // Guest: raise identity dispute
+    http.post(
+      api('/public/events/:eventId/guests/:guestId/disputes'),
+      async ({ params, request }) => {
+        const eventId = String(params.eventId);
+        const guestId = String(params.guestId);
+        const state = redesignMockDb.getOrCreate(eventId);
+        if (!state) return err(404, 'not_found', 'Event not found.');
+        if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+          return err(409, 'phase_closed', 'Disputes can only be raised while collecting.');
+        }
+        const guest = state.guests.get(guestId);
+        if (!guest) return err(404, 'not_found', 'Guest not found.');
+        if (!guest.claimedAt) {
+          return err(409, 'not_claimed', 'Only claimed names can be disputed.');
+        }
+
+        const body = (await request.json()) as { phone?: string; note?: string };
+        const dispute: Dispute = {
+          id: redesignMockDb.createId('d'),
+          guestId,
+          guestName: guest.name,
+          incumbentPhone: guest.phone ?? null,
+          claimantPhone: body.phone?.trim() ?? '',
+          note: body.note?.trim() ?? '',
+          status: 'open',
+          resolution: null,
+          createdAt: nowIso(),
+          resolvedAt: null,
+        };
+        state.disputes.set(dispute.id, dispute);
+        return HttpResponse.json(dispute, { status: 201 });
+      },
+    ),
+
+    // Guest: GET /me & PUT /me
+    http.get(api('/public/events/:eventId/me'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+
+      const cluster = guest.clusterId
+        ? redesignMockDb.buildClusterWithMembers(state, guest.clusterId)
+        : null;
+      const incomingInvites = Array.from(state.invites.values()).filter(
+        (i) => i.inviteeId === guest.id && i.status === 'pending',
+      );
+      const outgoingInvites = Array.from(state.invites.values()).filter(
+        (i) => i.inviterId === guest.id && i.status === 'pending',
+      );
+      const plusOnes = Array.from(state.guests.values())
+        .filter((g) => g.sponsorId === guest.id)
+        .map((g) => redesignMockDb.sanitizeGuest(g));
+
+      return HttpResponse.json({
+        guest: redesignMockDb.sanitizeGuest(guest, true),
+        cluster,
+        incomingInvites,
+        outgoingInvites,
+        plusOnes,
+      });
+    }),
+
+    http.put(api('/public/events/:eventId/me'), async ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Guest edits are locked.');
+      }
+
+      const body = (await request.json()) as {
+        phone?: string;
+        wheelchair?: boolean;
+        note?: string;
+        wantsToSitWith?: string[];
+      };
+      if (body.phone !== undefined) guest.phone = body.phone.trim();
+      if (body.wheelchair !== undefined) guest.wheelchair = body.wheelchair;
+      if (body.note !== undefined) guest.note = body.note.trim();
+      if (body.wantsToSitWith !== undefined) guest.wantsToSitWith = body.wantsToSitWith.slice(0, 10);
+      guest.updatedAt = nowIso();
+      return HttpResponse.json(redesignMockDb.sanitizeGuest(guest, true));
+    }),
+
+    // Guest: clusters
+    http.post(api('/public/events/:eventId/clusters'), async ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Groups cannot be created after the deadline.');
+      }
+      if (guest.clusterId) {
+        return err(409, 'already_in_cluster', 'Leave your current group before creating a new one.');
+      }
+
+      const body = (await request.json()) as { name?: string; addGuestIds?: string[] };
+      const now = nowIso();
+      const cluster: Cluster = {
+        id: redesignMockDb.createId('c'),
+        name: body.name?.trim() || `${guest.name.split(' ')[0]}'s Group`,
+        ownerId: guest.id,
+        needs: { wheelchair: guest.wheelchair, elders: guest.age >= 60, kids: guest.age < 10 },
+        closed: false,
+        pinnedTableId: null,
+        version: 1,
+        createdAt: now,
+      };
+      state.clusters.set(cluster.id, cluster);
+      guest.clusterId = cluster.id;
+      guest.clusterJoinedAt = now;
+
+      return HttpResponse.json(redesignMockDb.buildClusterWithMembers(state, cluster.id), {
+        status: 201,
+      });
+    }),
+
+    http.patch(api('/public/events/:eventId/clusters/:cid'), async ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Group settings are locked.');
+      }
+      const cluster = state.clusters.get(String(params.cid));
+      if (!cluster) return err(404, 'not_found', 'Group not found.');
+      if (guest.clusterId !== cluster.id) {
+        return err(403, 'not_cluster_member', 'You are not a member of this group.');
+      }
+
+      const body = (await request.json()) as {
+        name?: string;
+        closed?: boolean;
+        needs?: Partial<Cluster['needs']>;
+      };
+      if ((body.name !== undefined || body.closed !== undefined) && cluster.ownerId !== guest.id) {
+        return err(403, 'not_cluster_owner', 'Only the group creator can rename or close the group.');
+      }
+      if (body.name !== undefined) cluster.name = body.name.trim() || cluster.name;
+      if (body.closed !== undefined) cluster.closed = body.closed;
+      if (body.needs) cluster.needs = { ...cluster.needs, ...body.needs };
+      cluster.version += 1;
+
+      return HttpResponse.json(redesignMockDb.buildClusterWithMembers(state, cluster.id));
+    }),
+
+    http.post(api('/public/events/:eventId/clusters/:cid/members'), async ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Group membership is locked.');
+      }
+      const cluster = state.clusters.get(String(params.cid));
+      if (!cluster) return err(404, 'not_found', 'Group not found.');
+      if (guest.clusterId !== cluster.id) {
+        return err(403, 'not_cluster_member', 'Only group members can add people.');
+      }
+      if (cluster.closed) {
+        return err(409, 'cluster_closed', 'This group is closed to new members.');
+      }
+
+      const memberCount = Array.from(state.guests.values()).filter(
+        (m) => m.clusterId === cluster.id,
+      ).length;
+      if (memberCount >= state.settings.maxClusterSize) {
+        return err(409, 'cluster_full', `Group is at the maximum of ${state.settings.maxClusterSize} people.`);
+      }
+
+      const body = (await request.json()) as { guestId?: string };
+      const target = body.guestId ? state.guests.get(body.guestId) : undefined;
+      if (!target || target.status === 'pending' || target.status === 'rejected') {
+        return err(404, 'not_found', 'Guest not found in directory.');
+      }
+
+      if (!target.claimedAt) {
+        if (target.clusterId && target.clusterId !== cluster.id) {
+          return err(
+            409,
+            'member_of_other_cluster',
+            'This person was already added to another group. Ask that group owner to remove them first.',
+          );
+        }
+        target.clusterId = cluster.id;
+        target.clusterJoinedAt = nowIso();
+        cluster.version += 1;
+        return HttpResponse.json({ result: 'added' });
+      }
+
+      const invite: Invite = {
+        id: redesignMockDb.createId('i'),
+        clusterId: cluster.id,
+        clusterName: cluster.name,
+        inviterId: guest.id,
+        inviterName: guest.name,
+        inviteeId: target.id,
+        inviteeName: target.name,
+        status: 'pending',
+        createdAt: nowIso(),
+        respondedAt: null,
+      };
+      state.invites.set(invite.id, invite);
+      return HttpResponse.json({ result: 'invited', inviteId: invite.id });
+    }),
+
+    http.delete(api('/public/events/:eventId/clusters/:cid/members/:gid'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Group membership is locked.');
+      }
+      const cluster = state.clusters.get(String(params.cid));
+      if (!cluster) return err(404, 'not_found', 'Group not found.');
+      if (cluster.ownerId !== guest.id) {
+        return err(403, 'not_cluster_owner', 'Only the group creator can remove members.');
+      }
+      const target = state.guests.get(String(params.gid));
+      if (!target || target.clusterId !== cluster.id) {
+        return err(404, 'not_found', 'Member not in this group.');
+      }
+      leaveClusterInState(state, target);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post(api('/public/events/:eventId/clusters/:cid/leave'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Group membership is locked.');
+      }
+      if (guest.clusterId !== String(params.cid)) {
+        return err(403, 'not_cluster_member', 'You are not in this group.');
+      }
+      leaveClusterInState(state, guest);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    // Guest: invites
+    http.post(api('/public/events/:eventId/invites/:iid/accept'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Invites are closed.');
+      }
+      const invite = state.invites.get(String(params.iid));
+      if (!invite) return err(404, 'not_found', 'Invite not found.');
+      if (invite.inviteeId !== guest.id) {
+        return err(403, 'not_invitee', 'Only the invited guest can accept.');
+      }
+      const cluster = state.clusters.get(invite.clusterId);
+      if (!cluster) return err(404, 'not_found', 'Group no longer exists.');
+      if (cluster.closed) return err(409, 'cluster_closed', 'This group is closed.');
+
+      leaveClusterInState(state, guest);
+      guest.clusterId = cluster.id;
+      guest.clusterJoinedAt = nowIso();
+      invite.status = 'accepted';
+      invite.respondedAt = nowIso();
+      cluster.version += 1;
+      return HttpResponse.json(redesignMockDb.buildClusterWithMembers(state, cluster.id));
+    }),
+
+    http.post(api('/public/events/:eventId/invites/:iid/reject'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      const invite = state.invites.get(String(params.iid));
+      if (!invite) return err(404, 'not_found', 'Invite not found.');
+      if (invite.inviteeId !== guest.id) {
+        return err(403, 'not_invitee', 'Only the invited guest can reject.');
+      }
+      invite.status = 'rejected';
+      invite.respondedAt = nowIso();
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.delete(api('/public/events/:eventId/invites/:iid'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      const invite = state.invites.get(String(params.iid));
+      if (!invite) return err(404, 'not_found', 'Invite not found.');
+      if (invite.inviterId !== guest.id) {
+        return err(403, 'forbidden', 'Only the sender can cancel an invite.');
+      }
+      invite.status = 'cancelled';
+      invite.respondedAt = nowIso();
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    // Guest: walk-in & plus-one
+    http.post(api('/public/events/:eventId/walkins'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Walk-in requests are closed.');
+      }
+      const body = (await request.json()) as {
+        name?: string;
+        age?: number;
+        phone?: string;
+        wheelchair?: boolean;
+        note?: string;
+        wantsToSitWith?: string[];
+      };
+      const cleanName = body.name?.trim() ?? '';
+      const match = Array.from(state.guests.values()).find(
+        (g) =>
+          (g.status === 'invited' || g.status === 'approved') &&
+          g.name.trim().toLowerCase() === cleanName.toLowerCase(),
+      );
+      if (match) {
+        return err(409, 'name_on_list', 'This name is already on the guest list.', {
+          guestId: match.id,
+        });
+      }
+
+      const now = nowIso();
+      const guestId = redesignMockDb.createId('g');
+      const pin = redesignMockDb.createPin();
+      state.guests.set(guestId, {
+        id: guestId,
+        name: cleanName,
+        age: Number(body.age ?? 30),
+        source: 'walkin',
+        status: 'pending',
+        familySide: null,
+        vipTier: 0,
+        wheelchair: Boolean(body.wheelchair),
+        note: body.note?.trim() ?? '',
+        wantsToSitWith: Array.isArray(body.wantsToSitWith) ? body.wantsToSitWith.slice(0, 10) : [],
+        phone: body.phone?.trim() ?? null,
+        pin,
+        failedPinAttempts: 0,
+        pinLockedUntil: null,
+        claimedAt: now,
+        clusterId: null,
+        clusterJoinedAt: null,
+        sponsorId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      return HttpResponse.json(
+        { guestId, guestToken: encodeMockGuestToken(eventId, guestId), pin },
+        { status: 201 },
+      );
+    }),
+
+    http.post(api('/public/events/:eventId/plusones'), async ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'collecting') {
+        return err(409, 'phase_closed', 'Plus-one requests are closed.');
+      }
+
+      const currentCount = Array.from(state.guests.values()).filter(
+        (g) => g.sponsorId === guest.id && g.status !== 'rejected',
+      ).length;
+      if (currentCount >= state.settings.sponsorLimit) {
+        return err(
+          409,
+          'sponsor_limit_reached',
+          `You can nominate at most ${state.settings.sponsorLimit} plus-one(s).`,
+        );
+      }
+
+      const body = (await request.json()) as { name?: string; age?: number; note?: string };
+      const now = nowIso();
+      const plusOneId = redesignMockDb.createId('g');
+      const created: RedesignGuestRecord = {
+        id: plusOneId,
+        name: body.name?.trim() || 'Plus One',
+        age: Number(body.age ?? 30),
+        source: 'plusone',
+        status: 'pending',
+        familySide: null,
+        vipTier: 0,
+        wheelchair: false,
+        note: body.note?.trim() ?? '',
+        wantsToSitWith: [],
+        phone: null,
+        pin: null,
+        failedPinAttempts: 0,
+        pinLockedUntil: null,
+        claimedAt: null,
+        clusterId: null,
+        clusterJoinedAt: null,
+        sponsorId: guest.id,
+        createdAt: now,
+        updatedAt: now,
+      };
+      state.guests.set(plusOneId, created);
+      return HttpResponse.json(redesignMockDb.sanitizeGuest(created), { status: 201 });
+    }),
+
+    // Guest: published seat lookup (token-based)
+    http.get(api('/public/events/:eventId/seat-view'), ({ params, request }) => {
+      const auth = requireGuestSession(request, String(params.eventId));
+      if (auth instanceof Response) return auth;
+      const { state, guest } = auth;
+      if (redesignMockDb.effectivePhase(state) !== 'published' || !state.publishedPlan) {
+        return err(409, 'not_published', 'Seating has not been published yet.');
+      }
+      if (guest.status === 'rejected') {
+        return HttpResponse.json({ status: 'rejected' });
+      }
+      const assignment = state.publishedPlan.assignments.find((a) => a.memberId === guest.id);
+      if (!assignment) {
+        return HttpResponse.json({ status: 'unseated' });
+      }
+      const ev = mockDb.events.get(String(params.eventId));
+      const table = ev?.tables.find((t) => t.id === assignment.tableId);
+      const tablemates = state.publishedPlan.assignments
+        .filter((a) => a.tableId === assignment.tableId && a.memberId !== guest.id)
+        .map((a) => ({ name: state.guests.get(a.memberId)?.name ?? 'Guest' }));
+
+      return HttpResponse.json({
+        status: 'seated',
+        tableId: assignment.tableId,
+        tableLabel: table?.label ?? assignment.tableId,
+        tablemates,
+      });
+    }),
+
+    // Organiser: phase transition
+    http.post(api('/events/:eventId/phase'), async ({ params, request }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+
+      const body = (await request.json()) as { action: PhaseAction; deadline?: string };
+      const current = redesignMockDb.effectivePhase(state);
+      if (body.action === 'open') {
+        if (current !== 'draft') {
+          return err(409, 'phase_closed', 'Event can only be opened from draft.');
+        }
+        state.settings.phase = 'collecting';
+      } else if (body.action === 'freeze') {
+        if (current !== 'collecting') {
+          return err(409, 'phase_closed', 'Event must be collecting to freeze.');
+        }
+        state.settings.phase = 'frozen';
+      } else if (body.action === 'reopen') {
+        if (current !== 'frozen') {
+          return err(409, 'phase_closed', 'Only a frozen event can be reopened.');
+        }
+        if (body.deadline) state.settings.deadline = body.deadline;
+        state.settings.phase = 'collecting';
+      }
+      ev.revision += 1;
+      return HttpResponse.json({ phase: redesignMockDb.effectivePhase(state), settings: state.settings });
+    }),
+
+    // Organiser: responses, queue, disputes, clusters, publish
+    http.get(api('/events/:eventId/responses'), ({ params }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      const all = Array.from(state.guests.values());
+      const active = all.filter((g) => g.status === 'invited' || g.status === 'approved');
+      return HttpResponse.json({
+        total: active.length,
+        claimed: active.filter((g) => Boolean(g.claimedAt)).length,
+        unclaimed: active.filter((g) => !g.claimedAt).length,
+        inCluster: active.filter((g) => Boolean(g.clusterId)).length,
+        unclustered: active.filter((g) => !g.clusterId).length,
+        pendingQueue: all.filter((g) => g.status === 'pending').length,
+        openDisputes: Array.from(state.disputes.values()).filter((d) => d.status === 'open').length,
+      });
+    }),
+
+    http.get(api('/events/:eventId/queue'), ({ params }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      const pending = Array.from(state.guests.values()).filter((g) => g.status === 'pending');
+      const grouped = new Map<string, QueueGroup>();
+      for (const g of pending) {
+        const key = g.sponsorId ?? '__walkin__';
+        const existing = grouped.get(key) ?? {
+          sponsorId: g.sponsorId,
+          sponsorName: g.sponsorId
+            ? state.guests.get(g.sponsorId)?.name ?? 'Sponsor'
+            : 'Walk-in requests',
+          guests: [],
+        };
+        existing.guests.push(redesignMockDb.sanitizeGuest(g, true));
+        grouped.set(key, existing);
+      }
+      return HttpResponse.json(Array.from(grouped.values()));
+    }),
+
+    http.post(api('/events/:eventId/queue/decide'), async ({ params, request }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      const body = (await request.json()) as {
+        guestIds: string[];
+        decision: 'approve' | 'reject';
+      };
+      const updated = [];
+      const clusterFull: string[] = [];
+      for (const gid of body.guestIds) {
+        const g = state.guests.get(gid);
+        if (!g) continue;
+        g.status = body.decision === 'approve' ? 'approved' : 'rejected';
+        if (body.decision === 'approve' && g.sponsorId) {
+          const sponsor = state.guests.get(g.sponsorId);
+          if (sponsor?.clusterId) {
+            const count = Array.from(state.guests.values()).filter(
+              (m) => m.clusterId === sponsor.clusterId,
+            ).length;
+            if (count < state.settings.maxClusterSize) {
+              g.clusterId = sponsor.clusterId;
+              g.clusterJoinedAt = nowIso();
+            } else {
+              clusterFull.push(g.id);
+            }
+          }
+        }
+        updated.push(redesignMockDb.sanitizeGuest(g, true));
+      }
+      return HttpResponse.json({ updated, clusterFull });
+    }),
+
+    http.get(api('/events/:eventId/disputes'), ({ params }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      return HttpResponse.json(Array.from(state.disputes.values()));
+    }),
+
+    http.post(api('/events/:eventId/disputes/:did/resolve'), async ({ params, request }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      const dispute = state.disputes.get(String(params.did));
+      if (!dispute) return err(404, 'not_found', 'Dispute not found.');
+      const body = (await request.json()) as { winner: 'incumbent' | 'claimant' };
+      dispute.status = 'resolved';
+      dispute.resolution = body.winner;
+      dispute.resolvedAt = nowIso();
+
+      if (body.winner === 'claimant') {
+        const guest = state.guests.get(dispute.guestId);
+        if (guest) {
+          leaveClusterInState(state, guest);
+          guest.claimedAt = null;
+          guest.pin = null;
+          guest.phone = null;
+          guest.note = '';
+          guest.wantsToSitWith = [];
+        }
+      }
+      return HttpResponse.json(dispute);
+    }),
+
+    http.get(api('/events/:eventId/clusters'), ({ params }) => {
+      const state = redesignMockDb.getOrCreate(String(params.eventId));
+      if (!state) return err(404, 'not_found', 'Event not found.');
+      const list = Array.from(state.clusters.keys())
+        .map((cid) => redesignMockDb.buildClusterWithMembers(state, cid))
+        .filter(Boolean);
+      return HttpResponse.json(list);
+    }),
+
+    http.post(api('/events/:eventId/publish'), ({ params }) => {
+      const eventId = String(params.eventId);
+      const state = redesignMockDb.getOrCreate(eventId);
+      const ev = mockDb.events.get(eventId);
+      if (!state || !ev) return err(404, 'not_found', 'Event not found.');
+
+      const assignments = Array.from(state.guests.values())
+        .filter((g) => g.status === 'invited' || g.status === 'approved')
+        .map((g, idx) => ({
+          memberId: g.id,
+          tableId: ev.tables[idx % Math.max(1, ev.tables.length)]?.id ?? 't_000001',
+          tentative: false,
+        }));
+      state.publishedPlan = {
+        id: redesignMockDb.createId('p'),
+        eventId,
+        version: (state.publishedPlan?.version ?? 0) + 1,
+        basedOnRevision: ev.revision,
+        stale: false,
+        assignments,
+        unseated: [],
+        stats: {
+          status: 'optimal',
+          objective: 0,
+          solveMs: 42,
+          notes: 'Published mock seating plan.',
+          clusterSplits: [],
+        },
+      };
+      state.settings.phase = 'published';
+      return HttpResponse.json(state.publishedPlan);
+    }),
+  ];
+}

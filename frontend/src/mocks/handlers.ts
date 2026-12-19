@@ -14,6 +14,7 @@ import {
   resolveGuestSeatAssignment,
 } from './attendeeDb';
 import { mockDb } from './db';
+import { createRedesignHandlers } from './redesignHandlers';
 
 const UPLOAD_MOCK_URL = 'https://uploads.example.test/';
 
@@ -343,6 +344,8 @@ export function createHandlers(baseUrl = getAppConfig().apiBaseUrl) {
       }
       return HttpResponse.json(assignment);
     }),
+
+    ...createRedesignHandlers(baseUrl),
   ];
 }
 
