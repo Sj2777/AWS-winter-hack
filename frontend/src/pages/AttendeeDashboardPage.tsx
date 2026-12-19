@@ -13,14 +13,16 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { redesignGuestApi } from '../api/attendeeApi';
-import { getFriendlyErrorMessage } from '../api/errorMapping';
+import { getFriendlyErrorMessage, RedesignApiError } from '../api/errorMapping';
 import { EventCodeForm } from '../components/attendee/EventCodeForm';
 import { GuestClaimForm } from '../components/attendee/GuestClaimForm';
 import { GuestDirectorySearch } from '../components/attendee/GuestDirectorySearch';
 import { GuestDisputeForm } from '../components/attendee/GuestDisputeForm';
 import { GuestPinDisplay } from '../components/attendee/GuestPinDisplay';
 import { GuestPinLogin } from '../components/attendee/GuestPinLogin';
+import { PlusOneSection } from '../components/attendee/PlusOneSection';
 import { SeatingGroupManager } from '../components/attendee/SeatingGroupManager';
+import { WalkinRequestForm } from '../components/attendee/WalkinRequestForm';
 import { useGuestSession } from '../hooks/useGuestSession';
 import type { DirectoryEntry, EventPhase } from '../types/redesign';
 
@@ -30,7 +32,7 @@ type UnauthView =
   | { kind: 'claimedPrompt'; guest: DirectoryEntry }
   | { kind: 'login'; guest: DirectoryEntry }
   | { kind: 'dispute'; guest: DirectoryEntry; submittedPhone: string | null }
-  | { kind: 'walkinNotice' };
+  | { kind: 'walkin'; duplicateGuestId: string | null };
 
 const PHASE_LABELS: Record<EventPhase, string> = {
   draft: 'Draft',
@@ -45,7 +47,11 @@ export function AttendeeDashboardPage() {
   const queryClient = useQueryClient();
 
   const [unauthView, setUnauthView] = useState<UnauthView>({ kind: 'directory' });
-  const [issuedPin, setIssuedPin] = useState<{ guestName: string; pin: string } | null>(null);
+  const [issuedPin, setIssuedPin] = useState<{
+    guestName: string;
+    pin: string;
+    subtitle?: string;
+  } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -147,6 +153,7 @@ export function AttendeeDashboardPage() {
           <GuestPinDisplay
             guestName={issuedPin.guestName}
             pin={issuedPin.pin}
+            subtitle={issuedPin.subtitle}
             onContinue={() => {
               setIssuedPin(null);
               void queryClient.invalidateQueries({ queryKey: ['redesignOverview', eventId] });
@@ -201,8 +208,16 @@ export function AttendeeDashboardPage() {
       );
     }
 
-    const { guest, cluster, incomingInvites, outgoingInvites } = meQuery.data;
+    const { guest, cluster, incomingInvites, outgoingInvites, plusOnes = [] } = meQuery.data;
     const isLocked = overview.phase !== 'collecting';
+    const isPendingWalkin = guest.source === 'walkin' && guest.status === 'pending';
+
+    const refreshGuestData = async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['redesignMe', eventId] }),
+        queryClient.invalidateQueries({ queryKey: ['redesignOverview', eventId] }),
+      ]);
+    };
 
     return (
       <div className="mx-auto max-w-lg space-y-4 px-4 py-6 sm:py-8">
@@ -253,25 +268,42 @@ export function AttendeeDashboardPage() {
           </div>
         </div>
 
-        <SeatingGroupManager
-          eventId={eventId}
-          token={session.token!}
-          guest={guest}
-          cluster={cluster}
-          directory={overview.directory}
-          incomingInvites={incomingInvites}
-          outgoingInvites={outgoingInvites}
-          maxClusterSize={overview.maxClusterSize}
-          maxTableSeats={overview.maxTableSeats}
-          isLocked={isLocked}
-          onRefresh={async () => {
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ['redesignMe', eventId] }),
-              queryClient.invalidateQueries({ queryKey: ['redesignOverview', eventId] }),
-            ]);
-          }}
-          onAuthError={session.handleAuthError}
-        />
+        {isPendingWalkin ? (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
+            <h2 className="text-base font-bold text-amber-950">Waiting for the organiser</h2>
+            <p className="mt-1 text-sm text-amber-900">
+              Your walk-in request is pending review. Once approved, you can join or create a
+              seating group.
+            </p>
+          </div>
+        ) : (
+          <>
+            <SeatingGroupManager
+              eventId={eventId}
+              token={session.token!}
+              guest={guest}
+              cluster={cluster}
+              directory={overview.directory}
+              incomingInvites={incomingInvites}
+              outgoingInvites={outgoingInvites}
+              maxClusterSize={overview.maxClusterSize}
+              maxTableSeats={overview.maxTableSeats}
+              isLocked={isLocked}
+              onRefresh={refreshGuestData}
+              onAuthError={session.handleAuthError}
+            />
+
+            <PlusOneSection
+              eventId={eventId}
+              token={session.token!}
+              plusOnes={plusOnes}
+              sponsorLimit={overview.sponsorLimit}
+              isLocked={isLocked}
+              onRefresh={refreshGuestData}
+              onAuthError={session.handleAuthError}
+            />
+          </>
+        )}
 
         {/* Seat status teaser (full seat view in RF-6) */}
         <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
@@ -326,7 +358,7 @@ export function AttendeeDashboardPage() {
             }}
             onRequestWalkin={() => {
               setActionError(null);
-              setUnauthView({ kind: 'walkinNotice' });
+              setUnauthView({ kind: 'walkin', duplicateGuestId: null });
             }}
           />
         )}
@@ -466,20 +498,55 @@ export function AttendeeDashboardPage() {
           />
         )}
 
-        {unauthView.kind === 'walkinNotice' && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-stone-900">Walk-in request</h2>
-            <p className="text-sm text-stone-600">
-              Walk-in registration form will be wired in RF-5.
-            </p>
-            <button
-              type="button"
-              onClick={() => setUnauthView({ kind: 'directory' })}
-              className="w-full rounded-2xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
-            >
-              Back to guest list
-            </button>
-          </div>
+        {unauthView.kind === 'walkin' && (
+          <WalkinRequestForm
+            directory={overview.directory}
+            submitting={submitting}
+            error={actionError}
+            duplicateGuestId={unauthView.duplicateGuestId}
+            onJumpToGuest={(guestId) => {
+              const found = overview.directory.find((d) => d.guestId === guestId);
+              setActionError(null);
+              if (!found) {
+                setUnauthView({ kind: 'directory' });
+                return;
+              }
+              setUnauthView(
+                found.claimed
+                  ? { kind: 'claimedPrompt', guest: found }
+                  : { kind: 'claim', guest: found },
+              );
+            }}
+            onBack={() => {
+              setActionError(null);
+              setUnauthView({ kind: 'directory' });
+            }}
+            onSubmit={async (payload) => {
+              setSubmitting(true);
+              setActionError(null);
+              try {
+                const res = await redesignGuestApi.submitWalkin(eventId, payload);
+                session.saveToken(res.guestToken);
+                setIssuedPin({
+                  guestName: payload.name,
+                  pin: res.pin,
+                  subtitle: 'Your walk-in request has been sent for the organiser to review.',
+                });
+                setUnauthView({ kind: 'directory' });
+              } catch (err) {
+                const dupId =
+                  err instanceof RedesignApiError &&
+                  err.code === 'name_on_list' &&
+                  typeof err.details.guestId === 'string'
+                    ? err.details.guestId
+                    : null;
+                setActionError(getFriendlyErrorMessage(err));
+                setUnauthView({ kind: 'walkin', duplicateGuestId: dupId });
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          />
         )}
       </div>
     </div>
