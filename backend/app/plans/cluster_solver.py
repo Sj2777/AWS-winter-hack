@@ -57,6 +57,14 @@ _W_ONE_EMPTY_SEAT = 3
 
 _DEFAULT_TIME_LIMIT_SEC = 15.0
 _MAX_TIME_LIMIT_SEC = 20.0
+# Primary machine-independent stopping rule (RS-11a calibration):
+# On problem-input-250.json, optimality with gap=0.005 finishes in ~5.0s wall time
+# (~2.5-3.0 det time). Setting max_deterministic_time = 15.0 gives generous headroom
+# for harder events while keeping plans reproducible across fast and slow machines.
+_DEFAULT_MAX_DET_TIME = 15.0
+# Cuts 250-guest solve time nearly in half (9.3s -> 5.03s) with exact optimum 20200.
+# Worst-case cost on 20200 is ~101 pts (~12x _W_TABLE_USED or ~33x _W_ONE_EMPTY_SEAT).
+_DEFAULT_RELATIVE_GAP_LIMIT = 0.005
 
 _LEGACY_GUEST_FIELDS = frozenset({"languages", "community", "womenizer", "isWomenizer", "is_womenizer"})
 
@@ -1092,13 +1100,23 @@ def solve_problem(
     model.minimize(sum(obj_terms))
 
     elapsed_build = time.perf_counter() - started
+    wall_budget = max(0.05, limit - elapsed_build)
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max(0.05, limit - elapsed_build)
+    # Deterministic time is the PRIMARY stopping rule (independent of CPU speed);
+    # max_time_in_seconds is a SAFETY wall cap so Lambda never times out.
+    solver.parameters.max_deterministic_time = _DEFAULT_MAX_DET_TIME
+    solver.parameters.relative_gap_limit = _DEFAULT_RELATIVE_GAP_LIMIT
+    solver.parameters.max_time_in_seconds = wall_budget
     solver.parameters.random_seed = int(seed)
     solver.parameters.num_search_workers = num_workers
+    solve_started = time.perf_counter()
     solve_status = solver.solve(model)
+    elapsed_solve = time.perf_counter() - solve_started
+    hit_wall_cap = elapsed_solve >= wall_budget * 0.95
 
     if solve_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        if solve_status == cp_model.FEASIBLE and hit_wall_cap:
+            extra_notes.append("stopped_by_time_cap")
         wp: dict[int, int | None] = {
             c_idx: next(
                 (t_idx for t_idx in range(num_t) if x[c_idx][t_idx] is not None and solver.value(x[c_idx][t_idx])),
@@ -1144,6 +1162,8 @@ def solve_problem(
         final_obj = greedy_obj
         solver_name = "greedy_fallback"
         status_str = "timeout" if solve_status == cp_model.UNKNOWN else "feasible"
+        if solve_status == cp_model.UNKNOWN and hit_wall_cap:
+            extra_notes.append("stopped_by_time_cap")
         extra_notes.append(f"CP-SAT returned {solver.status_name(solve_status)}; fell back to greedy.")
 
     return _assemble_plan(
