@@ -29,7 +29,6 @@ from app.domain.services import claims as claims_service
 from app.domain.services import disputes as dispute_service
 from app.domain.services import phase as phase_service
 from app.domain.services import public_attendee as public_service
-from app.domain.services.rsvp import RsvpSubmission, save_rsvp
 from app.errors import AppError
 from app.repo.base import EventRepository
 from app.storage.base import BlueprintStorage
@@ -148,20 +147,6 @@ StorageDep = Annotated[BlueprintStorage, Depends(get_blueprint_storage)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-@router.post("/events/{event_id}/rsvp")
-def submit_rsvp(
-    event_id: EventIdPath, repo: EventRepoDep, body: RsvpSubmission, request: Request
-) -> dict[str, str]:
-    """Save an RSVP family to the event guest list."""
-    member_id = save_rsvp(repo, event_id, body)
-    csv_storage = getattr(request.app.state, "guest_csv_storage", None)
-    if csv_storage is not None:
-        stored = repo.get(event_id)
-        if stored is not None:
-            csv_storage.save(stored.event)
-    return {"memberId": member_id}
-
-
 def _normalize_name(name: str) -> str:
     return " ".join(name.split()).casefold()
 
@@ -267,8 +252,6 @@ def create_plus_one(
         note=body.note,
     )
     return GuestResponse.from_guest(result.guest)
-
-
 @router.get("/events/{event_id}", response_model=PublicEventOverview)
 def get_public_event_overview(
     event_id: EventIdPath,

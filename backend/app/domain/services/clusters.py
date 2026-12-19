@@ -91,6 +91,7 @@ def add_member(
         clusterId=cluster_id,
         inviterId=actor.id,
         inviteeId=target_id,
+        status="pending",
         createdAt=dt.datetime.now(dt.UTC),
     )
     repo.put_invite(event.id, invite)

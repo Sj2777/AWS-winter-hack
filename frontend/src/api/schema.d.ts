@@ -1254,6 +1254,8 @@ export interface components {
             sponsorId: components["schemas"]["GuestId"] | null;
             sponsorName: string;
             guests: components["schemas"]["OrganiserGuest"][];
+            plusOneCount: number;
+            clusterFull: boolean;
         };
         QueueDecision: {
             guestIds: components["schemas"]["GuestId"][];

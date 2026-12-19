@@ -66,6 +66,7 @@ def test_phase_deadline_is_lazy_and_freeze_cancels_pending_invites() -> None:
             clusterId="c_000000000001",
             inviterId="g_000000000001",
             inviteeId="g_000000000002",
+            status="pending",
             createdAt=NOW,
         ),
     )

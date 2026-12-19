@@ -31,7 +31,9 @@
           "updatedAt": "2027-01-10T18:00:00+05:30",
           "phone": "+919876543210"
         }
-      ]
+      ],
+      "plusOneCount": 1,
+      "clusterFull": false
     }
   ]
 }

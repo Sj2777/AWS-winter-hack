@@ -130,6 +130,7 @@ def test_dispute_claimant_resolution_resets_guest_and_preserves_phone_evidence()
             clusterId=cluster.id,
             inviterId=disputed.id,
             inviteeId="g_000000000003",
+            status="pending",
             createdAt=now,
         ),
     )
