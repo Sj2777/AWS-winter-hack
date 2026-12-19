@@ -7,12 +7,22 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/toastContext';
 import { LIMITS, TAG_LABELS } from '../../config/env';
 import { useStepDraft } from '../../hooks/useStepDraft';
+import type { ExtendedEventSettings } from '../../types/redesign';
+import { getExtendedSettings } from '../../utils/eventSettings';
 import { useWorkspace } from './WorkspaceContext';
 import { generateId } from '../../utils/ids';
 
 interface SetupDraft {
-  settings: Settings;
+  settings: ExtendedEventSettings;
   tables: Table[];
+}
+
+function toDatetimeLocalValue(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function isCustomTable(table: Table, index: number, defaultSeats: number): boolean {
@@ -31,7 +41,7 @@ export function SetupPage() {
 
   const serverSetup = useMemo<SetupDraft>(
     () => ({
-      settings: event.settings,
+      settings: getExtendedSettings(event.settings),
       tables: event.tables,
     }),
     [event.settings, event.tables],
@@ -120,7 +130,7 @@ export function SetupPage() {
   const saveMutation = useMutation({
     mutationFn: () =>
       api.saveSetup(event.id, event.revision, {
-        settings: draft.settings,
+        settings: draft.settings as unknown as Settings,
         tables: draft.tables.map((t) => ({
           ...t,
           label: t.label.trim(),
@@ -132,7 +142,7 @@ export function SetupPage() {
       void queryClient.invalidateQueries({ queryKey: ['readiness', event.id] });
       resetTo(
         {
-          settings: updated.settings,
+          settings: getExtendedSettings(updated.settings),
           tables: updated.tables,
         },
         updated.revision,
@@ -422,6 +432,99 @@ export function SetupPage() {
             />
             <p className="mt-1 text-xs text-stone-500">
               {LIMITS.MIN_SEATS_PER_TABLE}–{LIMITS.MAX_SEATS_PER_TABLE} seats
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-5 border-t border-stone-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label htmlFor="buffer-seats" className="block text-sm font-medium text-stone-800">
+              Buffer seats
+            </label>
+            <input
+              id="buffer-seats"
+              type="number"
+              min={0}
+              max={totalSeats || 500}
+              value={draft.settings.bufferSeats}
+              onChange={(e) => {
+                const val = Math.max(0, Number(e.target.value) || 0);
+                setDraft((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, bufferSeats: val },
+                }));
+              }}
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-burgundy-700"
+            />
+            <p className="mt-1 text-xs text-stone-500">Held for pending walk-ins</p>
+          </div>
+
+          <div>
+            <label htmlFor="sponsor-limit" className="block text-sm font-medium text-stone-800">
+              Plus-one limit
+            </label>
+            <input
+              id="sponsor-limit"
+              type="number"
+              min={0}
+              max={10}
+              value={draft.settings.sponsorLimit}
+              onChange={(e) => {
+                const val = Math.max(0, Math.min(10, Number(e.target.value) || 0));
+                setDraft((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, sponsorLimit: val },
+                }));
+              }}
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-burgundy-700"
+            />
+            <p className="mt-1 text-xs text-stone-500">Per claimed guest</p>
+          </div>
+
+          <div>
+            <label htmlFor="max-cluster-size" className="block text-sm font-medium text-stone-800">
+              Max group size
+            </label>
+            <input
+              id="max-cluster-size"
+              type="number"
+              min={1}
+              max={30}
+              value={draft.settings.maxClusterSize}
+              onChange={(e) => {
+                const val = Math.max(1, Math.min(30, Number(e.target.value) || 1));
+                setDraft((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, maxClusterSize: val },
+                }));
+              }}
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-burgundy-700"
+            />
+            <p className="mt-1 text-xs text-stone-500">Max people per seating group</p>
+          </div>
+
+          <div>
+            <label htmlFor="response-deadline" className="block text-sm font-medium text-stone-800">
+              Response deadline
+            </label>
+            <input
+              id="response-deadline"
+              type="datetime-local"
+              value={toDatetimeLocalValue(draft.settings.deadline)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setDraft((prev) => ({
+                  ...prev,
+                  settings: {
+                    ...prev.settings,
+                    deadline: val ? new Date(val).toISOString() : null,
+                  },
+                }));
+              }}
+              className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-burgundy-700"
+            />
+            <p className="mt-1 text-xs text-stone-500">
+              Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}
             </p>
           </div>
         </div>
