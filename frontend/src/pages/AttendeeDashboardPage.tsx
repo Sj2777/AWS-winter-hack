@@ -1,315 +1,468 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Accessibility,
   AlertCircle,
-  ArrowLeft,
   Calendar,
-  Clock,
-  Heart,
+  Flag,
+  KeyRound,
   Loader2,
-  MapPin,
-  Radio,
-  RefreshCw,
+  Lock,
+  LogOut,
+  RotateCcw,
+  Users,
 } from 'lucide-react';
-import { attendeeApi } from '../api/attendeeApi';
-import { AttendeeConstraintsStep } from '../components/attendee/AttendeeConstraintsStep';
-import { AttendeeNameGate } from '../components/attendee/AttendeeNameGate';
-import { AttendeeRsvpForm } from '../components/attendee/AttendeeRsvpForm';
-import { BuildingHallsDirectory } from '../components/attendee/BuildingHallsDirectory';
+import { Link, useParams } from 'react-router-dom';
+import { redesignGuestApi } from '../api/attendeeApi';
+import { getFriendlyErrorMessage } from '../api/errorMapping';
 import { EventCodeForm } from '../components/attendee/EventCodeForm';
-import { EventTimetable } from '../components/attendee/EventTimetable';
-import { HallSeatNavigator } from '../components/attendee/HallSeatNavigator';
-import type { AttendeeRsvpSubmission } from '../types/attendee';
+import { GuestClaimForm } from '../components/attendee/GuestClaimForm';
+import { GuestDirectorySearch } from '../components/attendee/GuestDirectorySearch';
+import { GuestPinDisplay } from '../components/attendee/GuestPinDisplay';
+import { GuestPinLogin } from '../components/attendee/GuestPinLogin';
+import { useGuestSession } from '../hooks/useGuestSession';
+import type { DirectoryEntry, EventPhase } from '../types/redesign';
+
+type UnauthView =
+  | { kind: 'directory' }
+  | { kind: 'claim'; guest: DirectoryEntry }
+  | { kind: 'claimedPrompt'; guest: DirectoryEntry }
+  | { kind: 'login'; guest: DirectoryEntry }
+  | { kind: 'disputeNotice'; guest: DirectoryEntry }
+  | { kind: 'walkinNotice' };
+
+const PHASE_LABELS: Record<EventPhase, string> = {
+  draft: 'Draft',
+  collecting: 'Open for responses',
+  frozen: 'Responses locked',
+  planned: 'Planning in progress',
+  published: 'Seating published',
+};
 
 export function AttendeeDashboardPage() {
   const { eventId = '' } = useParams<{ eventId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedMemberId = searchParams.get('guest') ?? '';
-
-  const [entryMode, setEntryMode] = useState<'rsvp' | 'lookup'>('rsvp');
-  const [rsvpDraft, setRsvpDraft] = useState<Omit<AttendeeRsvpSubmission, 'specialNote'> | null>(
-    null,
-  );
-  const [rsvpSubmission, setRsvpSubmission] = useState<AttendeeRsvpSubmission | null>(null);
-  const [savingRsvp, setSavingRsvp] = useState(false);
-  const [rsvpError, setRsvpError] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const [liveScheduleOverrideId, setLiveScheduleOverrideId] = useState<string | null>(null);
-  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
-  const [selectedHallId, setSelectedHallId] = useState<string | null>(null);
+  const [unauthView, setUnauthView] = useState<UnauthView>({ kind: 'directory' });
+  const [issuedPin, setIssuedPin] = useState<{ guestName: string; pin: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const session = useGuestSession(eventId, () => {
+    setIssuedPin(null);
+    setUnauthView({ kind: 'directory' });
+  });
 
   const overviewQuery = useQuery({
-    queryKey: ['publicEventOverview', eventId],
-    queryFn: () => attendeeApi.getPublicEventOverview(eventId),
+    queryKey: ['redesignOverview', eventId],
+    queryFn: () => redesignGuestApi.getOverview(eventId),
     enabled: Boolean(eventId),
+    retry: false,
   });
 
-  const overview = overviewQuery.data;
-
-  const defaultLiveItem = useMemo(() => {
-    if (!overview) return undefined;
-    return overview.schedule.find((s) => s.status === 'live') ?? overview.schedule[0];
-  }, [overview]);
-
-  const effectiveLiveId = liveScheduleOverrideId ?? defaultLiveItem?.id ?? '';
-  const liveItem = overview?.schedule.find((s) => s.id === effectiveLiveId) ?? defaultLiveItem;
-  const effectiveSelectedScheduleId = selectedScheduleId ?? liveItem?.id ?? '';
-  const activeHallId = selectedHallId ?? liveItem?.hallId ?? overview?.halls[0]?.id ?? '';
+  const meQuery = useQuery({
+    queryKey: ['redesignMe', eventId, session.token],
+    queryFn: () => redesignGuestApi.getMe(eventId, session.token!),
+    enabled: Boolean(eventId && session.token && !issuedPin),
+    retry: false,
+  });
 
   useEffect(() => {
-    if (liveItem && !selectedHallId) {
-      setSelectedHallId(liveItem.hallId);
+    if (meQuery.error) {
+      session.handleAuthError(meQuery.error);
     }
-  }, [liveItem, selectedHallId]);
-
-  const seatQuery = useQuery({
-    queryKey: ['publicGuestSeat', eventId, selectedMemberId, activeHallId],
-    queryFn: () => attendeeApi.lookupGuestSeat(eventId, selectedMemberId, activeHallId),
-    enabled: Boolean(eventId && selectedMemberId && activeHallId && !rsvpSubmission),
-  });
+  }, [meQuery.error, session]);
 
   if (!eventId) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-14 sm:py-20">
-        <div className="rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
-          <h1 className="text-2xl font-bold text-stone-900">Guest Check-In</h1>
-          <p className="mt-1.5 text-sm text-stone-600">
-            Scan your wedding QR code or enter the event code shared by your host.
-          </p>
-          <div className="mt-6">
-            <EventCodeForm />
-          </div>
-        </div>
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <EventCodeForm />
       </div>
     );
   }
 
   if (overviewQuery.isLoading) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-stone-700">
+      <div className="mx-auto flex max-w-lg flex-col items-center gap-3 px-4 py-16 text-center">
         <Loader2 className="h-7 w-7 animate-spin text-burgundy-700" aria-hidden="true" />
-        <p className="text-sm font-medium">Loading event guide…</p>
+        <p className="text-sm text-stone-600">Loading event details…</p>
       </div>
     );
   }
 
-  if (overviewQuery.isError || !overview) {
+  if (overviewQuery.isError || !overviewQuery.data) {
     return (
-      <div className="mx-auto my-16 max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center">
-        <AlertCircle className="mx-auto h-9 w-9 text-red-600" aria-hidden="true" />
-        <h1 className="mt-3 text-lg font-bold text-stone-900">Event not found</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          This QR code may be expired or invalid. Please ask an organiser at the welcome desk.
-        </p>
-        <Link
-          to="/"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-burgundy-700 px-4 py-2 text-sm font-semibold text-white hover:bg-burgundy-800"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Home</span>
-        </Link>
-      </div>
-    );
-  }
-
-  if (!selectedMemberId && !rsvpSubmission) {
-    if (entryMode === 'lookup') {
-      return (
-        <div>
-          <AttendeeNameGate
-            overview={overview}
-            onSelectGuest={(memberId) => {
-              setSearchParams({ guest: memberId });
-            }}
-          />
-          <div className="pb-10 text-center">
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <div className="rounded-3xl border border-red-200 bg-white p-6 text-center shadow-sm">
+          <AlertCircle className="mx-auto h-8 w-8 text-red-600" aria-hidden="true" />
+          <h1 className="mt-3 text-lg font-bold text-stone-900">Could not load event</h1>
+          <p className="mt-1 text-sm text-stone-600">
+            {getFriendlyErrorMessage(overviewQuery.error, 'Event not found.')}
+          </p>
+          <div className="mt-5 flex justify-center gap-3">
             <button
               type="button"
-              onClick={() => setEntryMode('rsvp')}
-              className="text-xs font-semibold text-burgundy-700 hover:underline"
+              onClick={() => void overviewQuery.refetch()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy-700 px-4 py-2 text-sm font-semibold text-white hover:bg-burgundy-800"
             >
-              New guest? Fill out the WhatsApp RSVP &amp; family form instead
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Retry
             </button>
+            <Link
+              to="/"
+              className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Enter another code
+            </Link>
           </div>
-        </div>
-      );
-    }
-
-    if (rsvpDraft) {
-      return (
-        <AttendeeConstraintsStep
-          eventName={overview.eventName}
-          rsvpDraft={rsvpDraft}
-          saving={savingRsvp}
-          saveError={rsvpError}
-          onBack={() => setRsvpDraft(null)}
-          onSubmitRsvp={async (submission) => {
-            if (savingRsvp) return;
-            setSavingRsvp(true);
-            setRsvpError(null);
-            try {
-              await attendeeApi.submitRsvp(eventId, submission);
-              await queryClient.invalidateQueries({ queryKey: ['publicEventOverview', eventId] });
-              setRsvpSubmission(submission);
-              setRsvpDraft(null);
-            } catch {
-              setRsvpError('Your RSVP could not be saved. Please try again.');
-            } finally {
-              setSavingRsvp(false);
-            }
-          }}
-        />
-      );
-    }
-
-    return (
-      <div>
-        <AttendeeRsvpForm
-          overview={overview}
-          onContinueToConstraints={(draft) => setRsvpDraft(draft)}
-        />
-        <div className="pb-10 text-center">
-          <button
-            type="button"
-            onClick={() => setEntryMode('lookup')}
-            className="text-xs font-semibold text-burgundy-700 hover:underline"
-          >
-            Already registered? Find your seat by name
-          </button>
         </div>
       </div>
     );
   }
 
-  const activeHall =
-    overview.halls.find((h) => h.id === activeHallId) ?? overview.halls[0];
-  const assignment = rsvpSubmission ? null : (seatQuery.data ?? null);
+  const overview = overviewQuery.data;
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      {/* Guest Welcome & Dynamic Phase Switcher */}
-      <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-        {rsvpSubmission && (
-          <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-            Your RSVP has been saved to the guest list. Your host can generate your seating plan.
+  // Phase 1: Draft -> not open yet
+  if (overview.phase === 'draft') {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <div className="rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-sm">
+          <Calendar className="mx-auto h-8 w-8 text-burgundy-700" aria-hidden="true" />
+          <h1 className="mt-3 text-xl font-bold text-stone-900">{overview.eventName}</h1>
+          <p className="mt-2 text-sm text-stone-600">This event is not open yet.</p>
+          <p className="mt-1 text-xs text-stone-500">
+            Check back once the organiser opens guest responses.
           </p>
-        )}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-100 px-3 py-0.5 text-xs font-semibold text-burgundy-900">
-                <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-                Live: {liveItem?.title ?? 'Celebration'}
-              </span>
-              {rsvpSubmission && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-0.5 text-xs font-semibold text-amber-900">
-                  <Heart className="h-3 w-3" aria-hidden="true" />
-                  {rsvpSubmission.side === 'bride' ? "Bride's side" : "Bridegroom's side"} ·{' '}
-                  {rsvpSubmission.relation}
-                </span>
-              )}
-              {overview.eventDate && (
-                <span className="inline-flex items-center gap-1 text-xs text-stone-600">
-                  <Calendar className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                  {overview.eventDate}
-                </span>
-              )}
-            </div>
+        </div>
+      </div>
+    );
+  }
 
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
-              {assignment ? `Welcome, ${assignment.memberName}` : overview.eventName}
-            </h1>
+  // PIN screen shown once immediately after claiming
+  if (issuedPin) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-8">
+        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+          <GuestPinDisplay
+            guestName={issuedPin.guestName}
+            pin={issuedPin.pin}
+            onContinue={() => {
+              setIssuedPin(null);
+              void queryClient.invalidateQueries({ queryKey: ['redesignOverview', eventId] });
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // Logged-in guest view
+  if (session.isAuthenticated) {
+    if (meQuery.isLoading) {
+      return (
+        <div className="mx-auto flex max-w-lg flex-col items-center gap-3 px-4 py-16 text-center">
+          <Loader2 className="h-7 w-7 animate-spin text-burgundy-700" aria-hidden="true" />
+          <p className="text-sm text-stone-600">Loading your seating pass…</p>
+        </div>
+      );
+    }
+
+    if (meQuery.isError || !meQuery.data) {
+      return (
+        <div className="mx-auto max-w-lg px-4 py-12">
+          <div className="rounded-3xl border border-red-200 bg-white p-6 text-center shadow-sm">
+            <AlertCircle className="mx-auto h-8 w-8 text-red-600" aria-hidden="true" />
+            <h1 className="mt-3 text-lg font-bold text-stone-900">Could not load your pass</h1>
             <p className="mt-1 text-sm text-stone-600">
-              {assignment ? (
-                <>
-                  {assignment.familyName} · {overview.eventName} at{' '}
-                  <strong>{overview.venueName}</strong>
-                </>
-              ) : (
-                overview.venueName
-              )}
+              {getFriendlyErrorMessage(meQuery.error)}
             </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-ivory px-3 py-1.5 text-xs">
-              <Clock className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-              <label htmlFor="live-phase-select" className="font-medium text-stone-700">
-                Live phase:
-              </label>
-              <select
-                id="live-phase-select"
-                value={effectiveLiveId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setLiveScheduleOverrideId(nextId);
-                  setSelectedScheduleId(nextId);
-                  const matched = overview.schedule.find((s) => s.id === nextId);
-                  if (matched) setSelectedHallId(matched.hallId);
-                }}
-                className="bg-transparent font-semibold text-burgundy-800 focus:outline-none"
+            <div className="mt-4 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void meQuery.refetch()}
+                className="rounded-xl bg-burgundy-700 px-4 py-2 text-sm font-semibold text-white"
               >
-                {overview.schedule.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  session.logout();
+                  setUnauthView({ kind: 'directory' });
+                }}
+                className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+              >
+                Log out
+              </button>
             </div>
+          </div>
+        </div>
+      );
+    }
 
+    const { guest, cluster } = meQuery.data;
+    const isLocked = overview.phase !== 'collecting';
+
+    return (
+      <div className="mx-auto max-w-lg space-y-4 px-4 py-6 sm:py-8">
+        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-burgundy-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-burgundy-800">
+                {PHASE_LABELS[overview.phase]}
+              </span>
+              <h1 className="mt-2 text-xl font-bold text-stone-900">{overview.eventName}</h1>
+              <p className="mt-0.5 text-sm text-stone-600">
+                Welcome, <span className="font-semibold text-stone-900">{guest.name}</span>
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => {
-                setRsvpSubmission(null);
-                setRsvpDraft(null);
-                setSearchParams({});
+                session.logout();
+                setUnauthView({ kind: 'directory' });
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Switch guest</span>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Switch guest
             </button>
+          </div>
+
+          {isLocked && (
+            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+              <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Choices are locked. You can still view your group and seating status.</span>
+            </div>
+          )}
+
+          <div className="mt-4 space-y-2 rounded-2xl bg-ivory p-4 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-stone-600">Wheelchair access</span>
+              <span className="inline-flex items-center gap-1 font-medium text-stone-900">
+                <Accessibility className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                {guest.wheelchair ? 'Requested' : 'Not needed'}
+              </span>
+            </div>
+            {guest.note && (
+              <div className="border-t border-stone-200 pt-2 text-xs text-stone-600">
+                Note: {guest.note}
+              </div>
+            )}
           </div>
         </div>
 
-        {assignment && activeHall && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-950">
-            <MapPin className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-            <span>
-              You are seated in <strong>{activeHall.name}</strong> ({activeHall.floor}) at{' '}
-              <strong>{assignment.tableLabel}</strong>, Seat <strong>{assignment.seatNumber}</strong>.
-            </span>
+        {/* Group summary preview (full interactive manager in RF-3) */}
+        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-burgundy-700" aria-hidden="true" />
+            <h2 className="text-base font-bold text-stone-900">My seating group</h2>
+          </div>
+          {cluster ? (
+            <div className="mt-3 space-y-2">
+              <p className="text-sm font-semibold text-stone-900">{cluster.name}</p>
+              <p className="text-xs text-stone-600">
+                {cluster.members.length} member(s):{' '}
+                {cluster.members.map((m) => m.name).join(', ')}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-stone-600">
+              You are not in a seating group yet.
+            </p>
+          )}
+        </div>
+
+        {/* Seat status teaser (full seat view in RF-6) */}
+        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+          <h2 className="text-base font-bold text-stone-900">Your seat</h2>
+          <p className="mt-1 text-sm text-stone-600">
+            {overview.phase === 'published'
+              ? 'Seating is published.'
+              : 'Seating will be published soon.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Unauthenticated guest entry flow
+  const allowClaim = overview.phase === 'collecting';
+
+  return (
+    <div className="mx-auto max-w-lg px-4 py-6 sm:py-8">
+      <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-5 border-b border-stone-200 pb-4">
+          <span className="inline-flex items-center rounded-full bg-burgundy-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-burgundy-800">
+            {PHASE_LABELS[overview.phase]}
+          </span>
+          <h1 className="mt-2 text-2xl font-bold text-stone-900">{overview.eventName}</h1>
+          {!allowClaim && (
+            <div className="mt-3 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+              <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Choices are locked. Select your name below to log in with your PIN and view your
+                group or seat.
+              </span>
+            </div>
+          )}
+        </div>
+
+        {unauthView.kind === 'directory' && (
+          <GuestDirectorySearch
+            directory={overview.directory}
+            allowClaim={allowClaim}
+            onSelectUnclaimed={(guest) => {
+              setActionError(null);
+              setUnauthView({ kind: 'claim', guest });
+            }}
+            onSelectClaimed={(guest) => {
+              setActionError(null);
+              if (allowClaim) {
+                setUnauthView({ kind: 'claimedPrompt', guest });
+              } else {
+                setUnauthView({ kind: 'login', guest });
+              }
+            }}
+            onRequestWalkin={() => {
+              setActionError(null);
+              setUnauthView({ kind: 'walkinNotice' });
+            }}
+          />
+        )}
+
+        {unauthView.kind === 'claim' && (
+          <GuestClaimForm
+            guest={unauthView.guest}
+            directory={overview.directory}
+            submitting={submitting}
+            error={actionError}
+            onBack={() => {
+              setActionError(null);
+              setUnauthView({ kind: 'directory' });
+            }}
+            onSubmit={async (payload) => {
+              setSubmitting(true);
+              setActionError(null);
+              try {
+                const res = await redesignGuestApi.claimGuest(
+                  eventId,
+                  unauthView.guest.guestId,
+                  payload,
+                );
+                session.saveToken(res.guestToken);
+                setIssuedPin({ guestName: unauthView.guest.name, pin: res.pin });
+                setUnauthView({ kind: 'directory' });
+              } catch (err) {
+                setActionError(getFriendlyErrorMessage(err));
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          />
+        )}
+
+        {unauthView.kind === 'claimedPrompt' && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-stone-900">
+              This name is already filled. Is it yours?
+            </h2>
+            <p className="text-sm text-stone-600">
+              <span className="font-semibold text-stone-900">{unauthView.guest.name}</span> (Age{' '}
+              {unauthView.guest.age}) has already been claimed.
+            </p>
+            <div className="space-y-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError(null);
+                  setUnauthView({ kind: 'login', guest: unauthView.guest });
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-burgundy-700 px-4 py-3 text-sm font-semibold text-white hover:bg-burgundy-800"
+              >
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                <span>Log in with my PIN</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError(null);
+                  setUnauthView({ kind: 'disputeNotice', guest: unauthView.guest });
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-3 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+              >
+                <Flag className="h-4 w-4 text-amber-700" aria-hidden="true" />
+                <span>This is my name, report it</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setUnauthView({ kind: 'directory' })}
+                className="w-full py-2 text-xs font-medium text-stone-500 hover:text-stone-800"
+              >
+                Back to guest list
+              </button>
+            </div>
           </div>
         )}
-      </section>
 
-      {/* Event Timetable */}
-      <EventTimetable
-        schedule={overview.schedule}
-        halls={overview.halls}
-        selectedScheduleId={effectiveSelectedScheduleId}
-        liveScheduleId={effectiveLiveId}
-        onSelectScheduleItem={(item) => {
-          setSelectedScheduleId(item.id);
-          setSelectedHallId(item.hallId);
-        }}
-      />
+        {unauthView.kind === 'login' && (
+          <GuestPinLogin
+            guest={unauthView.guest}
+            submitting={submitting}
+            error={actionError}
+            onBack={() => {
+              setActionError(null);
+              setUnauthView({ kind: 'directory' });
+            }}
+            onSubmitPin={async (pin) => {
+              setSubmitting(true);
+              setActionError(null);
+              try {
+                await session.login(unauthView.guest.guestId, pin);
+                setUnauthView({ kind: 'directory' });
+              } catch (err) {
+                setActionError(getFriendlyErrorMessage(err));
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          />
+        )}
 
-      {/* Venue Building & Halls Directory */}
-      <BuildingHallsDirectory
-        venueName={overview.venueName}
-        halls={overview.halls}
-        liveHallId={liveItem?.hallId ?? ''}
-        selectedHallId={activeHallId}
-        assignedHallId={assignment?.hallId}
-        assignedTableLabel={assignment?.tableLabel}
-        onSelectHall={(hallId) => setSelectedHallId(hallId)}
-      />
+        {unauthView.kind === 'disputeNotice' && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-stone-900">Report a name dispute</h2>
+            <p className="text-sm text-stone-600">
+              Dispute submission form for{' '}
+              <span className="font-semibold text-stone-900">{unauthView.guest.name}</span> will
+              be wired in RF-4.
+            </p>
+            <button
+              type="button"
+              onClick={() => setUnauthView({ kind: 'directory' })}
+              className="w-full rounded-2xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Back to guest list
+            </button>
+          </div>
+        )}
 
-      {/* Hall Map & Highlighted Seat Navigation */}
-      {activeHall && <HallSeatNavigator hall={activeHall} assignment={assignment} />}
+        {unauthView.kind === 'walkinNotice' && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-stone-900">Walk-in request</h2>
+            <p className="text-sm text-stone-600">
+              Walk-in registration form will be wired in RF-5.
+            </p>
+            <button
+              type="button"
+              onClick={() => setUnauthView({ kind: 'directory' })}
+              className="w-full rounded-2xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Back to guest list
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
