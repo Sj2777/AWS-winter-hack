@@ -123,7 +123,7 @@ export function createRedesignHandlers(baseUrl: string) {
           const listed = state.guests.get(child.guestId);
           if (listed?.age !== undefined && listed.age < 10) guest.wantsToSitWith.push(child.guestId);
         } else if (child.name?.trim()) {
-          const childId = makeHexId('g');
+          const childId = redesignMockDb.createId('g');
           state.guests.set(childId, {
             id: childId,
             name: child.name.trim(),
