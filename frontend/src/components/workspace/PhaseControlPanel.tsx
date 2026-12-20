@@ -60,7 +60,7 @@ export function PhaseControlPanel({
       await queryClient.invalidateQueries({ queryKey: ['event', eventId] });
       await onPhaseChanged();
       showToast({
-        title: `Event is now ${PHASE_BADGE[res.settings.phase].label.toLowerCase()}`,
+        title: `Event is now ${PHASE_BADGE[res.settings.phase ?? effectivePhase].label.toLowerCase()}`,
         variant: 'success',
       });
     },

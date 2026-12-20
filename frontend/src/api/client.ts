@@ -4,7 +4,6 @@ import { getAppConfig } from '../config/env';
 import type {
   ClusterWithMembers,
   Dispute,
-  EventPhase,
   ExtendedEventSettings,
   FamilySide,
   Guest,
