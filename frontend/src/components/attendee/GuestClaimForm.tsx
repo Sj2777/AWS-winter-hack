@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Accessibility, ArrowLeft, Check, Loader2, Search, X } from 'lucide-react';
-import { LIMITS } from '../../config/env';
 import type { ClaimRequest, DirectoryEntry } from '../../types/redesign';
 
 interface GuestClaimFormProps {
@@ -28,9 +27,10 @@ export function GuestClaimForm({
 }: GuestClaimFormProps) {
   const [phone, setPhone] = useState('');
   const [wheelchair, setWheelchair] = useState(false);
-  const [note, setNote] = useState('');
+  const [preferences, setPreferences] = useState<string[]>([]);
   const [sitQuery, setSitQuery] = useState('');
   const [wantsToSitWith, setWantsToSitWith] = useState<string[]>([]);
+  const [children, setChildren] = useState<string[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const selectedPeople = useMemo(
@@ -64,8 +64,8 @@ export function GuestClaimForm({
     void onSubmit({
       phone: trimmedPhone,
       wheelchair,
-      note: note.trim(),
-      wantsToSitWith,
+      note: preferences.join(', '),
+      wantsToSitWith: [...new Set([...wantsToSitWith, ...children])],
     });
   };
 
@@ -90,6 +90,20 @@ export function GuestClaimForm({
           Back
         </button>
       </div>
+
+      <fieldset>
+        <legend className="block text-sm font-medium text-stone-800">Bringing children under 10?</legend>
+        <p className="mt-1 text-xs text-stone-500">Select each child from the guest list. They will be seated at your table.</p>
+        <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-stone-200 p-2">
+          {directory.filter((entry) => entry.guestId !== guest.guestId && entry.age < 10).map((child) => (
+            <label key={child.guestId} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-50">
+              <input type="checkbox" checked={children.includes(child.guestId)} onChange={(e) => setChildren((prev) => e.target.checked ? [...prev, child.guestId] : prev.filter((id) => id !== child.guestId))} />
+              <span>{child.name}</span><span className="text-xs text-stone-500">Age {child.age}</span>
+            </label>
+          ))}
+          {!directory.some((entry) => entry.guestId !== guest.guestId && entry.age < 10) && <p className="px-2 py-1 text-xs text-stone-500">No children under 10 are listed.</p>}
+        </div>
+      </fieldset>
 
       <div>
         <label htmlFor="claim-phone" className="block text-sm font-medium text-stone-800">
@@ -124,29 +138,23 @@ export function GuestClaimForm({
         />
       </label>
 
-      <div>
-        <label htmlFor="claim-note" className="block text-sm font-medium text-stone-800">
-          Short note <span className="font-normal text-stone-500">(optional)</span>
-        </label>
-        <textarea
-          id="claim-note"
-          rows={2}
-          maxLength={LIMITS.MAX_GUEST_NOTE_LENGTH}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g., Prefer sitting near the stage or family elders"
-          className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm text-stone-900 focus:border-burgundy-700"
-        />
-        <p className="mt-1 text-right text-[11px] text-stone-400">
-          {note.length}/{LIMITS.MAX_GUEST_NOTE_LENGTH}
-        </p>
-      </div>
+      <fieldset>
+        <legend className="block text-sm font-medium text-stone-800">Seating preferences <span className="font-normal text-stone-500">(select any)</span></legend>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {['Near the stage', 'Spacious table', 'Near food counter', 'Near family elders'].map((option) => (
+            <label key={option} className="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-200 px-3 py-2 text-xs text-stone-800">
+              <input type="checkbox" checked={preferences.includes(option)} onChange={(e) => setPreferences((prev) => e.target.checked ? [...prev, option] : prev.filter((item) => item !== option))} />
+              {option}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div>
         <label htmlFor="claim-sit-with" className="block text-sm font-medium text-stone-800">
           I&apos;d like to sit with{' '}
           <span className="font-normal text-stone-500">
-            (optional, up to {LIMITS.MAX_WANTS_TO_SIT_WITH})
+            (optional, up to 2)
           </span>
         </label>
 
@@ -182,7 +190,7 @@ export function GuestClaimForm({
             id="claim-sit-with"
             type="search"
             value={sitQuery}
-            disabled={wantsToSitWith.length >= LIMITS.MAX_WANTS_TO_SIT_WITH}
+            disabled={wantsToSitWith.length >= 2}
             onChange={(e) => setSitQuery(e.target.value)}
             placeholder="Search guests you want near your table…"
             className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm text-stone-900 focus:border-burgundy-700 disabled:bg-stone-100"
@@ -197,7 +205,7 @@ export function GuestClaimForm({
                   type="button"
                   onClick={() => {
                     setWantsToSitWith((prev) =>
-                      prev.length < LIMITS.MAX_WANTS_TO_SIT_WITH ? [...prev, m.guestId] : prev,
+                      prev.length < 2 ? [...prev, m.guestId] : prev,
                     );
                     setSitQuery('');
                   }}

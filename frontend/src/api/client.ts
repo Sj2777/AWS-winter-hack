@@ -403,8 +403,8 @@ export const redesignOrganiserApi = {
   transitionPhase(
     eventId: string,
     body: { action: PhaseAction; deadline?: string },
-  ): Promise<{ phase: EventPhase; settings: ExtendedEventSettings }> {
-    return organiserRequest<{ phase: EventPhase; settings: ExtendedEventSettings }>(
+  ): Promise<Event> {
+    return organiserRequest<Event>(
       `/events/${encodeURIComponent(eventId)}/phase`,
       { method: 'POST', body },
     );

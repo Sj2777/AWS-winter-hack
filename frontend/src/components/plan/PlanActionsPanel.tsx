@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowRightLeft, Loader2, Lock, Send } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Loader2, Lock, MessageCircle, Send, X } from 'lucide-react';
 import { redesignOrganiserApi, type Plan, type Table } from '../../api/client';
 import { getFriendlyErrorMessage } from '../../api/errorMapping';
 import type { EventPhase, Guest } from '../../types/redesign';
@@ -26,7 +26,8 @@ export function PlanActionsPanel({
   const [selectedGuestId, setSelectedGuestId] = useState<string>('');
   const [selectedTableId, setSelectedTableId] = useState<string>('');
   const [moveWarnings, setMoveWarnings] = useState<string[]>([]);
-  const [busyAction, setBusyAction] = useState<'move' | 'resolve' | 'publish' | null>(null);
+  const [sendPlanOpen, setSendPlanOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState<'move' | 'resolve' | 'publish' | 'send' | null>(null);
 
   const seatableGuests = guests.filter((g) => g.status !== 'rejected');
   const effectiveGuestId = selectedGuestId || seatableGuests[0]?.id || '';
@@ -37,6 +38,15 @@ export function PlanActionsPanel({
     assignmentByGuest.set(a.memberId, a.tableId);
   }
   const tableLabelById = new Map<string, string>(tables.map((t) => [t.id, t.label]));
+  const assignedGuests = seatableGuests.filter((g) => assignmentByGuest.has(g.id));
+  const seatLink = typeof window === 'undefined' ? `/attend/${eventId}` : `${window.location.origin}/attend/${eventId}`;
+
+  const whatsappHref = (guest: Guest) => {
+    const table = tableLabelById.get(assignmentByGuest.get(guest.id)!) ?? assignmentByGuest.get(guest.id)!;
+    const text = `Hello ${guest.name}, your seating plan for the event is ready. Open ${seatLink}, select your name, and enter your PIN to view your table and tablemates. Your table: ${table}.`;
+    const phone = (guest.phone ?? '').replace(/\D/g, '');
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  };
 
   const handleMove = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,6 +122,21 @@ export function PlanActionsPanel({
     }
   };
 
+  const handleSendPlan = async () => {
+    setBusyAction('send');
+    try {
+      if (phase !== 'published') {
+        const published = await redesignOrganiserApi.publishPlan(eventId);
+        await onPlanUpdated(published);
+      }
+      setSendPlanOpen(true);
+    } catch (err) {
+      showToast({ title: 'Could not prepare seating plan', description: getFriendlyErrorMessage(err), variant: 'error' });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   return (
     <section
       aria-label="Plan adjustments and publishing"
@@ -128,6 +153,15 @@ export function PlanActionsPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busyAction !== null || assignedGuests.length === 0}
+            onClick={() => void handleSendPlan()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busyAction === 'send' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+            Send seating plan
+          </button>
           <button
             type="button"
             disabled={busyAction !== null}
@@ -223,6 +257,31 @@ export function PlanActionsPanel({
           Move guest
         </button>
       </form>
+
+      {sendPlanOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSendPlanOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="send-plan-title" className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="send-plan-title" className="text-lg font-bold text-stone-900">Send seating plan on WhatsApp</h2>
+                <p className="mt-1 text-xs text-stone-600">Open each guest’s chat to send their table details. Guests must sign in with their PIN to view their seat and tablemates.</p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setSendPlanOpen(false)} className="rounded-lg p-1 text-stone-500 hover:bg-stone-100"><X className="h-4 w-4" /></button>
+            </div>
+            <ul className="mt-4 space-y-2">
+              {assignedGuests.map((guest) => (
+                <li key={guest.id} className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-stone-900">{guest.name}</p>
+                    <p className="text-xs text-stone-500">{guest.phone || 'No phone number saved'} · {tableLabelById.get(assignmentByGuest.get(guest.id)!) ?? assignmentByGuest.get(guest.id)}</p>
+                  </div>
+                  {guest.phone ? <a href={whatsappHref(guest)} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Open WhatsApp</a> : <span className="shrink-0 text-xs text-stone-400">Unavailable</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
 
       {moveWarnings.length > 0 && (
         <div

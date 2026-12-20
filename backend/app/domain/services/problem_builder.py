@@ -208,6 +208,7 @@ def build_problem_input(
     out_guests: list[dict[str, Any]] = []
     guest_cluster_ref: dict[str, str | None] = {}
     guest_wheelchair: dict[str, bool] = {}
+    guest_raw: dict[str, Any] = {}
 
     for g in guests:
         status = str(_get(g, "status", "")).strip().lower()
@@ -246,6 +247,7 @@ def build_problem_input(
         )
         guest_cluster_ref[gid] = str(cid_ref) if cid_ref is not None else None
         guest_wheelchair[gid] = wc
+        guest_raw[gid] = g
 
     if len(out_guests) > _MAX_GUESTS:
         raise ProblemBuildError(
@@ -254,9 +256,69 @@ def build_problem_input(
 
     out_guests.sort(key=lambda g: g["id"])
     seatable_ids = {g["id"] for g in out_guests}
+    cluster_by_id: dict[str, Any] = {str(_get(c, "id")): c for c in clusters}
+
+    # Claims with no seating requests default to a hard same-table family group.
+    # Existing organiser/guest clusters take precedence over this automatic grouping.
+    family_buckets: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for row in out_guests:
+        gid = row["id"]
+        raw = guest_raw[gid]
+        if guest_cluster_ref[gid] is not None:
+            continue
+        if str(_get(raw, "note", "") or "").strip() or _get(raw, "wantsToSitWith", None) or _get(raw, "wants_to_sit_with", None):
+            continue
+        surname = row["name"].strip().split()[-1].casefold() if row["name"].strip() else ""
+        side = str(row["familySide"] or "").casefold()
+        if surname and side:
+            family_buckets[(surname, side)].append(gid)
+    for (surname, side), member_ids in sorted(family_buckets.items()):
+        if len(member_ids) > 1:
+            family_cid = f"auto_family_{side}_{surname}"
+            for gid in member_ids:
+                guest_cluster_ref[gid] = family_cid
+            cluster_by_id[family_cid] = {
+                "id": family_cid,
+                "needs": {},
+                "closed": False,
+            }
+
+    # A child under ten who selected an accompanying guest inherits that guest's
+    # cluster, making the parent-child same-table requirement hard in the solver.
+    for child_id in sorted(seatable_ids):
+        child = guest_raw[child_id]
+        if int(_get(child, "age", 0)) >= 10:
+            continue
+        parent_id = None
+        for candidate_id in sorted(seatable_ids):
+            if candidate_id == child_id:
+                continue
+            candidate = guest_raw[candidate_id]
+            selected = _get(candidate, "wantsToSitWith", None) or _get(candidate, "wants_to_sit_with", None) or []
+            if child_id in {str(pid) for pid in selected}:
+                parent_id = candidate_id
+                break
+        if parent_id is None:
+            continue
+        parent_cluster = guest_cluster_ref[parent_id]
+        child_cluster = guest_cluster_ref[child_id]
+        if parent_cluster and child_cluster and parent_cluster != child_cluster:
+            # Merge the child into the parent's hard cluster. This preserves the
+            # parent as the anchor for the child constraint.
+            for member_id, current_cluster in list(guest_cluster_ref.items()):
+                if current_cluster == child_cluster:
+                    guest_cluster_ref[member_id] = parent_cluster
+        elif parent_cluster:
+            guest_cluster_ref[child_id] = parent_cluster
+        elif child_cluster:
+            guest_cluster_ref[parent_id] = child_cluster
+        else:
+            child_cid = f"auto_child_{child_id}_{parent_id}"
+            guest_cluster_ref[child_id] = child_cid
+            guest_cluster_ref[parent_id] = child_cid
+            cluster_by_id[child_cid] = {"id": child_cid, "needs": {}, "closed": False}
 
     # --- 2. Clusters (membership derived from guest.clusterId) --------------
-    cluster_by_id: dict[str, Any] = {str(_get(c, "id")): c for c in clusters}
     members_by_cluster: dict[str, list[str]] = defaultdict(list)
     singleton_guest_ids: list[str] = []
 
