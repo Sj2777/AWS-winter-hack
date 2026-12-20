@@ -186,3 +186,42 @@ def test_unclaimed_guest_direct_add_then_claimed_guest_invite_accepts_move() -> 
     result = respond_invite(repo, event, claimed, invite_record.id, True)
     assert result.status == "accepted"
     assert repo.get_guest(event.id, claimed.id).cluster_id == cluster.id  # type: ignore[union-attr]
+
+
+def test_create_cluster_and_plus_one_serialize_in_get_me() -> None:
+    from app.api.public import PlusOneRequest, create_plus_one, get_me
+    from app.domain.public_models import PublicCluster
+
+    repo = InMemoryEventRepository()
+    event = _event().model_copy(
+        update={
+            "settings": Settings(
+                expectedGuests=None,
+                defaultSeatsPerTable=10,
+                phase=Phase.COLLECTING,
+            )
+        }
+    )
+    repo.create("owner", event)
+    guest = _guest("g_000000000001", "Shreya", claimed=True)
+    repo.put_guests(event.id, [guest])
+
+    cluster = create_cluster(repo, event, guest, None, [])
+    updated_guest = repo.get_guest(event.id, guest.id)
+    assert updated_guest is not None
+    public_cluster = PublicCluster.from_cluster(cluster, [updated_guest])
+    assert public_cluster.version == 0
+
+    plus_one = create_plus_one(
+        event.id,
+        PlusOneRequest(name="Plus One", age=28),
+        updated_guest,
+        repo,
+        AppSettings(env="local", auth_mode="dev"),
+    )
+    assert plus_one.sponsor_id == guest.id
+
+    me = get_me(event.id, repo, updated_guest)
+    assert me.cluster is not None
+    assert me.cluster.id == cluster.id
+    assert [p.id for p in me.plus_ones] == [plus_one.id]

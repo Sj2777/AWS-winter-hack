@@ -230,7 +230,7 @@ class PublicCluster(ContractModel):
     needs: ClusterNeeds = Field(default_factory=ClusterNeeds)
     closed: bool = False
     pinned_table_id: TableId | None = Field(default=None, alias="pinnedTableId")
-    version: int = Field(ge=1)
+    version: int = Field(ge=0)
     members: list[PublicClusterMember] = Field(default_factory=list)
     created_at: dt.datetime = Field(alias="createdAt")
 
@@ -306,3 +306,4 @@ class PublicMeResponse(ContractModel):
     cluster: PublicCluster | None = None
     incoming_invites: list[PublicInvite] = Field(default_factory=list, alias="incomingInvites")
     outgoing_invites: list[PublicInvite] = Field(default_factory=list, alias="outgoingInvites")
+    plus_ones: list[PublicGuest] = Field(default_factory=list, alias="plusOnes")

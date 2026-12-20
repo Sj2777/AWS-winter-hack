@@ -235,8 +235,8 @@ def create_plus_one(
     )
     if plus_one_count >= stored.event.settings.sponsor_limit:
         raise AppError(
-            "sponsor_limit_reached",
-            code="conflict",
+            "You have reached the maximum number of plus-ones allowed.",
+            code="sponsor_limit_reached",
             status_code=409,
         )
 
@@ -373,13 +373,20 @@ def get_me(event_id: EventIdPath, repo: EventRepoDep, guest: CurrentGuest) -> Pu
         for pending in repo.list_invites(event_id, status="pending"):
             repo.update_invite(event_id, pending.id, {"status": "cancelled", "respondedAt": stamp})
     cluster = repo.get_cluster(event_id, guest.cluster_id) if guest.cluster_id else None
-    members = [g for g in repo.list_guests(event_id) if cluster and g.cluster_id == cluster.id]
+    all_guests = repo.list_guests(event_id)
+    members = [g for g in all_guests if cluster and g.cluster_id == cluster.id]
+    plus_ones = [
+        PublicGuest.from_guest(g)
+        for g in all_guests
+        if g.source == "plusone" and g.sponsor_id == guest.id
+    ]
     invites = repo.list_invites(event_id, guest_id=guest.id)
     return PublicMeResponse(
         guest=PublicGuest.from_guest(guest),
         cluster=PublicCluster.from_cluster(cluster, members) if cluster else None,
         incomingInvites=[PublicInvite.from_invite(i) for i in invites if i.invitee_id == guest.id],
         outgoingInvites=[PublicInvite.from_invite(i) for i in invites if i.inviter_id == guest.id],
+        plusOnes=plus_ones,
     )
 
 
