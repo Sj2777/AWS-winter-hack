@@ -253,6 +253,8 @@ def _prepare(
         elif ctype == "feud":
             if ca != cb:
                 feud_set.add((min(ca, cb), max(ca, cb)))
+                # Feuds are a strict separation rule: neither the same nor adjacent tables.
+                keep_apart_set.add((min(ca, cb), max(ca, cb)))
 
     fixed = _resolve_pins(problem, clusters, tables, tidx_by_id, guest_to_cidx, notes)
     return (
@@ -578,8 +580,9 @@ def _split_fallback(
     keep_apart_pairs = {
         tuple(sorted((str(pair["memberIds"][0]), str(pair["memberIds"][1]))))
         for pair in problem.get("constraints") or []
-        if pair.get("type") == "keep_apart" and len(pair.get("memberIds") or []) == 2
+        if pair.get("type") in {"keep_apart", "feud"} and len(pair.get("memberIds") or []) == 2
     }
+    raw_neighbors = table_neighbors(raw_tables)
 
     used_by_table = [0] * len(tables)
     physical_used_by_table = [0] * len(tables)
@@ -791,9 +794,15 @@ def _relocate_low_to_buffer(
                 continue
             if physical_used[target_tidx] >= target_table.seats:
                 continue
+            adjacent_tids = {target_tid, *(raw_neighbors.get(target_tid) or set())}
+            nearby_guests = set().union(*(
+                guests_by_table[table_idx_by_id[tid]]
+                for tid in adjacent_tids
+                if tid in table_idx_by_id
+            ))
             if any(
-                (guest_id == a and b in guests_by_table[target_tidx])
-                or (guest_id == b and a in guests_by_table[target_tidx])
+                (guest_id == a and b in nearby_guests)
+                or (guest_id == b and a in nearby_guests)
                 for a, b in keep_apart_pairs
             ):
                 continue
@@ -853,12 +862,17 @@ def _greedy_place_prepared(
     for cidx, tidx in fixed.fixed_cluster_table.items():
         table_clusters[tidx].add(cidx)
 
+    def _separation_conflict(c_idx: int, t_idx: int) -> bool:
+        nearby_tables = {t_idx, *nbrs_idx[t_idx]}
+        nearby_clusters = set().union(*(table_clusters[nearby] for nearby in nearby_tables))
+        return bool(keep_adj.get(c_idx, set()) & nearby_clusters)
+
     # 1. Place oversized clusters FIRST (largest first), using star adjacency around anchor.
     for c_idx in sorted(split_indices, key=lambda i: (-clusters[i].size, clusters[i].cid)):
         c = clusters[c_idx]
 
         def _eligible(t_idx: int) -> bool:
-            return not (keep_adj.get(c_idx, set()) & table_clusters[t_idx])
+            return not _separation_conflict(c_idx, t_idx)
 
         def _free_caps(t_idx: int) -> tuple[int, int]:
             free_tot = tables[t_idx].seats - table_total[t_idx]
@@ -956,7 +970,7 @@ def _greedy_place_prepared(
                 continue
             if table_normal[t_idx] + c.normal_count > t.normal_cap:
                 continue
-            if keep_adj.get(c_idx, set()) & table_clusters[t_idx]:
+            if _separation_conflict(c_idx, t_idx):
                 continue
             feud_hits = len(feud_adj.get(c_idx, set()) & table_clusters[t_idx])
             wc_miss = 1 if c.wheelchair and "accessible" not in t.tags else 0
@@ -1116,6 +1130,34 @@ def _assemble_plan(
             objective=objective,
             extra_notes=extra_notes,
         )
+
+    # Final guard for pinned and split assignments: no strict-separation pair
+    # may remain at the same or adjacent tables, even if the solver fell back.
+    table_index = {table.tid: idx for idx, table in enumerate(tables)}
+    assigned_by_guest = {str(a["memberId"]): a for a in assignments}
+    removed_for_separation: list[str] = []
+    for constraint in problem.get("constraints") or []:
+        if constraint.get("type") not in {"keep_apart", "feud"}:
+            continue
+        ids = [str(mid) for mid in (constraint.get("memberIds") or [])]
+        if len(ids) != 2:
+            continue
+        first, second = ids
+        a = assigned_by_guest.get(first)
+        b = assigned_by_guest.get(second)
+        if a is None or b is None:
+            continue
+        ta = table_index.get(str(a["tableId"]))
+        tb = table_index.get(str(b["tableId"]))
+        if ta is not None and tb is not None and (ta == tb or tb in nbrs_idx[ta]):
+            assignments.remove(b)
+            assigned_by_guest.pop(second, None)
+            if second not in unseated:
+                unseated.append(second)
+            unseated_reasons[second] = "strict_separation_same_or_adjacent_table"
+            removed_for_separation.append(second)
+    if removed_for_separation:
+        extra_notes.append(f"strict_separation_unseated:{len(removed_for_separation)}")
 
     assignments.sort(key=lambda a: a["memberId"])
     unseated.sort()
@@ -1341,23 +1383,29 @@ def solve_problem(
             return z[c_idx][t_idx]
         return None
 
-    # keep_apart across different clusters (hard), including split and pinned clusters
+    # Strict separation across same or adjacent tables, including split clusters and pins.
     for ca, cb in keep_apart_pairs:
         ca_pin = fixed.fixed_cluster_table.get(ca)
         cb_pin = fixed.fixed_cluster_table.get(cb)
         if (ca in whole_set or ca in split_set) and (cb in whole_set or cb in split_set):
-            for t_idx in range(num_t):
-                va, vb = _occ_var(ca, t_idx), _occ_var(cb, t_idx)
-                if va is not None and vb is not None:
-                    model.add(va + vb <= 1)
+            for ta in range(num_t):
+                va = _occ_var(ca, ta)
+                if va is None:
+                    continue
+                for tb in {ta, *nbrs_idx[ta]}:
+                    vb = _occ_var(cb, tb)
+                    if vb is not None:
+                        model.add(va + vb <= 1)
         elif (ca in whole_set or ca in split_set) and cb_pin is not None:
-            va = _occ_var(ca, cb_pin)
-            if va is not None:
-                model.add(va == 0)
+            for ta in {cb_pin, *nbrs_idx[cb_pin]}:
+                va = _occ_var(ca, ta)
+                if va is not None:
+                    model.add(va == 0)
         elif (cb in whole_set or cb in split_set) and ca_pin is not None:
-            vb = _occ_var(cb, ca_pin)
-            if vb is not None:
-                model.add(vb == 0)
+            for tb in {ca_pin, *nbrs_idx[ca_pin]}:
+                vb = _occ_var(cb, tb)
+                if vb is not None:
+                    model.add(vb == 0)
 
     # feud across different clusters (soft), including split and pinned clusters
     for p_idx, (ca, cb) in enumerate(feud_pairs):

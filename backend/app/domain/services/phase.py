@@ -91,7 +91,7 @@ def change_phase(
             )
             if due <= current_aware:
                 raise RequestFieldValidationError(
-                    "deadline", "A future deadline is required to reopen."
+                    "deadline", "The previous deadline has passed. Set a new future deadline to reopen."
                 )
         new_phase = Phase.COLLECTING
     else:
