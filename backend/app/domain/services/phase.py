@@ -90,9 +90,9 @@ def change_phase(
                 else current_time.replace(tzinfo=dt.UTC)
             )
             if due <= current_aware:
-                # A past deadline caused the automatic freeze. Reopening without
-                # entering another deadline means responses stay open indefinitely.
-                new_deadline = None
+                raise RequestFieldValidationError(
+                    "deadline", "The previous deadline has passed. Set a new future deadline to reopen."
+                )
         new_phase = Phase.COLLECTING
     else:
         raise RequestFieldValidationError("action", "Action must be open, freeze, or reopen.")

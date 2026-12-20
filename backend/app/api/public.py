@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Request, status
 from pydantic import Field
@@ -38,11 +38,13 @@ router = APIRouter(prefix="/public", tags=["public"])
 
 class ClaimBody(ContractModel):
     phone: str = Field(min_length=1, max_length=32)
+    family_side: Literal["bride", "groom"] = Field(default="bride", alias="familySide")
     wheelchair: bool = False
     note: str = Field(default="", max_length=200)
     wants_to_sit_with: list[str] = Field(
         default_factory=list, alias="wantsToSitWith", max_length=10
     )
+    children: list[dict[str, str]] = Field(default_factory=list, max_length=10)
 
 
 class LoginBody(ContractModel):
@@ -318,9 +320,11 @@ def claim_guest(
         event.event,
         guest_id,
         phone=body.phone,
+        family_side=body.family_side,
         wheelchair=body.wheelchair,
         note=body.note,
         wants_to_sit_with=body.wants_to_sit_with,
+        children=body.children,
         token_secret=settings.guest_token_secret,
     )
     return {"guestToken": result.token, "pin": result.pin}

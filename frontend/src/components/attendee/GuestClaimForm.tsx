@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Accessibility, ArrowLeft, Check, Loader2, Search, X } from 'lucide-react';
-import type { ClaimRequest, DirectoryEntry } from '../../types/redesign';
+import type { ClaimRequest, DirectoryEntry, FamilySide } from '../../types/redesign';
 
 interface GuestClaimFormProps {
   guest: DirectoryEntry;
@@ -26,11 +26,13 @@ export function GuestClaimForm({
   onSubmit,
 }: GuestClaimFormProps) {
   const [phone, setPhone] = useState('');
+  const [familySide, setFamilySide] = useState<FamilySide>('bride');
   const [wheelchair, setWheelchair] = useState(false);
   const [preferences, setPreferences] = useState<string[]>([]);
   const [sitQuery, setSitQuery] = useState('');
   const [wantsToSitWith, setWantsToSitWith] = useState<string[]>([]);
-  const [children, setChildren] = useState<string[]>([]);
+  const [childQuery, setChildQuery] = useState('');
+  const [children, setChildren] = useState<Array<{ guestId?: string; name?: string; label: string }>>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const selectedPeople = useMemo(
@@ -51,6 +53,12 @@ export function GuestClaimForm({
       .slice(0, 6);
   }, [directory, guest.guestId, sitQuery, wantsToSitWith]);
 
+  const childMatches = useMemo(() => {
+    const q = childQuery.trim().toLowerCase();
+    return directory.filter((entry) => entry.age < 10 && entry.guestId !== guest.guestId &&
+      !children.some((child) => child.guestId === entry.guestId) && (!q || entry.name.toLowerCase().includes(q))).slice(0, 6);
+  }, [childQuery, children, directory, guest.guestId]);
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setValidationError(null);
@@ -63,9 +71,11 @@ export function GuestClaimForm({
     }
     void onSubmit({
       phone: trimmedPhone,
+      familySide,
       wheelchair,
       note: preferences.join(', '),
-      wantsToSitWith: [...new Set([...wantsToSitWith, ...children])],
+      wantsToSitWith,
+      children: children.map(({ guestId, name }) => ({ guestId, name })),
     });
   };
 
@@ -91,20 +101,6 @@ export function GuestClaimForm({
         </button>
       </div>
 
-      <fieldset>
-        <legend className="block text-sm font-medium text-stone-800">Bringing children under 10?</legend>
-        <p className="mt-1 text-xs text-stone-500">Select each child from the guest list. They will be seated at your table.</p>
-        <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-stone-200 p-2">
-          {directory.filter((entry) => entry.guestId !== guest.guestId && entry.age < 10).map((child) => (
-            <label key={child.guestId} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-50">
-              <input type="checkbox" checked={children.includes(child.guestId)} onChange={(e) => setChildren((prev) => e.target.checked ? [...prev, child.guestId] : prev.filter((id) => id !== child.guestId))} />
-              <span>{child.name}</span><span className="text-xs text-stone-500">Age {child.age}</span>
-            </label>
-          ))}
-          {!directory.some((entry) => entry.guestId !== guest.guestId && entry.age < 10) && <p className="px-2 py-1 text-xs text-stone-500">No children under 10 are listed.</p>}
-        </div>
-      </fieldset>
-
       <div>
         <label htmlFor="claim-phone" className="block text-sm font-medium text-stone-800">
           Your mobile number <span className="text-red-600">*</span>
@@ -125,6 +121,18 @@ export function GuestClaimForm({
         </p>
       </div>
 
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-stone-800">Which side are you attending from?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {([{ id: 'bride', label: "Bride's side" }, { id: 'groom', label: "Groom's side" }] as const).map((option) => (
+            <label key={option.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm ${familySide === option.id ? 'border-burgundy-500 bg-burgundy-50 text-burgundy-900' : 'border-stone-200 text-stone-700'}`}>
+              <input type="radio" name="claim-family-side" value={option.id} checked={familySide === option.id} onChange={() => setFamilySide(option.id)} />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-ivory px-4 py-3.5 transition hover:border-burgundy-200">
         <span className="flex items-center gap-2.5 text-sm font-medium text-stone-900">
           <Accessibility className="h-4 w-4 text-sky-700" aria-hidden="true" />
@@ -138,17 +146,21 @@ export function GuestClaimForm({
         />
       </label>
 
-      <fieldset>
-        <legend className="block text-sm font-medium text-stone-800">Seating preferences <span className="font-normal text-stone-500">(select any)</span></legend>
+      <div>
+        <label htmlFor="claim-children" className="block text-sm font-medium text-stone-800">Kids travelling with you <span className="font-normal text-stone-500">(under 10)</span></label>
+        <p className="mt-1 text-xs text-stone-500">Search for a child on the guest list or add their name if they are not listed. Selected children will be seated with you.</p>
+        {children.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{children.map((child, index) => <span key={child.guestId ?? `${child.name}-${index}`} className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs text-sky-900">{child.label}<button type="button" aria-label={`Remove ${child.label}`} onClick={() => setChildren((prev) => prev.filter((_, i) => i !== index))}><X className="h-3 w-3" /></button></span>)}</div>}
+        <input id="claim-children" type="search" value={childQuery} onChange={(e) => setChildQuery(e.target.value)} placeholder="Type a child’s name…" className="mt-2 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900" />
+        {childMatches.length > 0 && <ul className="mt-1 divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">{childMatches.map((child) => <li key={child.guestId}><button type="button" onClick={() => { setChildren((prev) => [...prev, { guestId: child.guestId, label: child.name }]); setChildQuery(''); }} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-stone-50"><span>{child.name}</span><span className="text-xs text-stone-500">Age {child.age}</span></button></li>)}</ul>}
+        {childQuery.trim() && !directory.some((entry) => entry.name.toLowerCase() === childQuery.trim().toLowerCase()) && <button type="button" onClick={() => { const name = childQuery.trim(); setChildren((prev) => [...prev, { name, label: `${name} (new guest)` }]); setChildQuery(''); }} className="mt-1 w-full rounded-xl border border-dashed border-burgundy-300 px-3 py-2 text-left text-sm font-medium text-burgundy-800 hover:bg-burgundy-50">Add “{childQuery.trim()}” to your guests</button>}
+      </div>
+
+      <details className="rounded-xl border border-stone-200 px-3 py-2">
+        <summary className="cursor-pointer text-sm font-medium text-stone-800">Seating preferences <span className="font-normal text-stone-500">(optional, choose any)</span></summary>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          {['Near the stage', 'Spacious table', 'Near food counter', 'Near family elders'].map((option) => (
-            <label key={option} className="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-200 px-3 py-2 text-xs text-stone-800">
-              <input type="checkbox" checked={preferences.includes(option)} onChange={(e) => setPreferences((prev) => e.target.checked ? [...prev, option] : prev.filter((item) => item !== option))} />
-              {option}
-            </label>
-          ))}
+          {['Sofa seating', 'In front of stage', 'Near washroom', 'Near food counter', 'Spacious table'].map((option) => <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-2.5 py-2 text-xs text-stone-800"><input type="checkbox" checked={preferences.includes(option)} onChange={(e) => setPreferences((prev) => e.target.checked ? [...prev, option] : prev.filter((item) => item !== option))} />{option}</label>)}
         </div>
-      </fieldset>
+      </details>
 
       <div>
         <label htmlFor="claim-sit-with" className="block text-sm font-medium text-stone-800">

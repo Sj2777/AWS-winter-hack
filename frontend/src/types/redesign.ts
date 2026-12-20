@@ -153,9 +153,11 @@ export interface RedesignPublicOverview {
 
 export interface ClaimRequest {
   phone: string;
+  familySide?: FamilySide;
   wheelchair?: boolean;
   note?: string;
   wantsToSitWith?: string[];
+  children?: Array<{ guestId?: string; name?: string }>;
 }
 
 export interface ClaimResponse {

@@ -340,7 +340,7 @@ export function AttendeeDashboardPage() {
           )}
         </div>
 
-        {unauthView.kind === 'directory' && (
+        {(unauthView.kind === 'directory' || unauthView.kind === 'claim') && (
           <GuestDirectorySearch
             directory={overview.directory}
             allowClaim={allowClaim}

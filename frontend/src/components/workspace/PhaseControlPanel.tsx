@@ -43,6 +43,7 @@ export function PhaseControlPanel({
   const [reopenDeadline, setReopenDeadline] = useState('');
 
   const effectivePhase = computeEffectivePhase(settings);
+  const deadlinePassed = Boolean(settings.deadline && new Date(settings.deadline).getTime() <= Date.now());
   const countdown = formatDeadlineCountdown(settings.deadline);
   const badge = PHASE_BADGE[effectivePhase];
 
@@ -74,6 +75,7 @@ export function PhaseControlPanel({
 
   const handleConfirm = () => {
     if (!confirmAction) return;
+    if (confirmAction === 'reopen' && deadlinePassed && !reopenDeadline) return;
     if (confirmAction === 'reopen' && reopenDeadline) {
       mutation.mutate({
         action: 'reopen',
@@ -164,12 +166,13 @@ export function PhaseControlPanel({
           {confirmAction === 'reopen' && (
             <div>
               <label htmlFor="reopen-deadline" className="block text-sm font-medium text-stone-800">
-                New deadline <span className="font-normal text-stone-500">(optional)</span>
+                New deadline <span className="font-normal text-stone-500">{deadlinePassed ? '(required because the previous deadline has passed)' : '(optional)'}</span>
               </label>
               <input
                 id="reopen-deadline"
                 type="datetime-local"
                 value={reopenDeadline}
+                required={deadlinePassed}
                 onChange={(e) => setReopenDeadline(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900"
               />
@@ -186,7 +189,7 @@ export function PhaseControlPanel({
             </button>
             <button
               type="button"
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || (confirmAction === 'reopen' && deadlinePassed && !reopenDeadline)}
               onClick={handleConfirm}
               className="rounded-xl bg-burgundy-700 px-4 py-2 text-sm font-semibold text-white hover:bg-burgundy-800 disabled:opacity-50"
             >

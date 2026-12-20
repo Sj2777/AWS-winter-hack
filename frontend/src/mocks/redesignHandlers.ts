@@ -105,16 +105,50 @@ export function createRedesignHandlers(baseUrl: string) {
 
       const body = (await request.json()) as {
         phone?: string;
+        familySide?: 'bride' | 'groom';
         wheelchair?: boolean;
         note?: string;
         wantsToSitWith?: string[];
+        children?: Array<{ guestId?: string; name?: string }>;
       };
       const pin = redesignMockDb.createPin();
       const now = nowIso();
       guest.phone = body.phone?.trim() || null;
+      guest.familySide = body.familySide ?? 'bride';
       guest.wheelchair = Boolean(body.wheelchair);
       guest.note = body.note?.trim() ?? '';
       guest.wantsToSitWith = Array.isArray(body.wantsToSitWith) ? body.wantsToSitWith.slice(0, 10) : [];
+      for (const child of body.children ?? []) {
+        if (child.guestId) {
+          const listed = state.guests.get(child.guestId);
+          if (listed?.age !== undefined && listed.age < 10) guest.wantsToSitWith.push(child.guestId);
+        } else if (child.name?.trim()) {
+          const childId = makeHexId('g');
+          state.guests.set(childId, {
+            id: childId,
+            name: child.name.trim(),
+            age: 5,
+            source: 'plusone',
+            status: 'approved',
+            familySide: guest.familySide,
+            vipTier: 0,
+            wheelchair: false,
+            note: '',
+            wantsToSitWith: [],
+            phone: null,
+            claimedAt: null,
+            clusterId: null,
+            clusterJoinedAt: null,
+            sponsorId: guest.id,
+            createdAt: now,
+            updatedAt: now,
+            pin: null,
+            failedPinAttempts: 0,
+            pinLockedUntil: null,
+          });
+          guest.wantsToSitWith.push(childId);
+        }
+      }
       guest.pin = pin;
       guest.claimedAt = now;
       guest.updatedAt = now;
